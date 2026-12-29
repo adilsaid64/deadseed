@@ -66,6 +66,8 @@ function showMatch(code: string, room: MatchConnection): void {
     parent: "game",
     backgroundColor: palette.offMap,
     scale: { mode: Scale.RESIZE, width: "100%", height: "100%" },
+    // Smoothing pretends slow frames were quick ones, which made slow computers turn slowly.
+    fps: { smoothStep: false },
     banner: false,
     audio: { noAudio: true },
   });

@@ -122,6 +122,41 @@ test("moving feels instant with 100 ms of delay, and the server agrees", async (
   expect(player.errors).toEqual([]);
 });
 
+test("a slow computer turns you just as fast", async ({ browser }) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create a match" }).click();
+  await waitForMatch(player);
+  await page.mouse.move(RIGHT_EDGE.x, RIGHT_EDGE.y);
+  await expect.poll(async () => Math.abs((await debug(page)).self.aim)).toBeLessThan(0.3);
+
+  const framesToTurn = await page.evaluate(
+    (x) =>
+      new Promise<number>((resolve) => {
+        const game = window as unknown as { deadseed: Debug };
+        window.dispatchEvent(
+          new PointerEvent("pointermove", { clientX: x, clientY: window.innerHeight / 2 }),
+        );
+        let frames = 0;
+        const slowFrame = (): void => {
+          if (Math.abs(game.deadseed.self.aim) > 2.5) {
+            resolve(frames);
+            return;
+          }
+          frames++;
+          const until = performance.now() + 100;
+          while (performance.now() < until);
+          requestAnimationFrame(slowFrame);
+        };
+        slowFrame();
+      }),
+    LEFT_EDGE.x,
+  );
+  // Half a turn takes a quarter of a second, which is about three of these frames.
+  expect(framesToTurn).toBeLessThan(7);
+});
+
 test("a dropped connection comes back by itself, and you can still move", async ({ browser }) => {
   const player = await openGame(browser);
   const { page } = player;
@@ -148,10 +183,8 @@ test("a dropped connection comes back by itself, and you can still move", async 
   expect(Math.hypot(after.self.x - before.self.x, after.self.y - before.self.y)).toBeLessThan(5);
 
   await page.keyboard.down("KeyS");
-  await page.waitForTimeout(800);
+  await expect.poll(async () => (await debug(page)).self.y - after.self.y).toBeGreaterThan(60);
   await page.keyboard.up("KeyS");
-  await page.waitForTimeout(400);
-  expect((await debug(page)).self.y - after.self.y).toBeGreaterThan(60);
 });
 
 test("a made-up code gets a clear answer", async ({ page }) => {
