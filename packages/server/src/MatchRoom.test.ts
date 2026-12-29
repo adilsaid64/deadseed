@@ -8,16 +8,18 @@ import {
   canSee,
   createRandom,
   type GameMap,
-  generateMap,
   isBlocked,
+  packTiles,
   TICKS_PER_SECOND,
   tuning,
 } from "@deadseed/shared";
 import { type MatchState, MoveInput, type PlayerState } from "@deadseed/shared/messages";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { limits } from "./limits.ts";
 import { MatchRoom } from "./MatchRoom.ts";
 import { frames } from "./recordFrames.ts";
 import { signTicket, TicketCheck } from "./ticket.ts";
+import { generateMap } from "./world/generateMap.ts";
 
 const SECRET = "a secret only the lobby and the match know";
 const PORT = 28_761;
@@ -106,7 +108,7 @@ test("a hidden player never appears in the messages sent to someone else's brows
         bytes.includes(asBytes(to.y)) ||
         bytes.includes(other.sessionId),
     );
-    const isVisible = canSee({ ...from, aim }, to, match.map, tuning.vision.earlySend);
+    const isVisible = canSee({ ...from, aim }, to, match.map, limits.earlySend);
     expect(wasSent, `scene ${scene}`).toBe(isVisible);
     expect(watcher.state.players.has(other.sessionId), `scene ${scene}`).toBe(isVisible);
 
@@ -122,6 +124,38 @@ test("a hidden player never appears in the messages sent to someone else's brows
   expect(hidden).toBeGreaterThan(20);
   expect(hiddenByWallOnly).toBeGreaterThan(10);
 }, 30_000);
+
+test("browsers are sent the finished map once, and never the code that made it", async () => {
+  const match = await startMatch("a-secret-map-code");
+  await wait(TICK_MS * 3);
+  const first = await match.join();
+  await wait(100);
+  const second = await match.join();
+  await wait(100);
+  match.player(first).x += 5;
+  await wait(100);
+  const tiles = packTiles(match.map.tiles);
+  for (const client of [first, second]) {
+    expect(client.state.map.tiles).toBe(tiles);
+    const received = framesFor(client, 0);
+    expect(received.filter((bytes) => bytes.includes(tiles))).toHaveLength(1);
+    expect(received.some((bytes) => bytes.includes("a-secret-map-code"))).toBe(false);
+  }
+});
+
+test("a full match has 12 different coats, and a leaver's coat is given out again", async () => {
+  const match = await startMatch("map-3");
+  const clients = await Promise.all(Array.from({ length: 12 }, () => match.join()));
+  const coats = (): number[] =>
+    [...match.room.state.players.values()].map(({ coat }) => coat).sort((a, b) => a - b);
+  const all = Array.from({ length: 12 }, (_, coat) => coat);
+  expect(coats()).toEqual(all);
+  await clients[4]?.leave();
+  await wait(100);
+  expect(coats()).toHaveLength(11);
+  await match.join();
+  expect(coats()).toEqual(all);
+});
 
 test("a hidden player leaving isn't announced, apart from the number of players", async () => {
   const match = await startMatch("map-3");

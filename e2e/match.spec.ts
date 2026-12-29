@@ -2,8 +2,8 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 
 interface Debug {
   sessionId: string;
-  self: { x: number; y: number; aim: number };
-  visible: { x: number; y: number }[];
+  self: { x: number; y: number; aim: number; coat: number };
+  visible: { x: number; y: number; coat: number }[];
   drift: number;
   fps: number;
 }
@@ -79,6 +79,8 @@ test("two players share a world, and only see each other when they should", asyn
   await first.page.waitForTimeout(400);
   const [seen] = (await debug(first.page)).visible;
   const actual = (await debug(second.page)).self;
+  expect(seen?.coat).toBe(actual.coat);
+  expect(actual.coat).not.toBe((await debug(first.page)).self.coat);
   expect(Math.hypot((seen?.x ?? 0) - actual.x, (seen?.y ?? 0) - actual.y)).toBeLessThan(2);
   await first.page.screenshot({ path: "test-results/seen.png" });
   await second.page.screenshot({ path: "test-results/second.png" });
@@ -156,4 +158,28 @@ test("a made-up code gets a clear answer", async ({ page }) => {
   await page.goto("/#ZZZZZ");
   await page.getByRole("button", { name: "Join" }).click();
   await expect(page.locator("#message")).toContainText("No match has that code");
+});
+
+test("a match that can't be reached at first is tried again", async ({ browser }) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  await page.addInitScript(() => {
+    const Native = window.WebSocket;
+    const game = window as unknown as { failedTries: number };
+    game.failedTries = 0;
+    window.WebSocket = class extends Native {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        const fails = String(url).includes("sessionId") && game.failedTries < 3;
+        if (fails) game.failedTries++;
+        super(fails ? "ws://localhost:1" : url, protocols);
+      }
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create a match" }).click();
+  await waitForMatch(player);
+  await expect(page.locator("#player-count")).toHaveText("Just you so far");
+  expect(
+    await page.evaluate(() => (window as unknown as { failedTries: number }).failedTries),
+  ).toBe(3);
 });

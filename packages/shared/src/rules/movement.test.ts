@@ -1,10 +1,7 @@
 import { expect, test } from "vitest";
-import { createRandom } from "../random.ts";
 import { dash, player, TICKS_PER_SECOND } from "../tuning.ts";
-import { generateMap } from "../world/map.ts";
 import { Tile, type TileGrid } from "../world/tiles.ts";
-import { isBlocked, type PlayerBody, type PlayerInput, stepPlayer } from "./movement.ts";
-import { spawnPoint } from "./spawning.ts";
+import { type PlayerBody, type PlayerInput, stepPlayer } from "./movement.ts";
 
 const still: PlayerInput = { moveX: 0, moveY: 0, aim: 0, dash: false };
 
@@ -54,21 +51,4 @@ test("can't turn faster than the limit, and turns the short way round", () => {
   expect(body.aim).toBeCloseTo(-3);
   stepPlayer(body, { ...still, aim: 0 }, openField());
   expect(Math.abs(body.aim + 3)).toBeCloseTo(player.turnPerSecond / TICKS_PER_SECOND);
-});
-
-test("nobody ends up inside a wall, whatever they press", () => {
-  const random = createRandom(1);
-  const choose = (): number => Math.floor(random() * 3) - 1;
-  for (let number = 0; number < 40; number++) {
-    const map = generateMap(`walk-${number}`);
-    const spawn = spawnPoint(map, number % 12);
-    const body = bodyAt(spawn.x, spawn.y);
-    expect(isBlocked(map, body.x, body.y)).toBe(false);
-    let input = still;
-    for (let tick = 0; tick < 1500; tick++) {
-      if (tick % 20 === 0) input = { moveX: choose(), moveY: choose(), aim: 0, dash: true };
-      stepPlayer(body, input, map);
-      expect(isBlocked(map, body.x, body.y)).toBe(false);
-    }
-  }
 });

@@ -33,9 +33,4 @@ export const vision = {
   range: 640,
   /** Anything this close is noticed whichever way the player faces. */
   nearbyRange: 74,
-  /**
-   * The server sends players slightly before they come into view, so they don't pop in late.
-   * Every bit of this is something a cheat could see, so keep it small.
-   */
-  earlySend: { distance: 24, angle: (6 * Math.PI) / 180 },
 } as const;
