@@ -1,4 +1,4 @@
-export { createRandom, hashText, type Random } from "./random.ts";
+export { createRandom, hashText, pickFrom, type Random } from "./random.ts";
 export {
   angleBetween,
   isBlocked,
@@ -7,7 +7,7 @@ export {
   stepPlayer,
   turnTowards,
 } from "./rules/movement.ts";
-export { canSee, hasClearLine, type Point, sightDistance, type Viewer } from "./rules/vision.ts";
+export { canSee, type Point, sightDistance, type Viewer } from "./rules/vision.ts";
 export * as tuning from "./tuning.ts";
 export { TICKS_PER_SECOND } from "./tuning.ts";
 export { BIOME_IDS, type BiomeId, type GameMap, packTiles, unpackTiles } from "./world/map.ts";

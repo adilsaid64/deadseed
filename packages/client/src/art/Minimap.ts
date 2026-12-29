@@ -1,6 +1,7 @@
 import { type GameMap, type Point, Tile, tuning } from "@deadseed/shared";
 import { palette } from "../palette.ts";
 import { coloursOf, css } from "./colour.ts";
+import { forEachTile } from "./forEachTile.ts";
 import { coatColour } from "./look.ts";
 
 /** Someone to show, in the colour of their coat. */
@@ -57,9 +58,9 @@ function drawTerrain(map: GameMap): HTMLCanvasElement {
     [Tile.Wall]: palette.wallOnMinimap,
     [Tile.Floor]: dim(palette.floorOnMinimap),
   };
-  map.tiles.forEach((tile, index) => {
-    pen.fillStyle = tileColours[tile as Tile];
-    pen.fillRect(index % map.size, Math.floor(index / map.size), 1, 1);
+  forEachTile(map, ({ tile, x, y }) => {
+    pen.fillStyle = tileColours[tile];
+    pen.fillRect(x, y, 1, 1);
   });
   return canvas;
 }

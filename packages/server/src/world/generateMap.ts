@@ -3,6 +3,7 @@ import {
   createRandom,
   type GameMap,
   hashText,
+  pickFrom,
   type Random,
   Tile,
   type TileGrid,
@@ -12,7 +13,7 @@ import { BIOMES, type Biome } from "./biomes.ts";
 import { layeredNoise } from "./layeredNoise.ts";
 import { walkingDistances } from "./walkingDistances.ts";
 
-export interface GeneratedMap extends GameMap {
+interface GeneratedMap extends GameMap {
   readonly name: string;
 }
 
@@ -37,11 +38,9 @@ const LAST_NAMES = "ford wick moor field haven well bridge gate stead mere".spli
 
 /** The same code always grows the same map. */
 export function generateMap(code: string, size: number = tuning.world.sizeInTiles): GeneratedMap {
-  const biome = pick(BIOMES, hashText(`b${code}`));
+  const biome = BIOMES[hashText(`b${code}`) % BIOMES.length] ?? BIOMES[0];
   const nameRandom = createRandom(hashText(`n${code}`));
-  const name =
-    pick(FIRST_NAMES, Math.floor(nameRandom() * FIRST_NAMES.length)) +
-    pick(LAST_NAMES, Math.floor(nameRandom() * LAST_NAMES.length));
+  const name = pickFrom(FIRST_NAMES, nameRandom()) + pickFrom(LAST_NAMES, nameRandom());
 
   for (let attempt = 0; ; attempt++) {
     const seed = hashText(attempt === 0 ? code : `${code}#${attempt}`);
@@ -202,10 +201,4 @@ function fill(grid: TileGrid, x: number, y: number, w: number, h: number, tile: 
   for (let row = y; row < y + h; row++) {
     for (let column = x; column < x + w; column++) setTile(grid, column, row, tile);
   }
-}
-
-function pick<T>(items: readonly T[], index: number): T {
-  const item = items[index % items.length];
-  if (item === undefined) throw new Error("Can't pick from an empty list");
-  return item;
 }

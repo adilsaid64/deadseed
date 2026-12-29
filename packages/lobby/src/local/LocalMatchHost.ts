@@ -16,8 +16,25 @@ interface LocalMatch {
 /** Runs each match as its own process on this machine, and starts it the way AWS would. */
 export class LocalMatchHost implements MatchHost {
   readonly #matches = new Map<string, LocalMatch>();
+  readonly #mostMatches: number;
+  /** Matches still finding a port. Counted straight away, so nobody else can take their place. */
+  #beingStarted = 0;
 
-  async start(startMessage: string): Promise<string> {
+  constructor(mostMatches: number) {
+    this.#mostMatches = mostMatches;
+  }
+
+  async start(startMessage: string): Promise<string | undefined> {
+    if (this.#matches.size + this.#beingStarted >= this.#mostMatches) return undefined;
+    this.#beingStarted++;
+    try {
+      return await this.#launch(startMessage);
+    } finally {
+      this.#beingStarted--;
+    }
+  }
+
+  async #launch(startMessage: string): Promise<string> {
     const [gamePort, lifecyclePort] = [await findFreePort(), await findFreePort()];
     const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts"], {
       cwd: SERVER_FOLDER,
@@ -25,12 +42,12 @@ export class LocalMatchHost implements MatchHost {
       stdio: ["ignore", "inherit", "inherit"],
     });
     const match: LocalMatch = { process: child, gamePort, state: "starting" };
-    child.once("exit", () => {
-      match.state = "over";
-    });
-
     const matchId = randomUUID();
     this.#matches.set(matchId, match);
+    child.once("exit", () => {
+      match.state = "over";
+      this.#matches.delete(matchId);
+    });
     this.#run(match, matchId, lifecyclePort, startMessage).catch((error: unknown) => {
       console.error("A match failed to start", error);
       child.kill();
@@ -40,10 +57,6 @@ export class LocalMatchHost implements MatchHost {
 
   async state(matchId: string): Promise<LocalMatch["state"]> {
     return this.#matches.get(matchId)?.state ?? "over";
-  }
-
-  async countRunning(): Promise<number> {
-    return [...this.#matches.values()].filter((match) => match.state !== "over").length;
   }
 
   async reach(matchId: string): Promise<MatchAddress> {

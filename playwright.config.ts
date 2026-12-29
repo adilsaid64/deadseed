@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: [
     {
       command: "pnpm --filter @deadseed/lobby exec tsx src/local/main.ts",
-      env: { LOBBY_PORT: String(LOBBY_PORT), ADDED_DELAY_MS: "100" },
+      env: { LOBBY_PORT: String(LOBBY_PORT), ADDED_DELAY_MS: "100", MOST_MATCHES: "16" },
       port: LOBBY_PORT,
     },
     {

@@ -1,5 +1,6 @@
 import { type GameMap, pointNoise } from "@deadseed/shared";
 import { type BiomeColours, biomeColours } from "../palette.ts";
+import { Seed } from "./seeds.ts";
 
 export type Rgb = readonly [red: number, green: number, blue: number];
 
@@ -21,7 +22,8 @@ export function brighten([red, green, blue]: Rgb, amount: number): Rgb {
 /** The palette's colours, nudged so that no two worlds of the same kind look quite alike. */
 export function coloursOf(map: GameMap): BiomeColours {
   const base = biomeColours[map.biome];
-  const vary = (which: number): number => pointNoise(which, 0, map.artSeed + 21) * 2 - 1;
+  const vary = (which: number): number =>
+    pointNoise(which, 0, map.artSeed + Seed.WorldColour) * 2 - 1;
   const warmth = vary(1) * 0.09;
   const strength = 1 + vary(2) * 0.18;
   const nudge = (colour: Rgb): Rgb => {

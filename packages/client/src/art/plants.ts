@@ -1,6 +1,7 @@
 import {
   createRandom,
   type GameMap,
+  pickFrom,
   pointNoise,
   type Random,
   smoothNoise,
@@ -10,6 +11,8 @@ import {
 } from "@deadseed/shared";
 import { type BiomeColours, palette } from "../palette.ts";
 import { brighten, css, type Rgb } from "./colour.ts";
+import { forEachTile } from "./forEachTile.ts";
+import { Seed } from "./seeds.ts";
 
 const { tileSize } = tuning.world;
 
@@ -22,36 +25,57 @@ export function paintGroundDetails(
   map: GameMap,
   colours: BiomeColours,
 ): void {
-  for (let y = 0; y < map.size; y++) {
-    for (let x = 0; x < map.size; x++) {
-      const tile = tileAt(map, x, y);
-      const random = createRandom(map.artSeed ^ Math.imul(y * map.size + x + 1, 2654435761));
-      const spot = (): [number, number] => [
-        (x + 0.1 + random() * 0.8) * tileSize,
-        (y + 0.1 + random() * 0.8) * tileSize,
-      ];
-      if (tile === Tile.Grass) {
-        // Plants grow in drifts, with bare stretches between them.
-        const growth = smoothNoise(x / 5, y / 5, map.artSeed + 71);
-        const flowering = smoothNoise(x / 4 + 50, y / 4, map.artSeed + 72);
-        const tufts = Math.floor(growth * 5 + random() * 1.5 - 1);
-        for (let count = 0; count < tufts; count++) paintTuft(pen, random, colours, ...spot());
-        if (flowering > 0.62) {
-          const kind = pointNoise(x >> 2, y >> 2, map.artSeed + 73);
-          const flower = colours.flowers[Math.floor(kind * colours.flowers.length)];
-          if (flower) paintFlowers(pen, random, flower, ...spot());
-        }
-        if (random() < 0.09) paintStones(pen, random, ...spot());
-        if (isNextTo(map, x, y, Tile.Water) && random() < 0.6) paintReeds(pen, random, ...spot());
-      } else if (tile === Tile.Road) {
-        if (random() < 0.12) paintCrack(pen, random, colours.road, ...spot());
-        if (random() < 0.07) paintStones(pen, random, ...spot());
-        if (random() < 0.1) paintTuft(pen, random, colours, ...spot());
-      } else if (tile === Tile.Water && random() < 0.14) {
-        paintRipple(pen, random, colours.water, ...spot());
-      }
-    }
+  forEachTile(map, ({ tile, x, y, left, top }) => {
+    const paint = PAINT_ON[tile];
+    if (!paint) return;
+    const random = createRandom(map.artSeed ^ Math.imul(y * map.size + x + 1, 2654435761));
+    const spot = (): [number, number] => [
+      left + (0.1 + random() * 0.8) * tileSize,
+      top + (0.1 + random() * 0.8) * tileSize,
+    ];
+    paint({ pen, map, colours, x, y, random, spot });
+  });
+}
+
+/** One tile to decorate. */
+interface Place {
+  readonly pen: CanvasRenderingContext2D;
+  readonly map: GameMap;
+  readonly colours: BiomeColours;
+  readonly x: number;
+  readonly y: number;
+  readonly random: Random;
+  /** Somewhere on the tile, different each time. */
+  readonly spot: () => [x: number, y: number];
+}
+
+const PAINT_ON: Readonly<Partial<Record<Tile, (place: Place) => void>>> = {
+  [Tile.Grass]: paintOnGrass,
+  [Tile.Road]: paintOnRoad,
+  [Tile.Water]: paintOnWater,
+};
+
+/** Plants grow in drifts, with bare stretches between them. */
+function paintOnGrass({ pen, map, colours, x, y, random, spot }: Place): void {
+  const growth = smoothNoise(x / 5, y / 5, map.artSeed + Seed.Tufts);
+  const tufts = Math.floor(growth * 5 + random() * 1.5 - 1);
+  for (let count = 0; count < tufts; count++) paintTuft(pen, random, colours, ...spot());
+  if (smoothNoise(x / 4 + 50, y / 4, map.artSeed + Seed.Flowers) > 0.62) {
+    const kind = pointNoise(x >> 2, y >> 2, map.artSeed + Seed.FlowerKind);
+    paintFlowers(pen, random, pickFrom(colours.flowers, kind), ...spot());
   }
+  if (random() < 0.09) paintStones(pen, random, ...spot());
+  if (isNextTo(map, x, y, Tile.Water) && random() < 0.6) paintReeds(pen, random, ...spot());
+}
+
+function paintOnRoad({ pen, colours, random, spot }: Place): void {
+  if (random() < 0.12) paintCrack(pen, random, colours.road, ...spot());
+  if (random() < 0.07) paintStones(pen, random, ...spot());
+  if (random() < 0.1) paintTuft(pen, random, colours, ...spot());
+}
+
+function paintOnWater({ pen, colours, random, spot }: Place): void {
+  if (random() < 0.14) paintRipple(pen, random, colours.water, ...spot());
 }
 
 function paintTuft(

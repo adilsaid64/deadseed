@@ -1,6 +1,8 @@
-import { type GameMap, pointNoise, Tile, tileAt, tuning } from "@deadseed/shared";
+import { type GameMap, pickFrom, pointNoise, Tile, tileAt, tuning } from "@deadseed/shared";
 import { palette } from "../palette.ts";
 import { brighten, css, type Rgb } from "./colour.ts";
+import { forEachTile } from "./forEachTile.ts";
+import { Seed } from "./seeds.ts";
 
 const { tileSize } = tuning.world;
 
@@ -18,29 +20,49 @@ export interface BuildingStyle {
 const WALL_KINDS = Object.keys(palette.walls) as WallKind[];
 const FLOOR_KINDS = Object.keys(palette.floors) as FloorKind[];
 
+/** The eight tiles touching a tile. */
+const AROUND = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [-1, 0],
+  [1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+] as const;
+
 /** Finds each separate building, and gives it a style. Holds one entry for each tile. */
 export function styleBuildings(map: GameMap): (BuildingStyle | undefined)[] {
   const styles: (BuildingStyle | undefined)[] = new Array(map.tiles.length).fill(undefined);
   map.tiles.forEach((tile, start) => {
     if (!isBuilding(tile as Tile) || styles[start]) return;
-    const style = makeStyle(map.artSeed, start);
+    const style = makeStyle(map.artSeed + Seed.Building, start);
     const waiting = [start];
     styles[start] = style;
     for (const index of waiting) {
-      const x = index % map.size;
-      const y = Math.floor(index / map.size);
-      for (let nextY = y - 1; nextY <= y + 1; nextY++) {
-        for (let nextX = x - 1; nextX <= x + 1; nextX++) {
-          const next = nextY * map.size + nextX;
-          if (styles[next] || map.tiles[next] === undefined) continue;
-          if (!isBuilding(tileAt(map, nextX, nextY))) continue;
-          styles[next] = style;
-          waiting.push(next);
-        }
+      for (const next of buildingTilesAround(map, index)) {
+        if (styles[next]) continue;
+        styles[next] = style;
+        waiting.push(next);
       }
     }
   });
   return styles;
+}
+
+function buildingTilesAround(map: GameMap, index: number): number[] {
+  const x = index % map.size;
+  const y = Math.floor(index / map.size);
+  return AROUND.map(([across, down]) => [x + across, y + down] as const)
+    .filter(
+      ([nextX, nextY]) => isInside(map, nextX, nextY) && isBuilding(tileAt(map, nextX, nextY)),
+    )
+    .map(([nextX, nextY]) => nextY * map.size + nextX);
+}
+
+function isInside(map: GameMap, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < map.size && y < map.size;
 }
 
 export function isBuilding(tile: Tile): boolean {
@@ -49,12 +71,12 @@ export function isBuilding(tile: Tile): boolean {
 
 function makeStyle(seed: number, place: number): BuildingStyle {
   const choose = <T>(items: readonly T[], which: number): T =>
-    items[Math.floor(pointNoise(place, which, seed + 31) * items.length)] as T;
+    pickFrom(items, pointNoise(place, which, seed));
   return {
     wall: choose(WALL_KINDS, 1),
     floor: choose(FLOOR_KINDS, 2),
     rug: choose(palette.rug, 3),
-    brightness: 0.9 + pointNoise(place, 4, seed + 31) * 0.2,
+    brightness: 0.9 + pointNoise(place, 4, seed) * 0.2,
   };
 }
 
@@ -80,10 +102,11 @@ export function paintFurnishings(
   map: GameMap,
   styles: readonly (BuildingStyle | undefined)[],
 ): void {
-  forEachTile(map, Tile.Floor, (x, y, left, top) => {
+  forEachTile(map, ({ tile, x, y, left, top }) => {
+    if (tile !== Tile.Floor) return;
     const style = styles[y * map.size + x];
     if (!style) return;
-    const roll = pointNoise(x, y, map.artSeed + 41);
+    const roll = pointNoise(x, y, map.artSeed + Seed.Furnishing);
     const isOpen = [0, 1].every((down) =>
       [0, 1, 2].every((across) => tileAt(map, x + across, y + down) === Tile.Floor),
     );
@@ -99,16 +122,17 @@ export function paintWalls(
   styles: readonly (BuildingStyle | undefined)[],
 ): void {
   pen.fillStyle = palette.shadow;
-  forEachTile(map, Tile.Wall, (_x, _y, left, top) => {
-    pen.fillRect(left + 12, top + 12, tileSize, tileSize);
+  forEachTile(map, ({ tile, left, top }) => {
+    if (tile === Tile.Wall) pen.fillRect(left + 12, top + 12, tileSize, tileSize);
   });
 
   const isWall = (x: number, y: number): boolean => tileAt(map, x, y) === Tile.Wall;
-  forEachTile(map, Tile.Wall, (x, y, left, top) => {
+  forEachTile(map, ({ tile, x, y, left, top }) => {
+    if (tile !== Tile.Wall) return;
     const style = styles[y * map.size + x];
     if (!style) return;
     const colours = palette.walls[style.wall];
-    const wear = pointNoise(x, y, map.artSeed);
+    const wear = pointNoise(x, y, map.artSeed + Seed.WallShade);
     const shade = (colour: Rgb): string =>
       css(brighten(colour, style.brightness * (0.95 + wear * 0.1)));
 
@@ -165,7 +189,7 @@ function paintWear(
 ): void {
   for (let mark = 0; mark < 3; mark++) {
     const random = (which: number): number =>
-      pointNoise(x * 8 + mark, y * 8 + which, map.artSeed + 51);
+      pointNoise(x * 8 + mark, y * 8 + which, map.artSeed + Seed.WallWear);
     if (random(0) > 0.55) continue;
     pen.globalAlpha = 0.35;
     pen.fillStyle = random(1) > 0.5 ? light : dark;
@@ -199,7 +223,7 @@ function paintRubble(
   const colours = palette.walls[style.wall];
   for (let piece = 0; piece < 6; piece++) {
     const random = (which: number): number =>
-      pointNoise(x * 8 + piece, y * 8 + which, map.artSeed + 61);
+      pointNoise(x * 8 + piece, y * 8 + which, map.artSeed + Seed.Rubble);
     const left = x * tileSize + random(0) * 32;
     const top = y * tileSize + random(1) * 32;
     const width = 3 + random(2) * 5;
@@ -208,17 +232,4 @@ function paintRubble(
     pen.fillStyle = css(random(3) > 0.5 ? colours.top : colours.face);
     pen.fillRect(left, top, width, width * 0.8);
   }
-}
-
-function forEachTile(
-  map: GameMap,
-  wanted: Tile,
-  visit: (x: number, y: number, left: number, top: number) => void,
-): void {
-  map.tiles.forEach((tile, index) => {
-    if (tile !== wanted) return;
-    const x = index % map.size;
-    const y = Math.floor(index / map.size);
-    visit(x, y, x * tileSize, y * tileSize);
-  });
 }

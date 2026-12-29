@@ -57,6 +57,11 @@ async function startTogether(browser: Browser): Promise<[Player, Player]> {
   return [first, second];
 }
 
+// Games left open keep drawing, and slow down every test after them.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+});
+
 test("two players share a world, and only see each other when they should", async ({ browser }) => {
   const [first, second] = await startTogether(browser);
   const { sessionId } = await debug(second.page);
@@ -215,4 +220,27 @@ test("a match that can't be reached at first is tried again", async ({ browser }
   expect(
     await page.evaluate(() => (window as unknown as { failedTries: number }).failedTries),
   ).toBe(3);
+});
+
+test("a match that refuses you, or goes quiet, says so instead of hanging", async ({ browser }) => {
+  const refused = (await openGame(browser)).page;
+  await refused.routeWebSocket(/sessionId/, (socket) => socket.close({ code: 4003 }));
+  const quiet = (await openGame(browser)).page;
+  await quiet.routeWebSocket(/sessionId/, (socket) => {
+    let heard = 0;
+    socket.connectToServer().onMessage((message) => {
+      if (heard++ === 0) socket.send(message);
+    });
+  });
+  for (const [page, longestMs] of [
+    [refused, 4000],
+    [quiet, 10_000],
+  ] as const) {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Create a match" }).click();
+    const message = page.locator("#message");
+    await expect(message).toHaveText("Couldn't join that match. Try again.", {
+      timeout: longestMs,
+    });
+  }
 });
