@@ -2,17 +2,19 @@ import {
   type BiomeId,
   createRandom,
   type GameMap,
+  pickFrom,
   pointNoise,
   type Random,
   smoothNoise,
   Tile,
-  tileAt,
   tuning,
 } from "@deadseed/shared";
 import type { GameObjects, Scene } from "phaser";
 import { type BiomeColours, palette } from "../palette.ts";
 import { fillBlob, newCanvas } from "./canvas.ts";
 import { brighten, coloursOf, css, mix, type Rgb } from "./colour.ts";
+import { forEachTile } from "./forEachTile.ts";
+import { Seed } from "./seeds.ts";
 
 const { tileSize } = tuning.world;
 const WIDTH = 96;
@@ -52,25 +54,25 @@ export function plantTrees(scene: Scene, map: GameMap): GameObjects.Image[] {
   }
 
   const trees: GameObjects.Image[] = [];
-  for (let y = 0; y < map.size; y++) {
-    for (let x = 0; x < map.size; x++) {
-      if (tileAt(map, x, y) !== Tile.Tree) continue;
-      const random = (which: number): number => pointNoise(x, y, map.artSeed + which);
-      // Mostly decided by where it is, so each wood has its own character, with a few strays.
-      const grove = smoothNoise(x / 6, y / 6, map.artSeed + 81) * 0.8 + random(82) * 0.2;
-      const kind = kinds[Math.min(kinds.length - 1, Math.floor(grove * kinds.length))] as TreeKind;
-      const key = treeKey(kind, Math.floor(random(6) * SHAPES_PER_KIND));
-      const left = (x + 0.5) * tileSize + (random(1) - 0.5) * 10;
-      const top = (y + 0.5) * tileSize + (random(2) - 0.5) * 10;
-      const light = 190 + Math.floor(random(83) * 65);
-      trees.push(
-        scene.add
-          .image(left, top, key)
-          .setScale(0.9 + random(84) * 0.32)
-          .setTint((light << 16) | (Math.min(255, light + 10) << 8) | light),
-      );
-    }
-  }
+  forEachTile(map, ({ tile, x, y, left, top }) => {
+    if (tile !== Tile.Tree) return;
+    const random = (seed: number): number => pointNoise(x, y, map.artSeed + seed);
+    // Mostly decided by where it is, so each wood has its own character, with a few strays.
+    const grove = smoothNoise(x / 6, y / 6, map.artSeed + Seed.Grove);
+    const kind = pickFrom(kinds, grove * 0.8 + random(Seed.StrayTree) * 0.2);
+    const shape = Math.floor(random(Seed.TreeShape) * SHAPES_PER_KIND);
+    const light = 190 + Math.floor(random(Seed.TreeLight) * 65);
+    trees.push(
+      scene.add
+        .image(
+          left + tileSize / 2 + (random(Seed.TreeAcross) - 0.5) * 10,
+          top + tileSize / 2 + (random(Seed.TreeDown) - 0.5) * 10,
+          treeKey(kind, shape),
+        )
+        .setScale(0.9 + random(Seed.TreeSize) * 0.32)
+        .setTint((light << 16) | (Math.min(255, light + 10) << 8) | light),
+    );
+  });
   return trees;
 }
 
@@ -223,8 +225,7 @@ function drawThicket(
   for (const { x, y, radius } of bushes) {
     fillBlob(pen, random, palette.shadow, x + 5, y + 6, radius);
   }
-  const berries: Rgb | undefined =
-    random() < 0.45 ? flowers[Math.floor(random() * flowers.length)] : undefined;
+  const berries: Rgb | undefined = random() < 0.45 ? pickFrom(flowers, random()) : undefined;
   for (const { x, y, radius, colour } of bushes) {
     fillBlob(pen, random, css(brighten(colour, 0.8)), x, y, radius);
     fillBlob(pen, random, css(colour), x - 2, y - 2, radius * 0.75);

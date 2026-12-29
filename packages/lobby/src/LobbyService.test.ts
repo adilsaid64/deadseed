@@ -44,6 +44,21 @@ test("never starts more matches than the limit, even when everyone asks at once"
   expect(replies.filter(({ status }) => status === "busy")).toHaveLength(4);
 });
 
+test("never gives two matches the same code", async () => {
+  const store = new MemoryLobbyStore();
+  const add = vi.spyOn(store, "add").mockResolvedValueOnce(false);
+  const lobby = new LobbyService({ host: fakeHost(), store });
+  const code = await codeOf(lobby);
+  const [taken, used] = add.mock.calls.map(([saved]) => saved.code);
+  expect(code).toBe(used);
+  expect(code).not.toBe(taken);
+
+  const first = { code: "AAAAA", matchId: "first", ticketSecret: "" };
+  expect(await store.add(first)).toBe(true);
+  expect(await store.add({ ...first, matchId: "second" })).toBe(false);
+  expect(await store.find("AAAAA")).toEqual(first);
+});
+
 test("doesn't know made-up codes, or matches that are over", async () => {
   expect(await lobbyOn(fakeHost()).join("ZZZZZ")).toEqual({ status: "not-found" });
   const over = lobbyOn(fakeHost({ state: async () => "over" }));

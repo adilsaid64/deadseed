@@ -1,4 +1,4 @@
-export { createRandom, hashText, type Random } from "./random.ts";
+export { createRandom, hashText, pickFrom, type Random } from "./random.ts";
 export {
   angleBetween,
   isBlocked,

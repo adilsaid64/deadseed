@@ -12,6 +12,7 @@ import {
 import { newCanvas } from "./canvas.ts";
 import { brighten, coloursOf, mix, type Rgb } from "./colour.ts";
 import { paintGroundDetails } from "./plants.ts";
+import { Seed } from "./seeds.ts";
 
 const { tileSize } = tuning.world;
 /** The ground is made of chunky squares this wide. */
@@ -70,8 +71,8 @@ function squareColour(
     tileAt(map, clampTile(map, nearX), clampTile(map, nearY));
 
   // Nudging where each square looks gives lakes and roads a ragged edge. Buildings stay straight.
-  const nudgeX = smoothNoise(tileX * 1.7, tileY * 1.7, seed + 3) - 0.5;
-  const nudgeY = smoothNoise(tileX * 1.7 + 40, tileY * 1.7, seed + 4) - 0.5;
+  const nudgeX = smoothNoise(tileX * 1.7, tileY * 1.7, seed + Seed.ShoreAcross) - 0.5;
+  const nudgeY = smoothNoise(tileX * 1.7 + 40, tileY * 1.7, seed + Seed.ShoreDown) - 0.5;
   let tile = tileNear(tileX, tileY);
   if (!isBuilding(tile)) {
     const nudged = tileNear(tileX + nudgeX, tileY + nudgeY);
@@ -80,15 +81,18 @@ function squareColour(
 
   const brightness =
     0.88 +
-    smoothNoise(tileX / 3, tileY / 3, seed + 5) * 0.2 +
-    (pointNoise(x, y, seed) - 0.5) * 0.09;
+    smoothNoise(tileX / 3, tileY / 3, seed + Seed.GroundLight) * 0.2 +
+    (pointNoise(x, y, seed + Seed.GroundGrain) - 0.5) * 0.09;
   const colour = (): Rgb => {
     switch (tile) {
       case Tile.Grass:
       case Tile.Tree:
         return grassColour(colours, tileX, tileY, seed);
       case Tile.Road:
-        return brighten(colours.road, pointNoise(x >> 1, y >> 1, seed + 8) > 0.93 ? 0.8 : 1);
+        return brighten(
+          colours.road,
+          pointNoise(x >> 1, y >> 1, seed + Seed.RoadSpots) > 0.93 ? 0.8 : 1,
+        );
       case Tile.Water: {
         const near = (reach: number): boolean =>
           [
@@ -116,8 +120,8 @@ function squareColour(
 
 /** Drifts from dry to lush across the map, with ragged patches of each. */
 function grassColour(colours: BiomeColours, tileX: number, tileY: number, seed: number): Rgb {
-  const wide = smoothNoise(tileX / 7, tileY / 7, seed + 11);
-  const ragged = smoothNoise(tileX * 1.3, tileY * 1.3, seed + 12);
+  const wide = smoothNoise(tileX / 7, tileY / 7, seed + Seed.GrassWide);
+  const ragged = smoothNoise(tileX * 1.3, tileY * 1.3, seed + Seed.GrassRagged);
   const lushness = wide * 0.75 + ragged * 0.25;
   if (lushness > 0.56) {
     return mix(colours.grass, colours.lushGrass, Math.min(1, (lushness - 0.56) * 7));

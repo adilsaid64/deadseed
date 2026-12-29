@@ -20,3 +20,10 @@ export function createRandom(seed: number): Random {
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Picks from a list. 0 gives the first item, and anything just under 1 gives the last. */
+export function pickFrom<T>(items: readonly T[], share: number): T {
+  const item = items[Math.min(items.length - 1, Math.floor(share * items.length))];
+  if (item === undefined) throw new Error("Can't pick from an empty list");
+  return item;
+}

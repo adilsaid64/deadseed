@@ -8,6 +8,7 @@ import type { MatchAddress, MatchHost } from "./MatchHost.ts";
 /** No 0, O, 1, I or L, which are easy to mix up when read aloud. */
 const CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const CODE_LENGTH = 5;
+const CODE_TRIES = 5;
 const SEAT_TRIES = 5;
 
 interface Settings {
@@ -26,13 +27,19 @@ export class LobbyService {
   }
 
   async create(): Promise<CreateReply> {
-    const { host, store } = this.#settings;
+    const { host } = this.#settings;
     const startMessage: StartMessage = { ticketSecret: randomBytes(32).toString("base64url") };
     const matchId = await host.start(JSON.stringify(startMessage));
     if (!matchId) return { status: "busy" };
-    const code = makeCode();
-    await store.save({ code, matchId, ticketSecret: startMessage.ticketSecret });
-    return { status: "created", code };
+    return { status: "created", code: await this.#saveLobby(matchId, startMessage.ticketSecret) };
+  }
+
+  async #saveLobby(matchId: string, ticketSecret: string): Promise<string> {
+    for (let attempt = 0; attempt < CODE_TRIES; attempt++) {
+      const code = makeCode();
+      if (await this.#settings.store.add({ code, matchId, ticketSecret })) return code;
+    }
+    throw new Error("Couldn't find an unused code");
   }
 
   async join(code: string): Promise<JoinReply> {

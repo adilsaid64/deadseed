@@ -1,4 +1,4 @@
-import { createRandom, hashText } from "@deadseed/shared";
+import { createRandom, hashText, pickFrom } from "@deadseed/shared";
 import { palette } from "../palette.ts";
 import { PATTERNS, type Pattern } from "./coat.ts";
 import type { Rgb } from "./colour.ts";
@@ -38,7 +38,7 @@ export interface Look {
 /** The same person looks the same on every screen, because this only uses what everyone knows. */
 export function lookOf(sessionId: string, coat: number, artSeed: number): Look {
   const random = createRandom(hashText(`${artSeed}/${sessionId}`));
-  const choose = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
+  const choose = <T>(items: readonly T[]): T => pickFrom(items, random());
   return {
     head: choose(HEADS),
     bag: choose(BAGS),
