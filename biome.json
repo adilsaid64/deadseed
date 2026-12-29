@@ -9,7 +9,7 @@
   },
   "overrides": [
     {
-      "includes": ["packages/shared/src/**"],
+      "includes": ["packages/shared/src/**", "packages/server/src/world/**"],
       "plugins": ["./lint/pure-rules.grit"]
     }
   ]

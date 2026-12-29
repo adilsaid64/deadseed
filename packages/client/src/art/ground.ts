@@ -1,7 +1,17 @@
 import { type GameMap, pointNoise, smoothNoise, Tile, tileAt, tuning } from "@deadseed/shared";
 import type { Scene } from "phaser";
-import { biomeColours, palette } from "../palette.ts";
+import { type BiomeColours, palette } from "../palette.ts";
+import {
+  type BuildingStyle,
+  floorColour,
+  isBuilding,
+  paintFurnishings,
+  paintWalls,
+  styleBuildings,
+} from "./buildings.ts";
 import { newCanvas } from "./canvas.ts";
+import { brighten, coloursOf, mix, type Rgb } from "./colour.ts";
+import { paintGroundDetails } from "./plants.ts";
 
 const { tileSize } = tuning.world;
 /** The ground is made of chunky squares this wide. */
@@ -13,13 +23,19 @@ export function paintGround(scene: Scene, key: string, map: GameMap): void {
   const width = map.size * tileSize;
   const texture = newCanvas(scene, key, width, width);
   const pen = texture.context;
+  const colours = coloursOf(map);
+  const styles = styleBuildings(map);
   pen.imageSmoothingEnabled = false;
-  pen.drawImage(paintSquares(map), 0, 0, width, width);
-  paintWalls(pen, map);
+  pen.drawImage(paintSquares(map, colours, styles), 0, 0, width, width);
+  paintGroundDetails(pen, map, colours);
+  paintFurnishings(pen, map, styles);
+  paintWalls(pen, map, styles);
   texture.refresh();
 }
 
-function paintSquares(map: GameMap): HTMLCanvasElement {
+type Styles = readonly (BuildingStyle | undefined)[];
+
+function paintSquares(map: GameMap, colours: BiomeColours, styles: Styles): HTMLCanvasElement {
   const across = map.size * SQUARES_PER_TILE;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = across;
@@ -28,17 +44,26 @@ function paintSquares(map: GameMap): HTMLCanvasElement {
   const image = pen.createImageData(across, across);
   for (let y = 0; y < across; y++) {
     for (let x = 0; x < across; x++) {
-      const [red, green, blue] = squareColour(map, x, y);
-      image.data.set([red, green, blue, 255], (y * across + x) * 4);
+      const [red, green, blue] = squareColour(map, colours, styles, x, y);
+      const start = (y * across + x) * 4;
+      image.data[start] = red;
+      image.data[start + 1] = green;
+      image.data[start + 2] = blue;
+      image.data[start + 3] = 255;
     }
   }
   pen.putImageData(image, 0, 0);
   return canvas;
 }
 
-function squareColour(map: GameMap, x: number, y: number): [number, number, number] {
-  const { seed } = map;
-  const colours = biomeColours[map.biome.id];
+function squareColour(
+  map: GameMap,
+  colours: BiomeColours,
+  styles: Styles,
+  x: number,
+  y: number,
+): Rgb {
+  const { artSeed: seed } = map;
   const tileX = x / SQUARES_PER_TILE;
   const tileY = y / SQUARES_PER_TILE;
   const tileNear = (nearX: number, nearY: number): Tile =>
@@ -53,81 +78,54 @@ function squareColour(map: GameMap, x: number, y: number): [number, number, numb
     if (!isBuilding(nudged)) tile = nudged;
   }
 
-  let brightness =
+  const brightness =
     0.88 +
     smoothNoise(tileX / 3, tileY / 3, seed + 5) * 0.2 +
     (pointNoise(x, y, seed) - 0.5) * 0.09;
-  if (tile === Tile.Floor && (x % SQUARES_PER_TILE === 0 || y % SQUARES_PER_TILE === 0)) {
-    brightness *= 0.86;
-  }
-  if (tile === Tile.Road && pointNoise(x >> 1, y >> 1, seed + 8) > 0.93) brightness *= 0.8;
-
-  const isShore =
-    tile === Tile.Water &&
-    [
-      [0.45, 0],
-      [-0.45, 0],
-      [0, 0.45],
-      [0, -0.45],
-    ].some(([dx = 0, dy = 0]) => tileNear(tileX + nudgeX + dx, tileY + nudgeY + dy) !== Tile.Water);
-  const [red, green, blue] = isShore ? colours.shore : tileColour(tile, colours);
-  return [red * brightness, green * brightness, blue * brightness];
-}
-
-function tileColour(
-  tile: Tile,
-  colours: (typeof biomeColours)["town"],
-): readonly [number, number, number] {
-  switch (tile) {
-    case Tile.Road:
-      return colours.road;
-    case Tile.Water:
-      return colours.water;
-    case Tile.Wall:
-      return palette.underWall;
-    case Tile.Floor:
-      return palette.floor;
-    case Tile.Grass:
-    case Tile.Tree:
-      return colours.grass;
-  }
-}
-
-/** Light comes from the top left, so shadows fall to the bottom right. */
-function paintWalls(pen: CanvasRenderingContext2D, map: GameMap): void {
-  const isWall = (x: number, y: number): boolean => tileAt(map, x, y) === Tile.Wall;
-  const walls: [number, number][] = [];
-  for (let y = 0; y < map.size; y++) {
-    for (let x = 0; x < map.size; x++) if (isWall(x, y)) walls.push([x, y]);
-  }
-
-  pen.fillStyle = palette.shadow;
-  for (const [x, y] of walls) {
-    pen.fillRect(x * tileSize + 12, y * tileSize + 12, tileSize, tileSize);
-  }
-  for (const [x, y] of walls) {
-    const left = x * tileSize;
-    const top = y * tileSize;
-    const isLighter = pointNoise(x, y, map.seed) > 0.5;
-    pen.fillStyle = isLighter ? palette.wall.top : palette.wall.topDarker;
-    pen.fillRect(left, top, tileSize, tileSize);
-    const showsFace = !isWall(x, y + 1);
-    if (showsFace) {
-      pen.fillStyle = palette.wall.face;
-      pen.fillRect(left, top + 26, tileSize, 14);
-      pen.fillStyle = palette.wall.mortar;
-      pen.fillRect(left, top + 32, tileSize, 2);
-      pen.fillRect(left + (isLighter ? 10 : 24), top + 26, 2, 6);
-      pen.fillRect(left + (isLighter ? 28 : 12), top + 34, 2, 6);
+  const colour = (): Rgb => {
+    switch (tile) {
+      case Tile.Grass:
+      case Tile.Tree:
+        return grassColour(colours, tileX, tileY, seed);
+      case Tile.Road:
+        return brighten(colours.road, pointNoise(x >> 1, y >> 1, seed + 8) > 0.93 ? 0.8 : 1);
+      case Tile.Water: {
+        const near = (reach: number): boolean =>
+          [
+            [reach, 0],
+            [-reach, 0],
+            [0, reach],
+            [0, -reach],
+          ].some(
+            ([across = 0, down = 0]) =>
+              tileNear(tileX + nudgeX + across, tileY + nudgeY + down) !== Tile.Water,
+          );
+        if (near(0.45)) return colours.shore;
+        return brighten(colours.water, near(1.2) ? 1.12 : 0.95);
+      }
+      case Tile.Wall:
+        return palette.underWall;
+      case Tile.Floor: {
+        const style = styles[Math.floor(tileY) * map.size + Math.floor(tileX)];
+        return style ? floorColour(style, x, y, SQUARES_PER_TILE) : palette.floors.tiles;
+      }
     }
-    pen.fillStyle = palette.wall.edge;
-    if (!isWall(x, y - 1)) pen.fillRect(left, top, tileSize, 4);
-    if (!isWall(x - 1, y)) pen.fillRect(left, top, 4, showsFace ? 26 : tileSize);
-  }
+  };
+  return brighten(colour(), brightness);
 }
 
-function isBuilding(tile: Tile): boolean {
-  return tile === Tile.Floor || tile === Tile.Wall;
+/** Drifts from dry to lush across the map, with ragged patches of each. */
+function grassColour(colours: BiomeColours, tileX: number, tileY: number, seed: number): Rgb {
+  const wide = smoothNoise(tileX / 7, tileY / 7, seed + 11);
+  const ragged = smoothNoise(tileX * 1.3, tileY * 1.3, seed + 12);
+  const lushness = wide * 0.75 + ragged * 0.25;
+  if (lushness > 0.56) {
+    return mix(colours.grass, colours.lushGrass, Math.min(1, (lushness - 0.56) * 7));
+  }
+  if (lushness < 0.42) {
+    return mix(colours.grass, colours.dryGrass, Math.min(1, (0.42 - lushness) * 7));
+  }
+  return colours.grass;
 }
 
 function clampTile(map: GameMap, position: number): number {

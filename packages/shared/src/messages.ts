@@ -20,6 +20,8 @@ export const PlayerState = schema(
     x: t.float64(),
     y: t.float64(),
     aim: t.float64(),
+    /** Which coat they wear, from 0. No two people in a match share one. */
+    coat: t.uint8(),
     headingX: t.float64().view(OWNER_ONLY),
     headingY: t.float64().view(OWNER_ONLY),
     dashTicksLeft: t.uint8().view(OWNER_ONLY),
@@ -29,10 +31,24 @@ export const PlayerState = schema(
 );
 export type PlayerState = SchemaType<typeof PlayerState>;
 
+/** The finished map. Sent once, when someone joins. */
+export const MapState = schema(
+  {
+    size: t.uint16(),
+    artSeed: t.uint32(),
+    /** One of `BIOME_IDS`, by its place in the list. */
+    biome: t.uint8(),
+    /** Made by `packTiles`. */
+    tiles: t.string(),
+  },
+  "MapState",
+);
+export type MapState = SchemaType<typeof MapState>;
+
 /** Everyone in the match is sent these, except `players`, which only holds who each can see. */
 export const MatchState = schema(
   {
-    mapCode: t.string(),
+    map: t.ref(MapState),
     playerCount: t.uint8(),
     players: t.map(PlayerState).view(),
   },

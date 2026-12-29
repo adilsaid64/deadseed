@@ -20,8 +20,9 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
 
 ## What's where
 
-- `packages/shared`: the game rules, used by both sides. No screen, network, clock or `Math.random()`
-- `packages/server`: runs a match with Colyseus. It decides everything
+- `packages/shared`: only the rules both sides need. Browsers download this, so nothing private. No screen, network, clock or `Math.random()`
+- `packages/server`: runs a match with Colyseus. It decides everything, and makes the map.
+  None of its code can reach a browser: the build fails if it does
 - `packages/lobby`: creates matches and lets players in. Runs matches as local processes for now;
   `MatchHost` is where AWS will plug in
 - `packages/client`: the browser game, made with Phaser. All art is drawn by code

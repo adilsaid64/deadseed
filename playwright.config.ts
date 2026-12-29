@@ -18,7 +18,7 @@ export default defineConfig({
     },
     {
       command: `pnpm --filter @deadseed/client exec vite --port ${GAME_PORT} --strictPort`,
-      env: { LOBBY_PORT: String(LOBBY_PORT) },
+      env: { LOBBY_PORT: String(LOBBY_PORT), VITE_CACHE_DIR: "node_modules/.vite-tests" },
       port: GAME_PORT,
     },
   ],

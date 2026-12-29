@@ -1,19 +1,28 @@
+import { randomInt } from "node:crypto";
 import { type Client, Room, ServerError } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
 import {
+  BIOME_IDS,
   canSee,
   type GameMap,
-  generateMap,
-  spawnPoint,
+  packTiles,
   stepPlayer,
   TICKS_PER_SECOND,
-  tuning,
 } from "@deadseed/shared";
-import { MatchState, MoveInput, OWNER_ONLY, PlayerState } from "@deadseed/shared/messages";
+import {
+  MapState,
+  MatchState,
+  MoveInput,
+  OWNER_ONLY,
+  PlayerState,
+} from "@deadseed/shared/messages";
 import { limits } from "./limits.ts";
 import type { TicketCheck } from "./ticket.ts";
+import { generateMap } from "./world/generateMap.ts";
+import { spawnPoint } from "./world/spawnPoint.ts";
 
 export interface MatchOptions {
+  /** Stays on the server. Browsers are sent the finished map instead. */
   readonly mapCode: string;
   readonly onOver: () => void;
 }
@@ -46,7 +55,13 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
 
   override onCreate(options: MatchOptions): void {
     this.#map = generateMap(options.mapCode);
-    this.state.mapCode = options.mapCode;
+    const { size, artSeed, biome, tiles } = this.#map;
+    this.state.map = new MapState().assign({
+      size,
+      artSeed,
+      biome: BIOME_IDS.indexOf(biome),
+      tiles: packTiles(tiles),
+    });
     this.setFixedTimestep(() => {
       this.#movePlayers();
       if (this.#isAbandoned()) options.onOver();
@@ -60,6 +75,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
       x,
       y,
       aim: 0,
+      coat: this.#pickCoat(),
       headingX: 1,
       headingY: 0,
       dashTicksLeft: 0,
@@ -116,12 +132,21 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
       if (!viewer || !client.view) continue;
       for (const other of this.state.players.values()) {
         if (other === viewer) continue;
-        const isVisible = canSee(viewer, other, this.#map, tuning.vision.earlySend);
+        const isVisible = canSee(viewer, other, this.#map, limits.earlySend);
         if (isVisible === client.view.has(other)) continue;
         if (isVisible) client.view.add(other);
         else client.view.remove(other);
       }
     }
+  }
+
+  /** Picked at random, so a coat says nothing about when someone joined. */
+  #pickCoat(): number {
+    const taken = new Set([...this.state.players.values()].map(({ coat }) => coat));
+    const free = Array.from({ length: limits.mostPlayers }, (_, coat) => coat).filter(
+      (coat) => !taken.has(coat),
+    );
+    return free[randomInt(free.length)] ?? 0;
   }
 
   #isAbandoned(): boolean {

@@ -2,7 +2,6 @@ import { Predict } from "@colyseus/sdk";
 import {
   canSee,
   type GameMap,
-  generateMap,
   type Point,
   stepPlayer,
   tuning,
@@ -12,11 +11,13 @@ import {
 import { MoveInput, type PlayerState } from "@deadseed/shared/messages";
 import { type GameObjects, Scene } from "phaser";
 import { paintGround } from "../art/ground.ts";
-import { Minimap } from "../art/Minimap.ts";
+import { lookOf } from "../art/look.ts";
+import { type Marker, Minimap } from "../art/Minimap.ts";
 import { Night } from "../art/Night.ts";
-import { drawPeople, Person } from "../art/Person.ts";
+import { Person } from "../art/Person.ts";
 import { plantTrees } from "../art/trees.ts";
 import type { MatchConnection } from "../online/connect.ts";
+import { readMap } from "../online/readMap.ts";
 import { Controls } from "./Controls.ts";
 
 const Depth = { Ground: 0, People: 10, Trees: 20, Night: 30 } as const;
@@ -42,6 +43,7 @@ export class MatchScene extends Scene {
   #minimap!: Minimap;
   #trees: GameObjects.Image[] = [];
   #self!: Person;
+  #coat = 0;
   #aim = 0;
   readonly #others = new Map<string, Person>();
 
@@ -51,15 +53,17 @@ export class MatchScene extends Scene {
 
   create({ room, minimap }: MatchSceneData): void {
     this.#room = room;
-    this.#map = generateMap(room.state.mapCode);
+    this.#map = readMap(room.state.map);
     this.#prediction = startPrediction(room, this.#map);
     this.#controls = new Controls();
 
     paintGround(this, "ground", this.#map);
     this.add.image(0, 0, "ground").setOrigin(0).setDepth(Depth.Ground);
     this.#trees = plantTrees(this, this.#map).map((tree) => tree.setDepth(Depth.Trees));
-    drawPeople(this);
-    this.#self = new Person(this, "self", Depth.People);
+    const own = room.state.players.get(room.sessionId);
+    if (!own) throw new Error("You aren't in this match");
+    this.#coat = own.coat;
+    this.#self = this.#newPerson(room.sessionId, own.coat);
     this.#others.clear();
     this.#night = new Night(this, this.#map, Depth.Night);
     this.#minimap = new Minimap(minimap, this.#map);
@@ -74,7 +78,7 @@ export class MatchScene extends Scene {
     this.#aimAtMouse(elapsedMs);
     this.#prediction.advance(() => this.#controls.read(this.#aim));
 
-    const self: Viewer = { ...this.#prediction.self(), aim: this.#aim };
+    const self = { ...this.#prediction.self(), aim: this.#aim, coat: this.#coat };
     this.#self.place(self.x, self.y, self.aim);
     this.#followSelf(1 - Math.exp(-elapsedMs * 0.009));
     this.#thinTreesAbove(self);
@@ -90,6 +94,11 @@ export class MatchScene extends Scene {
     }
   }
 
+  #newPerson(sessionId: string, coat: number): Person {
+    const look = lookOf(sessionId, coat, this.#map.artSeed);
+    return new Person(this, sessionId, look, Depth.People);
+  }
+
   /** Turns at the same limited speed as the server allows, so the torch shows the truth. */
   #aimAtMouse(elapsedMs: number): void {
     const { x, y } = this.#prediction.self();
@@ -99,7 +108,7 @@ export class MatchScene extends Scene {
   }
 
   /** The server sends people slightly before they come into view. Don't show them until they do. */
-  #drawOthers(self: Viewer, elapsedMs: number): Point[] {
+  #drawOthers(self: Viewer, elapsedMs: number): Marker[] {
     const { players } = this.#room.state;
     for (const [sessionId, person] of this.#others) {
       if (players.has(sessionId)) continue;
@@ -107,19 +116,19 @@ export class MatchScene extends Scene {
       this.#others.delete(sessionId);
     }
 
-    const visible: Point[] = [];
+    const visible: Marker[] = [];
     for (const [sessionId, player] of players) {
       if (sessionId === this.#room.sessionId) continue;
       let person = this.#others.get(sessionId);
       if (!person) {
-        person = new Person(this, "other", Depth.People);
+        person = this.#newPerson(sessionId, player.coat);
         person.opacity = 0;
         this.#others.set(sessionId, person);
       }
       const { x, y, aim } = this.#prediction.other(player);
       person.place(x, y, aim);
       const isVisible = canSee(self, { x, y }, this.#map);
-      if (isVisible) visible.push({ x, y });
+      if (isVisible) visible.push({ x, y, coat: player.coat });
       const fade = elapsedMs * FADE_PER_MS * (isVisible ? 1 : -1);
       person.opacity = Math.max(0, Math.min(1, person.opacity + fade));
     }
