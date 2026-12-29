@@ -10,11 +10,11 @@ import {
   tuning,
 } from "@deadseed/shared";
 import type { GameObjects, Scene } from "phaser";
-import { type BiomeColours, palette } from "../palette.ts";
-import { fillBlob, newCanvas } from "./canvas.ts";
-import { brighten, coloursOf, css, mix, type Rgb } from "./colour.ts";
+import { type BiomeColours, palette } from "../../palette.ts";
+import { fillBlob, newCanvas } from "../canvas.ts";
+import { brighten, coloursOf, css, mix, type Rgb } from "../colour.ts";
+import { Seed } from "../seeds.ts";
 import { forEachTile } from "./forEachTile.ts";
-import { Seed } from "./seeds.ts";
 
 const { tileSize } = tuning.world;
 const WIDTH = 96;

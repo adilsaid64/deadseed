@@ -1,7 +1,7 @@
 # Deadseed
 
-A top-down online zombie survival game. So far, players can join a match by code and walk around a
-dark, random world together. No zombies yet.
+A top-down online zombie survival game. So far, players can join a match by code and walk and swim
+around a dark, random world together. No zombies yet.
 
 ## Run it
 

@@ -1,4 +1,9 @@
-import { blocksWalking, type Tile, type TileGrid } from "@deadseed/shared";
+import { blocksMoving, Tile, type TileGrid } from "@deadseed/shared";
+
+/** Maps are made so that you never have to swim. */
+export function blocksWalking(tile: Tile): boolean {
+  return blocksMoving(tile) || tile === Tile.Water;
+}
 
 /** Steps from a starting tile to every tile that can be walked to. -1 means it can't be reached. */
 export function walkingDistances(grid: TileGrid, startX: number, startY: number): Int32Array {

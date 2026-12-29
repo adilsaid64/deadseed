@@ -1,6 +1,9 @@
 import { type GameMap, pointNoise, smoothNoise, Tile, tileAt, tuning } from "@deadseed/shared";
 import type { Scene } from "phaser";
-import { type BiomeColours, palette } from "../palette.ts";
+import { type BiomeColours, palette } from "../../palette.ts";
+import { newCanvas } from "../canvas.ts";
+import { brighten, coloursOf, mix, type Rgb } from "../colour.ts";
+import { Seed } from "../seeds.ts";
 import {
   type BuildingStyle,
   floorColour,
@@ -9,12 +12,9 @@ import {
   paintWalls,
   styleBuildings,
 } from "./buildings.ts";
-import { newCanvas } from "./canvas.ts";
-import { brighten, coloursOf, mix, type Rgb } from "./colour.ts";
 import { paintGroundDetails } from "./plants.ts";
-import { Seed } from "./seeds.ts";
 
-const { tileSize } = tuning.world;
+const { shoreWidth, tileSize } = tuning.world;
 /** The ground is made of chunky squares this wide. */
 const SQUARE = 5;
 const SQUARES_PER_TILE = tileSize / SQUARE;
@@ -104,7 +104,7 @@ function squareColour(
             ([across = 0, down = 0]) =>
               tileNear(tileX + nudgeX + across, tileY + nudgeY + down) !== Tile.Water,
           );
-        if (near(0.45)) return colours.shore;
+        if (near(shoreWidth / tileSize)) return colours.shore;
         return brighten(colours.water, near(1.2) ? 1.12 : 0.95);
       }
       case Tile.Wall:

@@ -10,6 +10,7 @@ import {
   type GameMap,
   isBlocked,
   packTiles,
+  stanceAt,
   TICKS_PER_SECOND,
   tuning,
 } from "@deadseed/shared";
@@ -94,7 +95,12 @@ test("a hidden player never appears in the messages sent to someone else's brows
     });
     const [from, to] = [near(), near()];
     const aim = (random() - 0.5) * Math.PI * 2;
-    if (isBlocked(match.map, from.x, from.y) || isBlocked(match.map, to.x, to.y)) continue;
+    if (
+      stanceAt(match.map, from) === "swimming" ||
+      isBlocked(match.map, from.x, from.y) ||
+      isBlocked(match.map, to.x, to.y)
+    )
+      continue;
 
     const since = performance.now();
     viewer.assign({ ...from, aim });
@@ -214,7 +220,7 @@ test("flooding or faking inputs never makes a player faster", async () => {
 
   const seconds = (performance.now() - startedAt) / 1000;
   const savedUp = 5 / TICKS_PER_SECOND;
-  const most = tuning.player.speedPerSecond * (seconds + savedUp) * 1.05;
+  const most = tuning.player.stances.walking.speedPerSecond * (seconds + savedUp) * 1.05;
   console.log({ travelled, most });
   expect(travelled[0]).toBeGreaterThan(most * 0.7);
   for (const distance of travelled) expect(distance).toBeLessThanOrEqual(most);

@@ -1,12 +1,12 @@
-import { type GameMap, type Point, tuning, turnTowards } from "@deadseed/shared";
+import { type GameMap, type Point, stanceAt, tuning, turnTowards } from "@deadseed/shared";
 import type { PlayerState } from "@deadseed/shared/messages";
 import { type GameObjects, Scene } from "phaser";
-import { paintGround } from "../art/ground.ts";
-import { lookOf } from "../art/look.ts";
 import { Minimap } from "../art/Minimap.ts";
 import { Night } from "../art/Night.ts";
-import { Person } from "../art/Person.ts";
-import { plantTrees } from "../art/trees.ts";
+import { lookOf } from "../art/people/look.ts";
+import { Person } from "../art/people/Person.ts";
+import { paintGround } from "../art/world/ground.ts";
+import { plantTrees } from "../art/world/trees.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
 import { Controls } from "./Controls.ts";
@@ -77,19 +77,21 @@ export class MatchScene extends Scene {
     this.#aimAtMouse(elapsedMs);
     this.#prediction.advance(() => this.#controls.read(this.#aim));
 
-    const self = { ...this.#prediction.self(), aim: this.#aim, coat: this.#own.coat };
-    this.#self.place(self.x, self.y, self.aim);
+    const position = this.#prediction.self();
+    const stance = stanceAt(this.#map, position);
+    const self = { ...position, aim: this.#aim, coat: this.#own.coat, stance };
+    this.#self.place(self, elapsedMs);
     this.#camera.follow(self, this.#controls.mouse, elapsedMs);
     this.#thinTreesAbove(self);
     const visible = this.#others.draw(self, elapsedMs);
-    this.#night.draw(self, this.cameras.main.worldView);
+    this.#night.draw(self, this.cameras.main.worldView, elapsedMs);
     this.#minimap.draw(self, visible);
 
     if (import.meta.env.DEV) {
       const { sessionId } = this.#room;
       const drift = this.#prediction.drift().peak;
       const fps = this.game.loop.actualFps;
-      Object.assign(window, { deadseed: { sessionId, self, visible, drift, fps } });
+      Object.assign(window, { deadseed: { sessionId, self, visible, drift, fps, map: this.#map } });
     }
   }
 

@@ -1,29 +1,35 @@
 import { createRandom } from "@deadseed/shared";
-import { palette } from "../palette.ts";
-import { fillOval } from "./canvas.ts";
+import { palette } from "../../palette.ts";
+import { fillOval } from "../canvas.ts";
+import { brighten, css, mix } from "../colour.ts";
 import { drawCoat } from "./coat.ts";
-import { brighten, css, mix, type Rgb } from "./colour.ts";
 import { drawHead } from "./head.ts";
 import type { Look } from "./look.ts";
 
-/** From shoulder to hand: the arm that reaches forward, then the other. */
-const ARMS = [
-  [1, -11, 13, 0],
-  [1, 11, 9, 5],
-] as const;
+interface Arm {
+  readonly shoulder: readonly [x: number, y: number];
+  readonly wrist: readonly [x: number, y: number];
+  readonly hand: readonly [x: number, y: number, radius: number];
+}
+
+/** One arm reaches forward along the gun, and the other steadies it. */
+const HOLDING_GUN: readonly Arm[] = [
+  { shoulder: [1, -11], wrist: [13, 0], hand: [13, 1, 3] },
+  { shoulder: [1, 11], wrist: [9, 5], hand: [9, 5, 2.6] },
+];
+const OUTSTRETCHED: readonly Arm[] = [{ shoulder: [0, 0], wrist: [11, 0], hand: [14, 0, 3] }];
 const ARM_WIDTH = 6;
 
 /** Facing right, which is an aim of 0. */
 export function drawBody(pen: CanvasRenderingContext2D, look: Look): void {
   const colours = palette.person;
-  const { coat } = look;
   pen.fillStyle = colours.gun;
   pen.fillRect(9, 1, 13, 5);
   pen.fillStyle = colours.gunShine;
   pen.fillRect(9, 1, 13, 2);
 
   drawBag(pen, look, "under");
-  drawCoat(pen, coat, look.pattern, look.patternSeed);
+  drawCoat(pen, look.coat, look.pattern, look.patternSeed);
   if (look.isPatched) {
     pen.fillStyle = css(brighten(look.bagColour, 1.1));
     pen.fillRect(-6, 7, 5, 4);
@@ -31,19 +37,7 @@ export function drawBody(pen: CanvasRenderingContext2D, look: Look): void {
   drawBag(pen, look, "over");
   drawStraps(pen, look.straps);
 
-  pen.lineCap = "round";
-  pen.lineWidth = ARM_WIDTH;
-  pen.strokeStyle = css(brighten(coat, 0.88));
-  pen.beginPath();
-  for (const [fromX, fromY, toX, toY] of ARMS) {
-    pen.moveTo(fromX, fromY);
-    pen.lineTo(toX, toY);
-  }
-  pen.stroke();
-  if (look.pattern !== "plain") drawCuffs(pen, coat, look.patternSeed);
-  const hands = look.hasGloves ? brighten(look.bagColour, 0.7) : look.skin;
-  fillOval(pen, css(hands), 13, 1, 3);
-  fillOval(pen, css(hands), 9, 5, 2.6);
+  drawArms(pen, look, HOLDING_GUN);
   if (look.scarf) {
     fillOval(pen, css(look.scarf), 0, 0, 7.4);
     pen.fillStyle = css(brighten(look.scarf, 0.8));
@@ -52,9 +46,30 @@ export function drawBody(pen: CanvasRenderingContext2D, look: Look): void {
   drawHead(pen, look);
 }
 
+/** One arm held out straight from the shoulder, for swimming. */
+export function drawOutstretchedArm(pen: CanvasRenderingContext2D, look: Look): void {
+  drawArms(pen, look, OUTSTRETCHED);
+}
+
+function drawArms(pen: CanvasRenderingContext2D, look: Look, arms: readonly Arm[]): void {
+  pen.lineCap = "round";
+  pen.lineWidth = ARM_WIDTH;
+  pen.strokeStyle = css(brighten(look.coat, 0.88));
+  pen.beginPath();
+  for (const { shoulder, wrist } of arms) {
+    pen.moveTo(...shoulder);
+    pen.lineTo(...wrist);
+  }
+  pen.stroke();
+  if (look.pattern !== "plain") drawCuffs(pen, look, arms);
+  const skinOrGlove = css(look.hasGloves ? brighten(look.bagColour, 0.7) : look.skin);
+  for (const { hand } of arms) fillOval(pen, skinOrGlove, ...hand);
+}
+
 /** A band round each sleeve, so the coat's pattern carries on down the arms. */
-function drawCuffs(pen: CanvasRenderingContext2D, coat: Rgb, seed: number): void {
-  const random = createRandom(seed + 1);
+function drawCuffs(pen: CanvasRenderingContext2D, look: Look, arms: readonly Arm[]): void {
+  const { coat, patternSeed } = look;
+  const random = createRandom(patternSeed + 1);
   const along = 0.35 + random() * 0.3;
   pen.lineCap = "butt";
   pen.lineWidth = ARM_WIDTH;
@@ -62,7 +77,9 @@ function drawCuffs(pen: CanvasRenderingContext2D, coat: Rgb, seed: number): void
     random() < 0.5 ? brighten(coat, 0.6) : mix(coat, palette.person.coatLight, 0.5),
   );
   const length = 0.12 + random() * 0.16;
-  for (const [fromX, fromY, toX, toY] of ARMS) {
+  for (const { shoulder, wrist } of arms) {
+    const [fromX, fromY] = shoulder;
+    const [toX, toY] = wrist;
     const at = (share: number): [number, number] => [
       fromX + (toX - fromX) * share,
       fromY + (toY - fromY) * share,
