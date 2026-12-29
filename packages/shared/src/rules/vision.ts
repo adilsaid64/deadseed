@@ -52,7 +52,7 @@ export function canSee(
 }
 
 /** Whether nothing blocks sight between two points. */
-export function hasClearLine(map: TileGrid, from: Point, to: Point): boolean {
+function hasClearLine(map: TileGrid, from: Point, to: Point): boolean {
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   if (distance === 0) return true;
   const angleX = (to.x - from.x) / distance;

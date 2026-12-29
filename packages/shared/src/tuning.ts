@@ -3,6 +3,10 @@
 /** How often the rules move forward, on the server and in the browser's prediction. */
 export const TICKS_PER_SECOND = 30;
 
+export const match = {
+  mostPlayers: 12,
+} as const;
+
 export const world = {
   /** Tiles along each side of the map. */
   sizeInTiles: 64,

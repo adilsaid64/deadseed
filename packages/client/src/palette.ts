@@ -15,13 +15,9 @@ export interface BiomeColours {
   readonly flowers: readonly Rgb[];
 }
 
-/** Every colour in the game. Drawing code takes its colours from here. */
+/** Every colour drawn in the game. The menu's colours are in style.css. */
 export const palette = {
-  background: "#141d1a",
   offMap: "#0a0f0e",
-  light: "#efe8d4",
-  danger: "#e8472f",
-  good: "#a9c653",
   night: "rgba(8, 16, 30, 0.72)",
   shadow: "rgba(10, 15, 18, 0.33)",
   underWall: [70, 64, 58],

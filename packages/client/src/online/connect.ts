@@ -1,4 +1,4 @@
-import { Client, type Room } from "@colyseus/sdk";
+import { Client, type Room, ServerError } from "@colyseus/sdk";
 import type { Seat } from "@deadseed/shared/lobby";
 import { MatchState } from "@deadseed/shared/messages";
 import { joinLobby } from "./lobby.ts";
@@ -8,13 +8,21 @@ export type MatchConnection = Room<unknown, MatchState>;
 
 const KEEP_TRYING_MS = 6000;
 const RETRY_MS = 200;
+const LONGEST_WAIT_FOR_NEWS_MS = 5000;
+/** What browsers call a connection that broke without a reason. */
+const NO_REASON_GIVEN = 1006;
 
 /** The only place that connects to a match. Where it is, and how to get in, come from the lobby. */
 export async function connectToMatch(code: string): Promise<MatchConnection> {
   const { address, protocols, seat } = await joinLobby(code);
   useSubprotocols(address, protocols);
   const room = await takeSeat(address, seat);
-  await waitForSelf(room);
+  try {
+    await waitForSelf(room);
+  } catch (error) {
+    void room.leave();
+    throw error;
+  }
   return room;
 }
 
@@ -25,21 +33,37 @@ async function takeSeat(address: string, seat: Seat): Promise<MatchConnection> {
     try {
       return await new Client(address).consumeSeatReservation<MatchState>(seat, MatchState);
     } catch (error) {
-      if (Date.now() > giveUpAt) throw error;
+      if (wasRefused(error) || Date.now() > giveUpAt) throw error;
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
   }
 }
 
+/** A match that turns someone away says why. One that can't be reached says nothing. */
+function wasRefused(error: unknown): boolean {
+  return error instanceof ServerError && (error.code ?? NO_REASON_GIVEN) !== NO_REASON_GIVEN;
+}
+
 /** Joining finishes just before the first news of the match arrives. */
 function waitForSelf(room: MatchConnection): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    const stop = (): void => {
+      clearTimeout(timer);
+      room.onStateChange.remove(check);
+      room.onLeave.remove(fail);
+    };
     const check = (): void => {
       if (!room.state.players?.has(room.sessionId)) return;
-      room.onStateChange.remove(check);
+      stop();
       resolve();
     };
+    const fail = (): void => {
+      stop();
+      reject(new Error("The match went quiet"));
+    };
+    const timer = setTimeout(fail, LONGEST_WAIT_FOR_NEWS_MS);
     room.onStateChange(check);
+    room.onLeave(fail);
     check();
   });
 }

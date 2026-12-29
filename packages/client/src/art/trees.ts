@@ -74,7 +74,7 @@ export function plantTrees(scene: Scene, map: GameMap): GameObjects.Image[] {
   return trees;
 }
 
-export function drawTree(
+function drawTree(
   pen: CanvasRenderingContext2D,
   kind: TreeKind,
   seed: number,
