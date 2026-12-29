@@ -1,5 +1,4 @@
 export const limits = {
-  mostPlayers: 12,
   /** A player sends 30 inputs a second. The rest is room for a burst after a slow connection. */
   messagesPerSecond: 150,
   /** Inputs held for one player. Any more are dropped. */

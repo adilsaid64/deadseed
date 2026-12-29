@@ -5,6 +5,12 @@
   --dim: #b9bfae;
   --danger: #e8472f;
   --good: #a9c653;
+  --danger-bright: #ff644b;
+  --on-danger: #1b0805;
+  --button: #33443b;
+  --button-bright: #42574c;
+  --box: #0b110f;
+  --box-edge: #4b6156;
 }
 * {
   box-sizing: border-box;
@@ -50,22 +56,22 @@ input {
     sans-serif;
 }
 button {
-  background: #33443b;
+  background: var(--button);
   cursor: pointer;
 }
 button:hover {
-  background: #42574c;
+  background: var(--button-bright);
 }
 #create {
   width: 100%;
   min-height: 56px;
   margin: 8px 0 20px;
   background: var(--danger);
-  color: #1b0805;
+  color: var(--on-danger);
   font-size: 20px;
 }
 #create:hover {
-  background: #ff644b;
+  background: var(--danger-bright);
 }
 .row {
   display: flex;
@@ -75,8 +81,8 @@ button:hover {
 #code {
   flex: 1;
   min-width: 0;
-  border: 2px solid #4b6156;
-  background: #0b110f;
+  border: 2px solid var(--box-edge);
+  background: var(--box);
   text-transform: uppercase;
   letter-spacing: 0.15em;
 }

@@ -21,8 +21,13 @@ export function createLifecycleServer({ onRun, onTerminate }: Lifecycle): Server
       case "run": {
         if (hasRun) return 409;
         hasRun = true;
-        const body = JSON.parse(await readBody(request)) as { runHookPayload?: string };
-        await onRun(body.runHookPayload ?? "");
+        try {
+          const body = JSON.parse(await readBody(request)) as { runHookPayload?: string };
+          await onRun(body.runHookPayload ?? "");
+        } catch (error) {
+          hasRun = false;
+          throw error;
+        }
         return 200;
       }
       case "terminate":

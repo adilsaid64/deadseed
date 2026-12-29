@@ -13,7 +13,6 @@ const SEAT_TRIES = 5;
 interface Settings {
   readonly host: MatchHost;
   readonly store: LobbyStore;
-  readonly mostMatches: number;
   /** The wait before the first retry. It doubles each time. */
   readonly retryDelayMs?: number;
 }
@@ -27,10 +26,10 @@ export class LobbyService {
   }
 
   async create(): Promise<CreateReply> {
-    const { host, store, mostMatches } = this.#settings;
-    if ((await host.countRunning()) >= mostMatches) return { status: "busy" };
+    const { host, store } = this.#settings;
     const startMessage: StartMessage = { ticketSecret: randomBytes(32).toString("base64url") };
     const matchId = await host.start(JSON.stringify(startMessage));
+    if (!matchId) return { status: "busy" };
     const code = makeCode();
     await store.save({ code, matchId, ticketSecret: startMessage.ticketSecret });
     return { status: "created", code };

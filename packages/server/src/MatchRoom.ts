@@ -8,6 +8,7 @@ import {
   packTiles,
   stepPlayer,
   TICKS_PER_SECOND,
+  tuning,
 } from "@deadseed/shared";
 import {
   MapState,
@@ -38,7 +39,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
   }
 
   override state = new MatchState();
-  override maxClients = limits.mostPlayers;
+  override maxClients = tuning.match.mostPlayers;
   override autoDispose = false;
   override patchRate = 1000 / TICKS_PER_SECOND;
   override maxMessagesPerSecond = limits.messagesPerSecond;
@@ -143,7 +144,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
   /** Picked at random, so a coat says nothing about when someone joined. */
   #pickCoat(): number {
     const taken = new Set([...this.state.players.values()].map(({ coat }) => coat));
-    const free = Array.from({ length: limits.mostPlayers }, (_, coat) => coat).filter(
+    const free = Array.from({ length: tuning.match.mostPlayers }, (_, coat) => coat).filter(
       (coat) => !taken.has(coat),
     );
     return free[randomInt(free.length)] ?? 0;

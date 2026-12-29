@@ -4,18 +4,17 @@ import { MemoryLobbyStore } from "./LobbyStore.ts";
 import { LocalMatchHost } from "./local/LocalMatchHost.ts";
 import type { MatchHost } from "./MatchHost.ts";
 
-const localHost = new LocalMatchHost();
+const localHost = new LocalMatchHost(2);
 afterAll(() => localHost.stopAll());
 
-function lobbyOn(host: MatchHost, mostMatches = 3): LobbyService {
-  return new LobbyService({ host, store: new MemoryLobbyStore(), mostMatches, retryDelayMs: 1 });
+function lobbyOn(host: MatchHost): LobbyService {
+  return new LobbyService({ host, store: new MemoryLobbyStore(), retryDelayMs: 1 });
 }
 
 function fakeHost(changes: Partial<MatchHost> = {}): MatchHost {
   return {
     start: async () => "match",
     state: async () => "ready",
-    countRunning: async () => 0,
     reach: async () => ({ address: "http://match.test", headers: { token: "t" }, protocols: [] }),
     ...changes,
   };
@@ -36,9 +35,13 @@ test("starts a real match, and lets two players into it", async () => {
   expect(reply).toMatchObject({ status: "ready", seat: { name: "match" } });
 }, 20_000);
 
-test("refuses to start more matches than the limit", async () => {
-  const lobby = lobbyOn(fakeHost({ countRunning: async () => 3 }));
-  expect(await lobby.create()).toEqual({ status: "busy" });
+test("never starts more matches than the limit, even when everyone asks at once", async () => {
+  const host = new LocalMatchHost(2);
+  const lobby = lobbyOn(host);
+  const replies = await Promise.all(Array.from({ length: 6 }, () => lobby.create()));
+  host.stopAll();
+  expect(replies.filter(({ status }) => status === "created")).toHaveLength(2);
+  expect(replies.filter(({ status }) => status === "busy")).toHaveLength(4);
 });
 
 test("doesn't know made-up codes, or matches that are over", async () => {

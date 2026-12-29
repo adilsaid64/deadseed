@@ -12,7 +12,7 @@ import { BIOMES, type Biome } from "./biomes.ts";
 import { layeredNoise } from "./layeredNoise.ts";
 import { walkingDistances } from "./walkingDistances.ts";
 
-export interface GeneratedMap extends GameMap {
+interface GeneratedMap extends GameMap {
   readonly name: string;
 }
 

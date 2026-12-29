@@ -1,3 +1,4 @@
+import { tuning } from "@deadseed/shared";
 import { expect, test } from "vitest";
 import { palette } from "../palette.ts";
 import { PATTERNS } from "./coat.ts";
@@ -12,9 +13,9 @@ test("someone looks the same on every screen, and different from other people", 
   expect(new Set(crowd.map(({ pattern }) => pattern)).size).toBe(PATTERNS.length);
 });
 
-test("all 12 people in a full match can have clearly different coats", () => {
+test("everyone in a full match can have clearly different coats", () => {
   const { coats } = palette.person;
-  expect(coats).toHaveLength(12);
+  expect(coats).toHaveLength(tuning.match.mostPlayers);
   for (const [index, a] of coats.entries()) {
     for (const b of coats.slice(index + 1)) {
       const difference = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

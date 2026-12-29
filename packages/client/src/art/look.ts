@@ -57,6 +57,7 @@ export function lookOf(sessionId: string, coat: number, artSeed: number): Look {
 }
 
 export function coatColour(coat: number): Rgb {
-  const { coats } = palette.person;
-  return coats[coat % coats.length] ?? coats[0];
+  const colour = palette.person.coats[coat];
+  if (!colour) throw new Error(`There is no coat ${coat}`);
+  return colour;
 }
