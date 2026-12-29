@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+# Install scripts these packages ask for. Both work without them.
+allowBuilds:
+  esbuild: false
+  msgpackr-extract: false

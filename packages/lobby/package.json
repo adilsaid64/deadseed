@@ -1,0 +1,18 @@
+{
+  "name": "@deadseed/lobby",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/local/main.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@deadseed/server": "workspace:*",
+    "@deadseed/shared": "workspace:*",
+    "tsx": "4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8"
+  }
+}

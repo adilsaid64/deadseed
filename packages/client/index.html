@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deadseed</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="game"></div>
+
+    <main id="menu">
+      <h1>Deadseed</h1>
+      <p>One dark world, grown new every match. Bring a friend.</p>
+      <button id="create" type="button">Create a match</button>
+      <form id="join">
+        <label for="code">Or join with a code</label>
+        <div class="row">
+          <input
+            id="code"
+            required
+            maxlength="12"
+            pattern="[A-Za-z0-9]+"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit">Join</button>
+        </div>
+      </form>
+      <p id="message" role="status"></p>
+      <dl>
+        <dt>WASD</dt>
+        <dd>move</dd>
+        <dt>Mouse</dt>
+        <dd>look</dd>
+        <dt>Space</dt>
+        <dd>dash</dd>
+      </dl>
+    </main>
+
+    <div id="hud" hidden>
+      <div>
+        <div>Code <strong id="shown-code"></strong></div>
+        <div id="player-count"></div>
+        <div id="connection" role="status"></div>
+      </div>
+      <canvas id="minimap" width="128" height="128" aria-label="Map"></canvas>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

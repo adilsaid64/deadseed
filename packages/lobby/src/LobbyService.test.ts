@@ -1,0 +1,63 @@
+import { afterAll, expect, test, vi } from "vitest";
+import { LobbyService } from "./LobbyService.ts";
+import { MemoryLobbyStore } from "./LobbyStore.ts";
+import { LocalMatchHost } from "./local/LocalMatchHost.ts";
+import type { MatchHost } from "./MatchHost.ts";
+
+const localHost = new LocalMatchHost();
+afterAll(() => localHost.stopAll());
+
+function lobbyOn(host: MatchHost, mostMatches = 3): LobbyService {
+  return new LobbyService({ host, store: new MemoryLobbyStore(), mostMatches, retryDelayMs: 1 });
+}
+
+function fakeHost(changes: Partial<MatchHost> = {}): MatchHost {
+  return {
+    start: async () => "match",
+    state: async () => "ready",
+    countRunning: async () => 0,
+    reach: async () => ({ address: "http://match.test", headers: { token: "t" }, protocols: [] }),
+    ...changes,
+  };
+}
+
+async function codeOf(lobby: LobbyService): Promise<string> {
+  const reply = await lobby.create();
+  if (reply.status !== "created") throw new Error(reply.status);
+  return reply.code;
+}
+
+test("starts a real match, and lets two players into it", async () => {
+  const lobby = lobbyOn(localHost);
+  const code = await codeOf(lobby);
+  expect((await lobby.join(code)).status).toBe("starting");
+  await vi.waitUntil(async () => (await lobby.join(code)).status === "ready", { timeout: 15_000 });
+  const reply = await lobby.join(code.toLowerCase());
+  expect(reply).toMatchObject({ status: "ready", seat: { name: "match" } });
+}, 20_000);
+
+test("refuses to start more matches than the limit", async () => {
+  const lobby = lobbyOn(fakeHost({ countRunning: async () => 3 }));
+  expect(await lobby.create()).toEqual({ status: "busy" });
+});
+
+test("doesn't know made-up codes, or matches that are over", async () => {
+  expect(await lobbyOn(fakeHost()).join("ZZZZZ")).toEqual({ status: "not-found" });
+  const over = lobbyOn(fakeHost({ state: async () => "over" }));
+  expect(await over.join(await codeOf(over))).toEqual({ status: "not-found" });
+});
+
+test("tries again when the match turns it away, with a fresh ticket each time", async () => {
+  const lobby = lobbyOn(fakeHost());
+  const code = await codeOf(lobby);
+  const seat = { name: "match", sessionId: "s", roomId: "r", processId: "p" };
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response("Rate limit exceeded", { status: 429 }))
+    .mockRejectedValueOnce(new Error("Connection reset"))
+    .mockResolvedValueOnce(Response.json(seat));
+  expect(await lobby.join(code)).toMatchObject({ status: "ready", seat });
+  const bodies = fetch.mock.calls.map(([, init]) => String(init?.body));
+  expect(new Set(bodies).size).toBe(3);
+  fetch.mockRestore();
+});

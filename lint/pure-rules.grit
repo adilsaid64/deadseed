@@ -1,0 +1,9 @@
+// The game rules must give the same result on the server and in every browser.
+or {
+  `Math.random`,
+  `Date.now`,
+  `new Date()`,
+  `performance.now`
+} as $call where {
+  register_diagnostic(span=$call, message="Game rules must be repeatable. Use the match's seeded random numbers, and count ticks instead of reading a clock.")
+}

@@ -1,0 +1,54 @@
+import { type GameMap, type Point, Tile, tuning } from "@deadseed/shared";
+import { biomeColours, palette } from "../palette.ts";
+
+/** The whole map in a corner of the screen. Only shows people you can see. */
+export class Minimap {
+  readonly #pen: CanvasRenderingContext2D;
+  readonly #terrain: HTMLCanvasElement;
+  readonly #map: GameMap;
+
+  constructor(canvas: HTMLCanvasElement, map: GameMap) {
+    const pen = canvas.getContext("2d");
+    if (!pen) throw new Error("This browser can't draw");
+    this.#pen = pen;
+    this.#map = map;
+    this.#terrain = drawTerrain(map);
+  }
+
+  draw(self: Point, others: readonly Point[]): void {
+    const { width, height } = this.#pen.canvas;
+    this.#pen.imageSmoothingEnabled = false;
+    this.#pen.drawImage(this.#terrain, 0, 0, width, height);
+    for (const other of others) this.#dot(other, 5, palette.minimap.other);
+    this.#dot(self, 7, palette.minimap.selfOutline);
+    this.#dot(self, 5, palette.minimap.self);
+  }
+
+  #dot({ x, y }: Point, size: number, colour: string): void {
+    const scale = this.#pen.canvas.width / (this.#map.size * tuning.world.tileSize);
+    this.#pen.fillStyle = colour;
+    this.#pen.fillRect(x * scale - size / 2, y * scale - size / 2, size, size);
+  }
+}
+
+function drawTerrain(map: GameMap): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = map.size;
+  const pen = canvas.getContext("2d");
+  if (!pen) throw new Error("This browser can't draw");
+  const colours = biomeColours[map.biome.id];
+  const dim = (rgb: readonly number[]): string => `rgb(${rgb.map((part) => part * 0.72)})`;
+  const tileColours: Readonly<Record<Tile, string>> = {
+    [Tile.Grass]: dim(colours.grass),
+    [Tile.Road]: dim(colours.road),
+    [Tile.Water]: dim(colours.water),
+    [Tile.Tree]: colours.leaves[0],
+    [Tile.Wall]: palette.wall.onMinimap,
+    [Tile.Floor]: dim(palette.floor),
+  };
+  map.tiles.forEach((tile, index) => {
+    pen.fillStyle = tileColours[tile as Tile];
+    pen.fillRect(index % map.size, Math.floor(index / map.size), 1, 1);
+  });
+  return canvas;
+}

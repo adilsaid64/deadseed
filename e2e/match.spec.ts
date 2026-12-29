@@ -1,0 +1,159 @@
+import { type Browser, expect, type Page, test } from "@playwright/test";
+
+interface Debug {
+  sessionId: string;
+  self: { x: number; y: number; aim: number };
+  visible: { x: number; y: number }[];
+  drift: number;
+  fps: number;
+}
+
+interface Player {
+  readonly page: Page;
+  /** Every raw message the match has sent this browser. */
+  readonly received: Buffer[];
+  readonly errors: string[];
+}
+
+const LEFT_EDGE = { x: 20, y: 300 };
+const RIGHT_EDGE = { x: 940, y: 300 };
+
+async function openGame(browser: Browser): Promise<Player> {
+  const page = await (await browser.newContext()).newPage();
+  const received: Buffer[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (line) => {
+    if (line.type() === "error" || line.text().includes("diverge")) errors.push(line.text());
+  });
+  page.on("websocket", (socket) => {
+    if (!socket.url().includes("sessionId")) return;
+    socket.on("framereceived", ({ payload }) => received.push(Buffer.from(payload)));
+  });
+  return { page, received, errors };
+}
+
+const debug = (page: Page): Promise<Debug> =>
+  page.evaluate(() => (window as unknown as { deadseed: Debug }).deadseed);
+
+async function waitForMatch({ page }: Player): Promise<void> {
+  await page.waitForFunction(() => "deadseed" in window, undefined, { timeout: 20_000 });
+}
+
+async function startTogether(browser: Browser): Promise<[Player, Player]> {
+  const [first, second] = [await openGame(browser), await openGame(browser)];
+  await first.page.goto("/");
+  await first.page.getByRole("button", { name: "Create a match" }).click();
+  await waitForMatch(first);
+  await first.page.mouse.move(RIGHT_EDGE.x, RIGHT_EDGE.y);
+
+  const code = await first.page.locator("#shown-code").innerText();
+  await second.page.goto("/");
+  await second.page.getByLabel("Or join with a code").fill(code.toLowerCase());
+  await second.page.getByRole("button", { name: "Join" }).click();
+  await waitForMatch(second);
+  await expect(second.page.locator("#shown-code")).toHaveText(code);
+  await expect(first.page.locator("#player-count")).toHaveText("2 players here");
+  return [first, second];
+}
+
+test("two players share a world, and only see each other when they should", async ({ browser }) => {
+  const [first, second] = await startTogether(browser);
+  const { sessionId } = await debug(second.page);
+  const mentions = (): boolean => first.received.some((bytes) => bytes.includes(sessionId));
+
+  // The second player starts behind the first. Moving about must not give them away.
+  await second.page.keyboard.down("KeyW");
+  await second.page.waitForTimeout(400);
+  await second.page.keyboard.up("KeyW");
+  await second.page.waitForTimeout(400);
+  expect(first.received.length).toBeGreaterThan(5);
+  expect((await debug(first.page)).visible).toHaveLength(0);
+  expect(mentions()).toBe(false);
+  await first.page.screenshot({ path: "test-results/hidden.png" });
+
+  // Turning round brings them into view.
+  await first.page.mouse.move(LEFT_EDGE.x, LEFT_EDGE.y);
+  await expect.poll(async () => (await debug(first.page)).visible.length).toBe(1);
+  expect(mentions()).toBe(true);
+  await first.page.waitForTimeout(400);
+  const [seen] = (await debug(first.page)).visible;
+  const actual = (await debug(second.page)).self;
+  expect(Math.hypot((seen?.x ?? 0) - actual.x, (seen?.y ?? 0) - actual.y)).toBeLessThan(2);
+  await first.page.screenshot({ path: "test-results/seen.png" });
+  await second.page.screenshot({ path: "test-results/second.png" });
+
+  expect([...first.errors, ...second.errors]).toEqual([]);
+});
+
+test("moving feels instant with 100 ms of delay, and the server agrees", async ({ browser }) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create a match" }).click();
+  await waitForMatch(player);
+  await page.waitForTimeout(1000);
+
+  const reactedInMs = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const game = window as unknown as { deadseed: Debug };
+        const startX = game.deadseed.self.x;
+        const startedAt = performance.now();
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA" }));
+        const check = (): void => {
+          if (Math.abs(game.deadseed.self.x - startX) > 0.5) resolve(performance.now() - startedAt);
+          else requestAnimationFrame(check);
+        };
+        check();
+      }),
+  );
+  await page.waitForTimeout(700);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(700);
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyA" })));
+  await page.waitForTimeout(500);
+  const { drift, fps } = await debug(page);
+  console.log({ reactedInMs, drift, fps });
+  expect(reactedInMs).toBeLessThan(90);
+  expect(drift).toBeLessThan(1);
+  expect(player.errors).toEqual([]);
+});
+
+test("a dropped connection comes back by itself, and you can still move", async ({ browser }) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  let drop = (): void => {};
+  await page.routeWebSocket(/sessionId/, (socket) => {
+    const server = socket.connectToServer();
+    drop = () => {
+      void server.close({ code: 4010 });
+      void socket.close({ code: 4010 });
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create a match" }).click();
+  await waitForMatch(player);
+  // Colyseus only reconnects if the connection had lasted 5 seconds.
+  await page.waitForTimeout(5500);
+  const before = await debug(page);
+  drop();
+  await expect(page.locator("#connection")).toHaveText("Connection lost. Reconnecting…");
+  await expect(page.locator("#connection")).toHaveText("", { timeout: 10_000 });
+  await page.waitForTimeout(500);
+  const after = await debug(page);
+  expect(after.sessionId).toBe(before.sessionId);
+  expect(Math.hypot(after.self.x - before.self.x, after.self.y - before.self.y)).toBeLessThan(5);
+
+  await page.keyboard.down("KeyS");
+  await page.waitForTimeout(800);
+  await page.keyboard.up("KeyS");
+  await page.waitForTimeout(400);
+  expect((await debug(page)).self.y - after.self.y).toBeGreaterThan(60);
+});
+
+test("a made-up code gets a clear answer", async ({ page }) => {
+  await page.goto("/#ZZZZZ");
+  await page.getByRole("button", { name: "Join" }).click();
+  await expect(page.locator("#message")).toContainText("No match has that code");
+});

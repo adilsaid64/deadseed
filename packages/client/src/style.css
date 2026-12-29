@@ -1,0 +1,129 @@
+:root {
+  color-scheme: dark;
+  --background: #141d1a;
+  --light: #efe8d4;
+  --dim: #b9bfae;
+  --danger: #e8472f;
+  --good: #a9c653;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  background: var(--background);
+  color: var(--light);
+  font:
+    500 16px / 1.5 system-ui,
+    sans-serif;
+}
+#game {
+  position: fixed;
+  inset: 0;
+  cursor: crosshair;
+}
+#menu {
+  position: relative;
+  width: min(400px, 100% - 32px);
+  margin: 12vh 0 0 max(16px, 6vw);
+}
+h1 {
+  margin: 0;
+  font:
+    400 clamp(56px, 10vw, 80px) / 0.9 Impact,
+    sans-serif;
+}
+button,
+input {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--light);
+  font:
+    700 16px system-ui,
+    sans-serif;
+}
+button {
+  background: #33443b;
+  cursor: pointer;
+}
+button:hover {
+  background: #42574c;
+}
+#create {
+  width: 100%;
+  min-height: 56px;
+  margin: 8px 0 20px;
+  background: var(--danger);
+  color: #1b0805;
+  font-size: 20px;
+}
+#create:hover {
+  background: #ff644b;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+#code {
+  flex: 1;
+  min-width: 0;
+  border: 2px solid #4b6156;
+  background: #0b110f;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+:focus-visible {
+  outline: 3px solid var(--good);
+  outline-offset: 2px;
+}
+#message {
+  min-height: 1.5em;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 14px;
+  font-size: 15px;
+}
+dt {
+  font-weight: 700;
+}
+dd {
+  margin: 0;
+  color: var(--dim);
+}
+#hud:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 14px 16px;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+#shown-code {
+  color: var(--good);
+  font-size: 24px;
+  letter-spacing: 0.12em;
+  pointer-events: auto;
+  user-select: all;
+}
+#connection {
+  color: var(--danger);
+  font-weight: 700;
+}
+#minimap {
+  width: 132px;
+  height: 132px;
+  border: 3px solid var(--light);
+  border-radius: 4px;
+}

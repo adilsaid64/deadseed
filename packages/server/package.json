@@ -1,0 +1,25 @@
+{
+  "name": "@deadseed/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@colyseus/core": "0.18.31",
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/ws-transport": "^0.18.6",
+    "@deadseed/shared": "workspace:*",
+    "tsx": "4.23.16"
+  },
+  "devDependencies": {
+    "@colyseus/sdk": "0.18.11",
+    "@types/node": "^22.20.8"
+  },
+  "exports": {
+    "./ticket": "./src/ticket.ts",
+    "./start-message": "./src/startMessage.ts"
+  }
+}
