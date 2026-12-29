@@ -19,8 +19,9 @@ export function tileAtPoint(grid: TileGrid, x: number, y: number): Tile {
   return tileAt(grid, Math.floor(x / world.tileSize), Math.floor(y / world.tileSize));
 }
 
-export function blocksWalking(tile: Tile): boolean {
-  return tile === Tile.Water || tile === Tile.Tree || tile === Tile.Wall;
+/** Water doesn't, because you can swim. */
+export function blocksMoving(tile: Tile): boolean {
+  return tile === Tile.Tree || tile === Tile.Wall;
 }
 
 /** You can see across water, but not through trees or walls. */

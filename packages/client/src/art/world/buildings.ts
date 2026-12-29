@@ -1,8 +1,8 @@
 import { type GameMap, pickFrom, pointNoise, Tile, tileAt, tuning } from "@deadseed/shared";
-import { palette } from "../palette.ts";
-import { brighten, css, type Rgb } from "./colour.ts";
+import { palette } from "../../palette.ts";
+import { brighten, css, type Rgb } from "../colour.ts";
+import { Seed } from "../seeds.ts";
 import { forEachTile } from "./forEachTile.ts";
-import { Seed } from "./seeds.ts";
 
 const { tileSize } = tuning.world;
 

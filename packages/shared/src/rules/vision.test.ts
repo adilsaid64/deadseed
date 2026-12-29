@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { player, vision } from "../tuning.ts";
+import { player } from "../tuning.ts";
 import { Tile, type TileGrid } from "../world/tiles.ts";
 import { canSee, sightDistance } from "./vision.ts";
 
+const torch = player.stances.walking.sight;
 const viewer = { x: 820, y: 820, aim: 0 };
 
 function field(...blocks: [x: number, y: number, tile: Tile][]): TileGrid {
@@ -22,14 +23,14 @@ test("sees ahead, but not behind", () => {
 
 test("the cone ends at its edge and at its range", () => {
   const degrees = Math.PI / 180;
-  expect(canSee(viewer, pointAt(vision.halfAngle, 300), field())).toBe(true);
-  expect(canSee(viewer, pointAt(vision.halfAngle + 5 * degrees, 300), field())).toBe(false);
-  expect(canSee(viewer, pointAt(0, vision.range), field())).toBe(true);
-  expect(canSee(viewer, pointAt(0, vision.range + player.visibleRadius + 1), field())).toBe(false);
+  expect(canSee(viewer, pointAt(torch.halfAngle, 300), field())).toBe(true);
+  expect(canSee(viewer, pointAt(torch.halfAngle + 5 * degrees, 300), field())).toBe(false);
+  expect(canSee(viewer, pointAt(0, torch.range), field())).toBe(true);
+  expect(canSee(viewer, pointAt(0, torch.range + player.visibleRadius + 1), field())).toBe(false);
 });
 
 test("notices someone close behind", () => {
-  expect(canSee(viewer, pointAt(Math.PI, vision.nearbyRange), field())).toBe(true);
+  expect(canSee(viewer, pointAt(Math.PI, player.noticesWithin), field())).toBe(true);
 });
 
 test("walls and trees hide people, even up close, but water doesn't", () => {
@@ -43,4 +44,14 @@ test("a look never slips between two walls that touch at a corner", () => {
   const map = field([21, 20, Tile.Wall], [20, 21, Tile.Wall]);
   const diagonal = Math.SQRT1_2;
   expect(sightDistance(map, viewer, diagonal, diagonal, 400)).toBeLessThan(40);
+});
+
+test("a swimmer has no torch, so only sees what is close, but all the way round", () => {
+  const lake = field();
+  lake.tiles.fill(Tile.Water);
+  expect(canSee(viewer, pointAt(0, 300), lake)).toBe(false);
+  expect(canSee(viewer, pointAt(Math.PI, 140), lake)).toBe(true);
+  // Someone on land can still see out across the water.
+  lake.tiles[20 * 40 + 20] = Tile.Grass;
+  expect(canSee(viewer, pointAt(0, 300), lake)).toBe(true);
 });

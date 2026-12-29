@@ -1,16 +1,10 @@
-import { player, vision, world } from "../tuning.ts";
+import { angleBetween, type Point } from "../geometry.ts";
+import { player, world } from "../tuning.ts";
 import { blocksSight, type TileGrid, tileAt } from "../world/tiles.ts";
-import { angleBetween } from "./movement.ts";
+import { stanceAt } from "./stance.ts";
 
-export interface Viewer {
-  readonly x: number;
-  readonly y: number;
+export interface Viewer extends Point {
   readonly aim: number;
-}
-
-export interface Point {
-  readonly x: number;
-  readonly y: number;
 }
 
 interface Margin {
@@ -31,14 +25,15 @@ export function canSee(
   const acrossY = target.y - viewer.y;
   const distance = Math.hypot(acrossX, acrossY);
   const reach = player.visibleRadius + margin.distance;
-  if (distance > vision.range + reach) return false;
+  const sight = player.stances[stanceAt(map, viewer)].sight;
+  if (distance > sight.range + reach) return false;
   if (distance <= reach) return true;
 
-  const isNearby = distance <= vision.nearbyRange + reach;
+  const isNearby = distance <= player.noticesWithin + reach;
   if (!isNearby) {
     const widthInView = Math.asin(reach / distance);
     const offCentre = Math.abs(angleBetween(viewer.aim, Math.atan2(acrossY, acrossX)));
-    if (offCentre > vision.halfAngle + margin.angle + widthInView) return false;
+    if (offCentre > sight.halfAngle + margin.angle + widthInView) return false;
   }
 
   // Look at the middle and both shoulders, so someone half behind a wall still shows.

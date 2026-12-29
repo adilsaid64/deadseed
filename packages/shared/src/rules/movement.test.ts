@@ -22,7 +22,9 @@ test("walks at the right speed, and no faster on a diagonal", () => {
     for (let tick = 0; tick < TICKS_PER_SECOND; tick++) {
       stepPlayer(body, { ...still, moveX, moveY }, openField());
     }
-    expect(Math.hypot(body.x - 400, body.y - 400)).toBeCloseTo(player.speedPerSecond);
+    expect(Math.hypot(body.x - 400, body.y - 400)).toBeCloseTo(
+      player.stances.walking.speedPerSecond,
+    );
   }
 });
 
@@ -51,4 +53,42 @@ test("can't turn faster than the limit, and turns the short way round", () => {
   expect(body.aim).toBeCloseTo(-3);
   stepPlayer(body, { ...still, aim: 0 }, openField());
   expect(Math.abs(body.aim + 3)).toBeCloseTo(player.turnPerSecond / TICKS_PER_SECOND);
+});
+
+/** Water from x = 480 onwards, or for as many tiles as asked. */
+function lakeside(width = 28): TileGrid {
+  const map = openField();
+  for (let y = 0; y < map.size; y++) {
+    for (let x = 12; x < 12 + width; x++) map.tiles[y * map.size + x] = Tile.Water;
+  }
+  return map;
+}
+
+test("swims slower than walking", () => {
+  const map = lakeside();
+  const body = bodyAt(600, 400);
+  for (let tick = 0; tick < TICKS_PER_SECOND; tick++) {
+    stepPlayer(body, { ...still, moveX: 1 }, map);
+  }
+  expect(body.x - 600).toBeCloseTo(player.stances.swimming.speedPerSecond);
+});
+
+test("water stops a dash, and you can't start one there", () => {
+  const map = lakeside();
+  const diver = bodyAt(470, 400);
+  for (let tick = 0; tick < 10; tick++) stepPlayer(diver, { ...still, dash: true }, map);
+  expect(diver.dashTicksLeft).toBe(0);
+  expect(diver.x).toBeLessThan(530);
+
+  const swimmer = bodyAt(600, 400);
+  stepPlayer(swimmer, { ...still, dash: true }, map);
+  expect([swimmer.x, swimmer.dashCooldownTicks]).toEqual([600, 0]);
+});
+
+test("a narrow stream doesn't stop a dash", () => {
+  const body = bodyAt(470, 400);
+  const dashing = { ...still, dash: true };
+  for (let tick = 0; tick < dash.lengthInTicks; tick++) stepPlayer(body, dashing, lakeside(1));
+  const oneDash = (dash.speedPerSecond / TICKS_PER_SECOND) * dash.lengthInTicks;
+  expect(body.x - 470).toBeCloseTo(oneDash);
 });

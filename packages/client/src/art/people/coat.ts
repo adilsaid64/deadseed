@@ -1,7 +1,7 @@
 import { createRandom, type Random } from "@deadseed/shared";
-import { palette } from "../palette.ts";
-import { fillBlob, fillOval } from "./canvas.ts";
-import { brighten, css, mix, type Rgb } from "./colour.ts";
+import { palette } from "../../palette.ts";
+import { fillBlob, fillOval } from "../canvas.ts";
+import { brighten, css, mix, type Rgb } from "../colour.ts";
 
 export const PATTERNS = [
   "plain",

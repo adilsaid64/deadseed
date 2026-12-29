@@ -1,5 +1,5 @@
-import { fillOval } from "./canvas.ts";
-import { brighten, css } from "./colour.ts";
+import { fillOval } from "../canvas.ts";
+import { brighten, css } from "../colour.ts";
 import type { Look } from "./look.ts";
 
 /** Small enough to leave the coat showing, since that is how people are recognised. */

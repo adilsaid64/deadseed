@@ -1,5 +1,4 @@
 import {
-  blocksWalking,
   createRandom,
   type GameMap,
   hashText,
@@ -11,7 +10,7 @@ import {
 } from "@deadseed/shared";
 import { BIOMES, type Biome } from "./biomes.ts";
 import { layeredNoise } from "./layeredNoise.ts";
-import { walkingDistances } from "./walkingDistances.ts";
+import { blocksWalking, walkingDistances } from "./walkingDistances.ts";
 
 interface GeneratedMap extends GameMap {
   readonly name: string;

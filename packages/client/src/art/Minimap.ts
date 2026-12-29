@@ -1,8 +1,8 @@
 import { type GameMap, type Point, Tile, tuning } from "@deadseed/shared";
 import { palette } from "../palette.ts";
 import { coloursOf, css } from "./colour.ts";
-import { forEachTile } from "./forEachTile.ts";
-import { coatColour } from "./look.ts";
+import { coatColour } from "./people/look.ts";
+import { forEachTile } from "./world/forEachTile.ts";
 
 /** Someone to show, in the colour of their coat. */
 export interface Marker extends Point {

@@ -1,7 +1,7 @@
 import { createRandom, hashText, pickFrom } from "@deadseed/shared";
-import { palette } from "../palette.ts";
+import { palette } from "../../palette.ts";
+import type { Rgb } from "../colour.ts";
 import { PATTERNS, type Pattern } from "./coat.ts";
-import type { Rgb } from "./colour.ts";
 
 const HEADS = [
   "cap",

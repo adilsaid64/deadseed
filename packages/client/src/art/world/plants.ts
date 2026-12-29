@@ -9,10 +9,10 @@ import {
   tileAt,
   tuning,
 } from "@deadseed/shared";
-import { type BiomeColours, palette } from "../palette.ts";
-import { brighten, css, type Rgb } from "./colour.ts";
+import { type BiomeColours, palette } from "../../palette.ts";
+import { brighten, css, type Rgb } from "../colour.ts";
+import { Seed } from "../seeds.ts";
 import { forEachTile } from "./forEachTile.ts";
-import { Seed } from "./seeds.ts";
 
 const { tileSize } = tuning.world;
 

@@ -1,6 +1,6 @@
 import { tuning } from "@deadseed/shared";
 import { expect, test } from "vitest";
-import { palette } from "../palette.ts";
+import { palette } from "../../palette.ts";
 import { PATTERNS } from "./coat.ts";
 import { lookOf } from "./look.ts";
 

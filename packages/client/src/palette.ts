@@ -20,6 +20,7 @@ export const palette = {
   offMap: "#0a0f0e",
   night: "rgba(8, 16, 30, 0.72)",
   shadow: "rgba(10, 15, 18, 0.33)",
+  ripple: "rgba(222, 240, 246, 0.8)",
   underWall: [70, 64, 58],
   stone: [128, 126, 118],
   bark: [74, 58, 46],

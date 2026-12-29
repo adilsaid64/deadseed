@@ -1,7 +1,7 @@
-import { canSee, type GameMap, type Viewer } from "@deadseed/shared";
+import { canSee, type GameMap, stanceAt, type Viewer } from "@deadseed/shared";
 import type { PlayerState } from "@deadseed/shared/messages";
 import type { Marker } from "../art/Minimap.ts";
-import type { Person } from "../art/Person.ts";
+import type { Person } from "../art/people/Person.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import type { Prediction } from "./prediction.ts";
 
@@ -35,7 +35,7 @@ export class OtherPeople {
       if (sessionId === room.sessionId) continue;
       const person = this.#people.get(sessionId) ?? this.#add(sessionId, player);
       const { x, y, aim } = prediction.other(player);
-      person.place(x, y, aim);
+      person.place({ x, y, aim, stance: stanceAt(map, { x, y }) }, elapsedMs);
       const isVisible = canSee(self, { x, y }, map);
       if (isVisible) visible.push({ x, y, coat: player.coat });
       const fade = elapsedMs * FADE_PER_MS * (isVisible ? 1 : -1);

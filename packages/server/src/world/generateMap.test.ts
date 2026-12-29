@@ -1,5 +1,4 @@
 import {
-  blocksWalking,
   createRandom,
   hashText,
   isBlocked,
@@ -14,7 +13,7 @@ import { expect, test } from "vitest";
 import { BIOMES } from "./biomes.ts";
 import { generateMap } from "./generateMap.ts";
 import { spawnPoint } from "./spawnPoint.ts";
-import { walkingDistances } from "./walkingDistances.ts";
+import { blocksWalking, walkingDistances } from "./walkingDistances.ts";
 
 /** Fingerprints made by running the prototype's own generator in deadseed.html. */
 const PROTOTYPE_MAPS = [

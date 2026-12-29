@@ -1,21 +1,24 @@
-import { type GameMap, sightDistance, tuning, type Viewer } from "@deadseed/shared";
+import { type GameMap, sightDistance, stanceAt, tuning, type Viewer } from "@deadseed/shared";
 import type { Geom, Scene, Textures } from "phaser";
 import { palette } from "../palette.ts";
 import { newCanvas } from "./canvas.ts";
 
-const { vision } = tuning;
+const { stances } = tuning.player;
 /** Darkness is soft, so it is drawn small and stretched. */
 const WORLD_PIXELS_PER_DOT = 4;
 const RAYS = 90;
 /** Light reaches a little into walls and trees, so you can see what is stopping it. */
 const INTO_WALLS = 24;
 const GLOW_RADIUS = 170;
+/** How quickly the light changes when someone starts or stops swimming. */
+const CHANGE_PER_MS = 0.012;
 
-/** Covers the world in darkness, except what the torch can reach. It matches what you can see. */
+/** Covers the world in darkness, except what you can see. */
 export class Night {
   readonly #texture: Textures.CanvasTexture;
   readonly #image: Phaser.GameObjects.Image;
   readonly #map: GameMap;
+  #light: { range: number; halfAngle: number } = { ...stances.walking.sight };
 
   constructor(scene: Scene, map: GameMap, depth: number) {
     this.#map = map;
@@ -23,7 +26,8 @@ export class Night {
     this.#image = scene.add.image(0, 0, "night").setOrigin(0).setDepth(depth);
   }
 
-  draw(viewer: Viewer, view: Geom.Rectangle): void {
+  draw(viewer: Viewer, view: Geom.Rectangle, elapsedMs: number): void {
+    this.#adjustLight(viewer, elapsedMs);
     const width = Math.ceil(view.width / WORLD_PIXELS_PER_DOT) + 2;
     const height = Math.ceil(view.height / WORLD_PIXELS_PER_DOT) + 2;
     if (this.#texture.width !== width || this.#texture.height !== height) {
@@ -49,6 +53,13 @@ export class Night {
     this.#texture.refresh();
   }
 
+  #adjustLight(viewer: Viewer, elapsedMs: number): void {
+    const { sight } = stances[stanceAt(this.#map, viewer)];
+    const share = 1 - Math.exp(-elapsedMs * CHANGE_PER_MS);
+    this.#light.range += (sight.range - this.#light.range) * share;
+    this.#light.halfAngle += (sight.halfAngle - this.#light.halfAngle) * share;
+  }
+
   #cutGlow(pen: CanvasRenderingContext2D, { x, y }: Viewer): void {
     const glow = pen.createRadialGradient(x, y, 0, x, y, GLOW_RADIUS);
     glow.addColorStop(0, "rgba(0, 0, 0, 0.8)");
@@ -61,7 +72,8 @@ export class Night {
 
   #cutBeam(pen: CanvasRenderingContext2D, viewer: Viewer): void {
     const { x, y, aim } = viewer;
-    const beam = pen.createRadialGradient(x, y, 20, x, y, vision.range);
+    const { range, halfAngle } = this.#light;
+    const beam = pen.createRadialGradient(x, y, 20, x, y, range);
     beam.addColorStop(0, "rgba(0, 0, 0, 0.95)");
     beam.addColorStop(0.6, "rgba(0, 0, 0, 0.8)");
     beam.addColorStop(1, "rgba(0, 0, 0, 0.15)");
@@ -69,9 +81,9 @@ export class Night {
     pen.beginPath();
     pen.moveTo(x, y);
     for (let ray = 0; ray <= RAYS; ray++) {
-      const angle = aim - vision.halfAngle + (ray / RAYS) * vision.halfAngle * 2;
+      const angle = aim - halfAngle + (ray / RAYS) * halfAngle * 2;
       const [across, down] = [Math.cos(angle), Math.sin(angle)];
-      const reach = sightDistance(this.#map, viewer, across, down, vision.range) + INTO_WALLS;
+      const reach = sightDistance(this.#map, viewer, across, down, range) + INTO_WALLS;
       pen.lineTo(x + across * reach, y + down * reach);
     }
     pen.closePath();
