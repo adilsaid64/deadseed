@@ -7,7 +7,9 @@ const GAME_PORT = 25_173;
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  workers: 2,
+  // GitHub's machines are slow at drawing the game, so they run one test at a time.
+  workers: process.env.CI ? 1 : 2,
+  expect: { timeout: 10_000 },
   timeout: 45_000,
   use: { baseURL: `http://localhost:${GAME_PORT}`, viewport: { width: 960, height: 600 } },
   webServer: [
