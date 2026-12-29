@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { type Client, Room, ServerError } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
 import {
@@ -6,6 +5,7 @@ import {
   canSee,
   type GameMap,
   packTiles,
+  pickFrom,
   stepPlayer,
   TICKS_PER_SECOND,
   tuning,
@@ -65,6 +65,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
     });
     this.setFixedTimestep(() => {
       this.#movePlayers();
+      this.#countEmptyTicks();
       if (this.#isAbandoned()) options.onOver();
     }, TICKS_PER_SECOND);
   }
@@ -124,20 +125,24 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
   }
 
   /**
-   * Hidden players are taken out of a player's view, so nothing about them is sent at all. This has
-   * to happen right before sending. Any earlier, and someone could move out of sight in between.
+   * This has to happen right before sending. Any earlier, and someone could move out of sight in
+   * between.
    */
   override onBeforePatch(): void {
     for (const client of this.clients) {
       const viewer = this.state.players.get(client.sessionId);
-      if (!viewer || !client.view) continue;
-      for (const other of this.state.players.values()) {
-        if (other === viewer) continue;
-        const isVisible = canSee(viewer, other, this.#map, limits.earlySend);
-        if (isVisible === client.view.has(other)) continue;
-        if (isVisible) client.view.add(other);
-        else client.view.remove(other);
-      }
+      if (viewer && client.view) this.#showWhoIsVisible(viewer, client.view);
+    }
+  }
+
+  /** Hidden players are taken out of a player's view, so nothing about them is sent at all. */
+  #showWhoIsVisible(viewer: PlayerState, view: StateView): void {
+    for (const other of this.state.players.values()) {
+      if (other === viewer) continue;
+      const isVisible = canSee(viewer, other, this.#map, limits.earlySend);
+      if (isVisible === view.has(other)) continue;
+      if (isVisible) view.add(other);
+      else view.remove(other);
     }
   }
 
@@ -147,11 +152,15 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
     const free = Array.from({ length: tuning.match.mostPlayers }, (_, coat) => coat).filter(
       (coat) => !taken.has(coat),
     );
-    return free[randomInt(free.length)] ?? 0;
+    return pickFrom(free, Math.random());
   }
 
-  #isAbandoned(): boolean {
+  #countEmptyTicks(): void {
     this.#ticksEmpty = this.state.players.size === 0 ? this.#ticksEmpty + 1 : 0;
+  }
+
+  /** True for a single tick, so the match only ends once. */
+  #isAbandoned(): boolean {
     const seconds = this.#joinedSoFar === 0 ? limits.neverJoinedSeconds : limits.emptySeconds;
     return this.#ticksEmpty === seconds * TICKS_PER_SECOND;
   }
