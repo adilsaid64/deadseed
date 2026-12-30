@@ -35,7 +35,7 @@ test("the menu fits a phone held either way", async ({ browser }) => {
   }
 });
 
-test("the tab and a phone's home screen have an icon", async ({ page }) => {
+test("the tab and a phone's home screen have an icon, new each visit", async ({ page }) => {
   await page.goto("/");
   for (const rel of ["icon", "apple-touch-icon"]) {
     const width = await page.locator(`link[rel="${rel}"]`).evaluate(async (link) => {
@@ -46,6 +46,10 @@ test("the tab and a phone's home screen have an icon", async ({ page }) => {
     });
     expect(width).toBe(192);
   }
+  const icon = page.locator('link[rel="icon"]');
+  const before = (await icon.getAttribute("href")) ?? "";
+  await page.reload();
+  await expect(icon).not.toHaveAttribute("href", before);
 });
 
 test("the menu still works when what goes behind it can't be drawn", async ({ page }) => {
