@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PlayerProfile, PlayerStats } from "@deadseed/shared/lobby";
+import type { PlayerProfile, StatsGained } from "@deadseed/shared/lobby";
 import { type PlayerStore, profileFrom } from "./PlayerStore.ts";
 
 /** Matches on this machine are separate programs from the lobby, so they meet here. */
@@ -25,11 +25,12 @@ export class FilePlayerStore implements PlayerStore {
     this.#write(account, { ...this.#read(account), name });
   }
 
-  async addStats(account: string, gained: PlayerStats): Promise<void> {
+  async addStats(account: string, gained: StatsGained): Promise<void> {
     const { stats, ...profile } = this.#read(account);
     this.#write(account, {
       ...profile,
       stats: {
+        ...stats,
         matches: stats.matches + gained.matches,
         kills: stats.kills + gained.kills,
         deaths: stats.deaths + gained.deaths,
@@ -38,10 +39,17 @@ export class FilePlayerStore implements PlayerStore {
     });
   }
 
+  async saveScore(account: string, score: number): Promise<void> {
+    const { stats, ...profile } = this.#read(account);
+    if (score <= stats.bestScore) return;
+    this.#write(account, { ...profile, stats: { ...stats, bestScore: score } });
+  }
+
   #read(account: string): PlayerProfile {
     const file = this.#fileFor(account);
     if (!existsSync(file)) return profileFrom();
-    return JSON.parse(readFileSync(file, "utf8")) as PlayerProfile;
+    const { name, stats } = JSON.parse(readFileSync(file, "utf8")) as PlayerProfile;
+    return profileFrom({ ...stats, ...(name && { name }) });
   }
 
   #write(account: string, profile: PlayerProfile): void {

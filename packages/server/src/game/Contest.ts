@@ -16,6 +16,7 @@ export class Contest {
   readonly #state: Scoreboard;
   readonly #bases: Holdings;
   #ticks = 0;
+  #hasHadRivals = false;
 
   constructor(state: Scoreboard, bases: Holdings, secondsLong: number) {
     this.#state = state;
@@ -27,10 +28,14 @@ export class Contest {
     }
   }
 
-  /** Returns whether the match is over. */
-  step(): boolean {
+  /**
+   * Takes how many squads are playing. Returns whether the match is over. A squad with nobody to
+   * beat plays on for the best score it can get, even with every base.
+   */
+  step(squadsPlaying: number): boolean {
+    if (squadsPlaying > 1) this.#hasHadRivals = true;
     const conqueror = this.#held.findIndex((bases) => bases >= this.#bases.count);
-    if (conqueror >= 0) {
+    if (this.#hasHadRivals && conqueror >= 0) {
       this.#state.winner = conqueror;
       return true;
     }

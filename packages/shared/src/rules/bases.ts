@@ -11,7 +11,7 @@ interface Held {
   readonly holder: number;
 }
 
-/** The buildings that a squad has now. It is never nobody's. */
+/** The buildings that a squad has now, or those that nobody does. */
 export function buildingsOf(squad: number, bases: Iterable<Held>): Set<number> {
   const own = new Set<number>();
   for (const { building, holder } of bases) if (holder === squad) own.add(building);

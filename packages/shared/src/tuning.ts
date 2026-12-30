@@ -145,4 +145,5 @@ export const items = {
 /** Only what browsers need for drawing. How they behave is a secret, kept in the server's tuning. */
 export const zombies = {
   [ZombieKind.Walker]: { hitRadius: 15 },
+  [ZombieKind.Runner]: { hitRadius: 14 },
 } as const satisfies Record<ZombieKind, object>;

@@ -5,13 +5,14 @@ import type { LobbyService } from "./LobbyService.ts";
 
 function services() {
   const names = new Map<string, string>();
-  const stats = { matches: 0, kills: 0, deaths: 0, secondsAlive: 0 };
+  const stats = { matches: 0, kills: 0, deaths: 0, secondsAlive: 0, bestScore: 0 };
   const players: PlayerStore = {
     find: async (account) => {
       const name = names.get(account);
       return name ? { name, stats } : { stats };
     },
     setName: async (account, name) => void names.set(account, name),
+    saveScore: async () => {},
     addStats: async () => {},
   };
   const join = vi.fn(async () => ({ status: "not-found" }));

@@ -12,7 +12,7 @@ export interface Debug {
   home: { kind: number; x: number; y: number; width: number; height: number };
   squad: number;
   /** Each says which of the map's buildings it is. -1 is nobody. */
-  bases: { building: number; holder: number; taker: number; taken: number }[];
+  bases: { building: number; holder: number; taker: number; taken: number; zombies: number }[];
   /** By squad. */
   points: number[];
   /** The doors you know about, by their place in the map's list. */

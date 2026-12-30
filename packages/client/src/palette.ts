@@ -181,9 +181,9 @@ export const palette = {
   },
   /** Clothes are all duller than any player's coat, so nobody shoots at the wrong one. */
   zombie: {
-    eyes: "#f4e26a",
     wound: [104, 40, 36],
     walker: {
+      eyes: "#f4e26a",
       skin: [
         [139, 166, 101],
         [120, 148, 104],
@@ -196,6 +196,20 @@ export const palette = {
         [104, 92, 78],
         [72, 84, 76],
         [96, 80, 84],
+      ],
+    },
+    /** Pale, bloody and red-eyed, so you can tell which ones to shoot first. */
+    runner: {
+      eyes: "#ff5a3c",
+      skin: [
+        [196, 186, 176],
+        [182, 168, 164],
+        [204, 196, 180],
+      ],
+      clothes: [
+        [78, 48, 46],
+        [70, 58, 60],
+        [88, 62, 50],
       ],
     },
   },

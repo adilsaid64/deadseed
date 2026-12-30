@@ -162,6 +162,8 @@ export const BaseState = schema(
     taker: t.int8(),
     /** How far they have got, as a percentage. */
     taken: t.uint8(),
+    /** How many are in there. Nobody can take it until they are dead. */
+    zombies: t.uint8(),
   },
   "BaseState",
 );

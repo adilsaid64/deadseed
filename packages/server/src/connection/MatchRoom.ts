@@ -146,7 +146,9 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
 
   async #saveStats({ account, playerId }: Seat): Promise<void> {
     const tally = this.#match.takeTally(playerId);
-    if (tally) await this.#scorekeeper.save(account, tally);
+    const score = this.#match.scoreOf(playerId);
+    if (!tally || score === undefined) return;
+    await this.#scorekeeper.save(account, tally, score);
   }
 
   /**

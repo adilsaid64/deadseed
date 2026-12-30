@@ -63,7 +63,7 @@ export function paintIcon(canvas: HTMLCanvasElement, seed: number): void {
   for (let y = 0; y < SQUARES; y++) {
     for (let x = 0; x < SQUARES; x++) {
       paint(x, y, css(headAt(look, x, y) ?? groundAt(look, x, y)));
-      if (look.isZombie && isPupil(x, y)) paint(x, y, palette.zombie.eyes);
+      if (look.isZombie && isPupil(x, y)) paint(x, y, palette.zombie.walker.eyes);
     }
   }
   SPROUT.rows.forEach((row, down) => {

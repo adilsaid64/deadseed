@@ -1,4 +1,5 @@
 import { type Browser, expect, test } from "@playwright/test";
+import { aimAtZombies, holdTrigger, releaseTrigger } from "./fight.ts";
 import {
   createMatch,
   type Debug,
@@ -79,10 +80,14 @@ test("two players share a world, and only see each other when they should", asyn
   expect(mentions()).toBe(false);
   await first.page.screenshot({ path: "test-results/hidden.png" });
 
-  // Meeting in the open brings them into view. If zombies get whoever is there first, they try again.
+  // Meeting in the open brings them into view, close enough to notice each other whichever way they
+  // face. They shoot, or zombies would gather there and get whoever comes first every time.
+  for (const { page } of [first, second]) {
+    await aimAtZombies(page);
+    await holdTrigger(page);
+  }
   await expect(async () => {
-    await Promise.all([walkToSquare(first.page, 60), walkToSquare(second.page, -60)]);
-    await first.page.mouse.move(LEFT_EDGE.x, LEFT_EDGE.y);
+    await Promise.all([walkToSquare(first.page, 30), walkToSquare(second.page, -30)]);
     await expect
       .poll(async () => (await debug(first.page)).visible.length, { timeout: 3000 })
       .toBe(1);
@@ -358,21 +363,7 @@ test("zombies find you, and holding the trigger kills them", async ({ browser })
   await walkToSquare(page);
 
   // Looks all round until one is in view, then keeps the mouse on it.
-  await page.evaluate(() => {
-    const game = window as unknown as { deadseed: Debug };
-    const lookAround = (): void => {
-      const { self, zombies } = game.deadseed;
-      const target = zombies.find(({ isDead }) => !isDead);
-      const aim = target
-        ? Math.atan2(target.y - self.y, target.x - self.x)
-        : performance.now() / 700;
-      const clientX = window.innerWidth / 2 + Math.cos(aim) * 220;
-      const clientY = window.innerHeight / 2 + Math.sin(aim) * 220;
-      window.dispatchEvent(new PointerEvent("pointermove", { clientX, clientY }));
-      requestAnimationFrame(lookAround);
-    };
-    lookAround();
-  });
+  await aimAtZombies(page);
   const living = async (): Promise<number> =>
     (await debug(page)).zombies.filter(({ isDead }) => !isDead).length;
   const hasBledToDeath = async (): Promise<boolean> => {
@@ -382,10 +373,10 @@ test("zombies find you, and holding the trigger kills them", async ({ browser })
   await expect.poll(living, { timeout: 25_000 }).toBeGreaterThan(0);
   await page.screenshot({ path: "test-results/zombie.png" });
   await page.waitForTimeout(400);
-  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerdown", { button: 0 })));
+  await holdTrigger(page);
   await expect.poll(hasBledToDeath, { timeout: 10_000, intervals: [50] }).toBe(true);
   await page.screenshot({ path: "test-results/shot.png" });
-  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", { button: 0 })));
+  await releaseTrigger(page);
 
   const { shots, drift } = await debug(page);
   console.log({ shots, drift });

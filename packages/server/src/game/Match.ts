@@ -6,6 +6,7 @@ import {
   type GameMap,
   type Gun,
   hashText,
+  NOBODY,
   Phase,
   type PlayerInput,
   type Point,
@@ -42,7 +43,10 @@ export interface MatchSettings {
   readonly mapCode: string;
   /** Decides everything hidden, such as where zombies come from and what is lying around. */
   readonly secretSeed: number;
+  /** Not counting those in nests. */
   readonly mostZombies: number;
+  /** Whether zombies sleep in the bases that nobody holds. */
+  readonly hasNests: boolean;
   /** It can end sooner. */
   readonly secondsLong: number;
 }
@@ -69,11 +73,13 @@ export class Match {
   readonly #doors: Doors;
   readonly #contest: Contest;
   readonly #outskirts: readonly Point[];
+  readonly #hasNests: boolean;
   #hasHadPlayers = false;
 
   constructor(settings: MatchSettings, players: Players) {
-    const { mapCode, secretSeed, mostZombies, secondsLong } = settings;
+    const { mapCode, secretSeed, mostZombies, hasNests, secondsLong } = settings;
     this.#players = players;
+    this.#hasNests = hasNests;
     this.map = generateMap(mapCode);
     this.state.phase = Phase.Waiting;
     this.#roster = new Roster(this.state);
@@ -81,7 +87,7 @@ export class Match {
       map: this.map,
       states: this.state.bases,
       random: createRandom(hashText(`bases/${secretSeed}`)),
-      onNewHolder: (building) => this.#doors.replace(building),
+      onNewHolder: (building, holder) => this.#changeHands(building, holder),
     });
     this.#doors = new Doors(this.map, this.state.doors, this.#bases);
     this.#contest = new Contest(this.state, this.#bases, secondsLong);
@@ -147,11 +153,18 @@ export class Match {
     if (!this.#isWaiting || id !== this.state.host) return;
     this.state.phase = Phase.Playing;
     for (const each of this.#roster.ids) this.#enter(each);
+    for (const building of this.#bases.spare) this.#infest(building);
   }
 
   /** What someone has done since this was last asked for. Nothing if they haven't played. */
   takeTally(id: string): Tally | undefined {
     return this.#survivors.get(id)?.takeTally();
+  }
+
+  /** The points someone's squad has earned since they came. Nothing if they haven't played. */
+  scoreOf(id: string): number | undefined {
+    const survivor = this.#survivors.get(id);
+    return survivor && this.#pointsOf(survivor.squad) - survivor.pointsBefore;
   }
 
   /** The doors that someone may be told about. */
@@ -184,8 +197,11 @@ export class Match {
     this.#horde.step(survivors);
     this.#loot.step(survivors.map(({ state }) => state));
     this.#bringBackTheDead();
-    this.#bases.step(this.#living);
-    if (this.#contest.step()) this.state.phase = Phase.Over;
+    this.#bases.step(
+      this.#living,
+      this.#horde.living.map(({ state }) => state),
+    );
+    if (this.#contest.step(this.#squadsPlaying)) this.state.phase = Phase.Over;
   }
 
   /**
@@ -250,6 +266,25 @@ export class Match {
     return this.state.phase === Phase.Playing;
   }
 
+  get #squadsPlaying(): number {
+    return new Set([...this.#survivors.values()].map(({ squad }) => squad)).size;
+  }
+
+  /** For whenever a base has a new holder, or none. */
+  #changeHands(building: number, holder: number): void {
+    this.#doors.replace(building);
+    if (holder === NOBODY) this.#infest(building);
+    else this.#horde.leaveNest(building, this.#living);
+  }
+
+  #infest(building: number): void {
+    if (this.#hasNests) this.#horde.infest(building, this.#living);
+  }
+
+  #pointsOf(squad: number): number {
+    return this.state.squads[squad]?.points ?? 0;
+  }
+
   #hasAnyone(squad: number): boolean {
     return [...this.#survivors.values()].some((survivor) => survivor.squad === squad);
   }
@@ -266,6 +301,7 @@ export class Match {
     const survivor = new Survivor({
       ...(this.#placeInBase(newcomer) ?? this.#placeOutside(squad)),
       squad,
+      pointsBefore: this.#pointsOf(squad),
       onDeath: (dead) => this.#dropEverything(dead),
     });
     this.#survivors.set(id, survivor);

@@ -9,17 +9,19 @@ export class StatsPanel {
   readonly #kills = find("stat-kills", HTMLElement);
   readonly #deaths = find("stat-deaths", HTMLElement);
   readonly #alive = find("stat-alive", HTMLElement);
+  readonly #best = find("stat-best", HTMLElement);
 
   hide(): void {
     this.#panel.hidden = true;
   }
 
   /** Stays hidden for anyone who hasn't played yet. */
-  show({ matches, kills, deaths, secondsAlive }: PlayerStats): void {
+  show({ matches, kills, deaths, secondsAlive, bestScore }: PlayerStats): void {
     this.#panel.hidden = matches === 0;
     this.#matches.textContent = String(matches);
     this.#kills.textContent = String(kills);
     this.#deaths.textContent = String(deaths);
     this.#alive.textContent = inWords(secondsAlive);
+    this.#best.textContent = String(bestScore);
   }
 }

@@ -4,6 +4,7 @@ import type { Debug } from "./players.ts";
 interface Map {
   readonly size: number;
   readonly tiles: Record<number, number>;
+  readonly buildings: readonly { x: number; y: number; width: number; height: number }[];
   readonly doors: readonly {
     readonly building: number;
     readonly x: number;
@@ -85,13 +86,19 @@ function findRoute({
   DOOR: number;
   TILE_SIZE: number;
 }): { x: number; y: number }[] | undefined {
-  const NOBODY = -1;
   const { bases, map, self, squad } = (window as unknown as Game).deadseed;
   const indexOf = ({ x, y }: { x: number; y: number }): number =>
     Math.floor(y / TILE_SIZE) * map.size + Math.floor(x / TILE_SIZE);
   const [start, end] = [indexOf(self), indexOf(goal)];
+  const isGoalIn = (building: number): boolean => {
+    const area = map.buildings[building];
+    if (!area) return false;
+    const [x, y] = [goal.x / TILE_SIZE - area.x, goal.y / TILE_SIZE - area.y];
+    return x >= 0 && y >= 0 && x < area.width && y < area.height;
+  };
+  // Those that nobody holds open too, but nobody would go through a nest to get somewhere else.
   const open = bases
-    .filter(({ holder }) => holder === squad || holder === NOBODY)
+    .filter(({ building, holder }) => holder === squad || isGoalIn(building))
     .map(({ building }) => building);
   const openDoors = map.doors.filter(({ building }) => open.includes(building));
   const opensForThem = (index: number): boolean => {

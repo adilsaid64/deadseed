@@ -68,7 +68,7 @@ test("on AWS you sign in first, and still have the code you were sent", async ({
       name = (request.postDataJSON() as { name: string }).name;
       return route.fulfill({ json: { status: "saved", name } });
     }
-    const stats = { matches: 4, kills: 52, deaths: 9, secondsAlive: 4210 };
+    const stats = { matches: 4, kills: 52, deaths: 9, secondsAlive: 4210, bestScore: 310 };
     return route.fulfill({ json: { name, stats } });
   });
 

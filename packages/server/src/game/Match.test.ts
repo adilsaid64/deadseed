@@ -20,11 +20,11 @@ import { townSquare } from "./world/places.ts";
 /** A match with no network. Everyone sees zombies exactly where they are. */
 function startMatch(
   nextInput: (match: Match, id: string) => PlayerInput,
-  { mostZombies = 60, secondsLong = 600 } = {},
+  { mostZombies = 60, hasNests = false, secondsLong = 600 } = {},
 ): Match {
   const answered = new Set<string>();
   const match: Match = new Match(
-    { mapCode: "map-3", secretSeed: 1, mostZombies, secondsLong },
+    { mapCode: "map-3", secretSeed: 1, mostZombies, hasNests, secondsLong },
     {
       // One input each tick.
       nextInput: (id) => {
@@ -330,4 +330,37 @@ test("when time runs out everything stops, and nothing that happens later change
   match.leave("dan");
   expect(player.condition).toBe(Condition.Up);
   expect(spare.holder).toBe(1);
+});
+
+test("zombies nest in every base that nobody holds, but never in one that someone does", () => {
+  const match = startMatch(() => still, { mostZombies: 0, hasNests: true });
+  playTwoSquads(match);
+  match.step();
+  const infested = (): boolean[] => [...match.state.bases].map(({ zombies }) => zombies > 0);
+  const empty = (): boolean[] => [...match.state.bases].map(({ holder }) => holder === NOBODY);
+  expect(empty().filter(Boolean)).toHaveLength(2);
+  expect(infested()).toEqual(empty());
+
+  // A squad that joins late gets a base of its own, and one that leaves gives theirs up.
+  for (const id of ["eve", "fay", "gus"]) play(match, id);
+  match.step();
+  expect(empty().filter(Boolean)).toHaveLength(1);
+  expect(infested()).toEqual(empty());
+  for (const id of ["ann", "bob", "cat"]) match.leave(id);
+  match.step();
+  expect(empty().filter(Boolean)).toHaveLength(2);
+  expect(infested()).toEqual(empty());
+});
+
+test("your score is what your squad has earned since you came", () => {
+  const match = startMatch(() => still, { mostZombies: 0 });
+  play(match, "ann");
+  const [squad] = match.state.squads;
+  if (!squad) throw new Error("There are no squads");
+  squad.points = 50;
+  play(match, "bob");
+  squad.points = 60;
+  expect(match.scoreOf("ann")).toBe(60);
+  expect(match.scoreOf("bob")).toBe(10);
+  expect(match.scoreOf("cat")).toBeUndefined();
 });

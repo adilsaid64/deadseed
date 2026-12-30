@@ -29,7 +29,7 @@ interface Settings {
   /** Must be secret, or someone could work out who starts where before they do. */
   readonly random: Random;
   /** Told which of the map's buildings has changed hands. */
-  readonly onNewHolder: (building: number) => void;
+  readonly onNewHolder: (building: number, holder: number) => void;
 }
 
 /** Who holds each base, and who is taking it from them. */
@@ -50,6 +50,7 @@ export class Bases {
         holder: NOBODY,
         taker: NOBODY,
         taken: 0,
+        zombies: 0,
       }),
       ticksTaken: 0,
     }));
@@ -83,19 +84,27 @@ export class Bases {
     return buildingsOpenTo(squad, this.#states);
   }
 
+  /** The buildings that nobody holds. */
+  get spare(): ReadonlySet<number> {
+    return buildingsOf(NOBODY, this.#states);
+  }
+
   /** How many there are altogether. */
   get count(): number {
     return this.#bases.length;
   }
 
-  step(living: readonly SquadMember[]): void {
+  step(living: readonly SquadMember[], zombies: readonly Point[]): void {
     for (const base of this.#bases) {
+      base.state.zombies = zombies.filter((zombie) => this.#isIn(base, zombie)).length;
       const inside = new Set(this.#inside(base, living).map(({ squad }) => squad));
       const isDefended = inside.delete(base.state.holder);
       const [taker = NOBODY, another] = inside;
       if (taker === NOBODY) this.#slipBack(base);
-      // Nobody gets anywhere while there is someone to fight.
-      else if (!isDefended && another === undefined) this.#take(base, taker);
+      // Nobody gets anywhere while there is anyone to fight, alive or not.
+      else if (!isDefended && another === undefined && base.state.zombies === 0) {
+        this.#take(base, taker);
+      }
     }
   }
 
@@ -123,8 +132,12 @@ export class Bases {
     return this.#bases.map(({ state }) => state);
   }
 
-  #inside<T extends SquadMember>({ shelter }: Base, people: readonly T[]): T[] {
-    return people.filter(({ state }) => isInBuilding(this.#map, shelter.building, state));
+  #inside<T extends SquadMember>(base: Base, people: readonly T[]): T[] {
+    return people.filter(({ state }) => this.#isIn(base, state));
+  }
+
+  #isIn({ shelter }: Base, place: Point): boolean {
+    return isInBuilding(this.#map, shelter.building, place);
   }
 
   #take(base: Base, taker: number): void {
@@ -138,7 +151,7 @@ export class Bases {
 
   #setHolder({ state }: Base, holder: number): void {
     state.holder = holder;
-    this.#onNewHolder(state.building);
+    this.#onNewHolder(state.building, holder);
   }
 
   /** Whoever was taking it has gone, so what they gained drains away. */

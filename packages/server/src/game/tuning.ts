@@ -127,6 +127,13 @@ export const zombieKinds = {
     /** Much slower than people on land, but slightly faster in water. */
     speedPerSecond: { walking: 62, swimming: 105 },
   },
+  /** Weak, but only just slower than people, so walking away from it doesn't work for long. */
+  [ZombieKind.Runner]: {
+    health: 36,
+    biteDamage: 8,
+    ticksBetweenBites: 20,
+    speedPerSecond: { walking: 160, swimming: 105 },
+  },
 } as const satisfies Record<ZombieKind, object>;
 
 export const doors = {
@@ -151,7 +158,17 @@ export const conquest = {
   pointsPerKill: 5,
 } as const;
 
+/** The zombies asleep in every base that nobody holds. */
+export const nests = {
+  startWith: 16,
+  /** Those left grow each time a base is taken, so the last is always the hardest. */
+  growBy: 8,
+  /** One in this many is a runner. */
+  runnerEvery: 2,
+} as const;
+
 export const horde = {
+  /** Not counting those asleep in nests. */
   mostAlive: 60,
   perPlayer: 5,
   ticksBetweenArrivals: 45,

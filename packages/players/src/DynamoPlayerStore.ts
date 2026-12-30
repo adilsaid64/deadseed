@@ -1,5 +1,5 @@
 import { type DynamoDBDocumentClient, GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import type { PlayerProfile, PlayerStats } from "@deadseed/shared/lobby";
+import type { PlayerProfile, StatsGained } from "@deadseed/shared/lobby";
 import { type PlayerStore, profileFrom } from "./PlayerStore.ts";
 
 interface Settings {
@@ -38,7 +38,7 @@ export class DynamoPlayerStore implements PlayerStore {
   }
 
   /** DynamoDB does the adding, so two matches saving at once never lose anything. */
-  async addStats(account: string, gained: PlayerStats): Promise<void> {
+  async addStats(account: string, gained: StatsGained): Promise<void> {
     const { client, table } = this.#settings;
     const { matches, kills, deaths, secondsAlive } = gained;
     await client.send(
@@ -55,5 +55,23 @@ export class DynamoPlayerStore implements PlayerStore {
         },
       }),
     );
+  }
+
+  /** DynamoDB does the comparing too, so an older match can't undo a better score. */
+  async saveScore(account: string, score: number): Promise<void> {
+    const { client, table } = this.#settings;
+    const update = new UpdateCommand({
+      TableName: table,
+      Key: { id: account },
+      UpdateExpression: "SET bestScore = :score",
+      ConditionExpression: "attribute_not_exists(bestScore) OR bestScore < :score",
+      ExpressionAttributeValues: { ":score": score },
+    });
+    try {
+      await client.send(update);
+    } catch (error) {
+      const isNoBetter = error instanceof Error && error.name === "ConditionalCheckFailedException";
+      if (!isNoBetter) throw error;
+    }
   }
 }

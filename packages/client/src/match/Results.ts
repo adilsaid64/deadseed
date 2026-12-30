@@ -1,4 +1,4 @@
-import { buildingsOf, byRank, NOBODY } from "@deadseed/shared";
+import { byRank, NOBODY } from "@deadseed/shared";
 import type { MatchState } from "@deadseed/shared/messages";
 import { css } from "../art/colour.ts";
 import { squadColour } from "../art/squads.ts";
@@ -6,6 +6,7 @@ import type { MatchConnection } from "../online/connect.ts";
 import { findSelf } from "../online/self.ts";
 import { find } from "../page.ts";
 import { counted, squadName } from "./names.ts";
+import { outcomeOf } from "./outcome.ts";
 import { type Standing, standingsOf } from "./standings.ts";
 
 /** Who won, once a match is over. */
@@ -26,10 +27,13 @@ export class Results {
     this.#room = room;
     const { state } = room;
     const yourSquad = findSelf(room)?.member.squad ?? NOBODY;
-    this.#title.textContent = titleFor(state.winner, yourSquad);
-    this.#reason.textContent = reasonFor(state, yourSquad);
+    const standings = ranked(state);
+    const { secondsLeft, winner } = state;
+    const { title, reason } = outcomeOf({ winner, yourSquad, standings, secondsLeft });
+    this.#title.textContent = title;
+    this.#reason.textContent = reason;
     this.#list.replaceChildren(
-      ...ranked(state).map((standing) => lineFor(standing, state.winner, yourSquad)),
+      ...standings.map((standing) => lineFor(standing, winner, yourSquad)),
     );
     this.#page.hidden = false;
     this.#leave.focus();
@@ -39,18 +43,6 @@ export class Results {
     this.#page.hidden = true;
     this.#room = undefined;
   }
-}
-
-function titleFor(winner: number, yourSquad: number): string {
-  if (winner === NOBODY) return "It's a draw";
-  return winner === yourSquad ? "Your squad won!" : `${squadName(winner)} won`;
-}
-
-function reasonFor({ bases, winner }: MatchState, yourSquad: number): string {
-  if (winner === NOBODY) return "Time ran out with nobody ahead.";
-  const who = winner === yourSquad ? "you" : "they";
-  if (buildingsOf(winner, bases).size === bases.length) return `Now ${who} hold every base.`;
-  return `Time ran out, and ${who} were ahead.`;
 }
 
 /** The winner first, even if they won by taking every base and not by points. */

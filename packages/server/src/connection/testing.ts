@@ -7,7 +7,7 @@ import { matchMaker, Server } from "@colyseus/core";
 import { Client, type Room as ClientRoom } from "@colyseus/sdk";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { doorId, type GameMap, Phase, setDoor, TICKS_PER_SECOND } from "@deadseed/shared";
-import type { PlayerStats } from "@deadseed/shared/lobby";
+import type { StatsGained } from "@deadseed/shared/lobby";
 import {
   Ask,
   type MatchState,
@@ -52,9 +52,11 @@ export const ticketFor = (account: string, name = "Someone"): string =>
 
 let strangers = 0;
 /** All the stats that matches have saved. */
-export const saved: { account: string; gained: PlayerStats }[] = [];
+export const saved: { account: string; gained: StatsGained }[] = [];
+export const scores: { account: string; score: number }[] = [];
 const players: StatsSaver = {
   addStats: async (account, gained) => void saved.push({ account, gained }),
+  saveScore: async (account, score) => void scores.push({ account, score }),
 };
 
 interface Match {
@@ -73,12 +75,13 @@ interface Match {
 
 export async function startMatch(
   mapCode: string,
-  { mostZombies = 0, secondsLong = 600, onOver = () => {} } = {},
+  { mostZombies = 0, hasNests = false, secondsLong = 600, onOver = () => {} } = {},
 ): Promise<Match> {
   const options: MatchOptions = {
     mapCode,
     secretSeed: 1,
     mostZombies,
+    hasNests,
     secondsLong,
     players,
     onOver,

@@ -71,7 +71,7 @@ export class BaseNews {
     this.#tell(
       own.length > 0
         ? `Your base is the ${own.join(" and the ")}. Its doors only open for your squad.`
-        : "Your squad has no base. Get into one, and stay inside to take it.",
+        : "Your squad has no base. Get into one, clear it out and stay inside to take it.",
       WELCOME_MS,
       Importance.Welcome,
     );

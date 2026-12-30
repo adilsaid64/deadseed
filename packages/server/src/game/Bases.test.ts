@@ -1,4 +1,4 @@
-import { createRandom, NOBODY, TICKS_PER_SECOND } from "@deadseed/shared";
+import { createRandom, NOBODY, type Point, TICKS_PER_SECOND } from "@deadseed/shared";
 import { MatchState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
 import { Bases } from "./Bases.ts";
@@ -27,8 +27,12 @@ function startBases() {
   bases.settle(1);
   const [first, second, spare] = states;
   if (!first || !second || !spare) throw new Error("There aren't enough bases");
-  const wait = (people: readonly Survivor[], ticks: number): void => {
-    for (let tick = 0; tick < ticks; tick++) bases.step(people);
+  const wait = (
+    people: readonly Survivor[],
+    ticks: number,
+    zombies: readonly Point[] = [],
+  ): void => {
+    for (let tick = 0; tick < ticks; tick++) bases.step(people, zombies);
   };
   changed.length = 0;
   return { bases, changed, first, second, spare, wait };
@@ -72,6 +76,16 @@ test("nobody gets anywhere while there is someone to fight, and it drains away a
   wait([], half);
   expect(first).toMatchObject({ holder: 0, taker: NOBODY, taken: 0 });
   expect(spare.holder).toBe(NOBODY);
+});
+
+test("a base can't be taken while there is a zombie inside", () => {
+  const { first, wait } = startBases();
+  const enemy = inside(1);
+  wait([enemy], half);
+  wait([enemy], half, [enemy.state]);
+  expect(first).toMatchObject({ holder: 0, taken: 50, zombies: 1 });
+  wait([enemy], half);
+  expect(first).toMatchObject({ holder: 1, zombies: 0 });
 });
 
 test("you come back in your nearest base, but never with an enemy inside", () => {
