@@ -108,10 +108,18 @@ export const palette = {
   wallOnMinimap: "#e0cbb4",
   floorOnMinimap: [116, 104, 90],
   furnitureOnMinimap: [138, 118, 94],
+  items: {
+    edge: [24, 27, 31],
+    metal: [128, 138, 146],
+    grip: [66, 58, 54],
+    wood: [152, 98, 56],
+    army: [104, 122, 78],
+    medkit: [236, 232, 218],
+    cross: [204, 44, 40],
+    brass: [222, 178, 74],
+  },
   person: {
     boots: "#2b2f3a",
-    gun: "#22262b",
-    gunShine: "#6a7178",
     strap: "#efe8d4",
     /** Mixed into a coat's colour for the light parts of its pattern. */
     coatLight: [255, 250, 238],

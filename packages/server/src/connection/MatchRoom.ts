@@ -2,8 +2,9 @@ import { type Client, Room, ServerError } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
 import { canSee, TICKS_PER_SECOND, tuning } from "@deadseed/shared";
 import {
+  type GroundItemState,
+  InputState,
   type MatchState,
-  MoveInput,
   OWNER_ONLY,
   type PlayerState,
   type ZombieState,
@@ -20,7 +21,7 @@ export interface MatchOptions extends MatchSettings {
 const { finestMove } = tuning.player;
 
 /** Connects players to a match, and tells each of them only what they can see. */
-export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
+export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
   /** One server runs one match, so there is only ever one of these. */
   static tickets: TicketCheck | undefined;
 
@@ -34,12 +35,13 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
   override patchRate = 1000 / TICKS_PER_SECOND;
   override maxMessagesPerSecond = limits.messagesPerSecond;
 
-  override inputs = this.defineInput(MoveInput, {
+  override inputs = this.defineInput(InputState, {
     bufferMaxSize: limits.inputsHeld,
     sanitize: {
       moveX: [-finestMove, finestMove],
       moveY: [-finestMove, finestMove],
       aim: [-Math.PI, Math.PI],
+      slot: [0, tuning.bag.places - 1],
     },
   });
 
@@ -71,8 +73,8 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
   override onDrop(client: Client): void {
     // They are sent everything in their view the moment they rejoin, by when it would be out of date.
     const own = this.state.players.get(client.sessionId);
-    for (const being of this.#everyone()) {
-      if (being !== own) client.view?.remove(being);
+    for (const thing of this.#everythingHidden()) {
+      if (thing !== own) client.view?.remove(thing);
     }
     // This fails when the time runs out, or the match is closing. Colyseus then calls onLeave.
     this.allowReconnection(client, limits.rejoinSeconds).catch(() => {});
@@ -89,13 +91,13 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
   override onBeforePatch(): void {
     for (const client of this.clients) {
       const viewer = this.state.players.get(client.sessionId);
-      if (viewer && client.view) this.#showWhoIsVisible(viewer, client.view);
+      if (viewer && client.view) this.#showWhatIsVisible(viewer, client.view);
     }
   }
 
-  /** Anyone hidden is taken out of a player's view, so nothing about them is sent at all. */
-  #showWhoIsVisible(viewer: PlayerState, view: StateView): void {
-    for (const other of this.#everyone()) {
+  /** Anything out of sight is taken out of a player's view, so nothing about it is sent at all. */
+  #showWhatIsVisible(viewer: PlayerState, view: StateView): void {
+    for (const other of this.#everythingHidden()) {
       if (other === viewer) continue;
       const isVisible = canSee(viewer, other, this.#match.map, fairness.earlySend);
       if (isVisible === view.has(other)) continue;
@@ -104,8 +106,10 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
     }
   }
 
-  #everyone(): (PlayerState | ZombieState)[] {
-    return [...this.state.players.values(), ...this.state.zombies.values()];
+  /** Everything that players are only told about while they can see it. */
+  #everythingHidden(): (PlayerState | ZombieState | GroundItemState)[] {
+    const { players, zombies, groundItems } = this.state;
+    return [...players.values(), ...zombies.values(), ...groundItems.values()];
   }
 
   #countEmptyTicks(): void {

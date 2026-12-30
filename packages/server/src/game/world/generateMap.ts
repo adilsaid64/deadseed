@@ -13,11 +13,11 @@ import {
   type TileGrid,
   tuning,
 } from "@deadseed/shared";
+import { between } from "../random.ts";
 import { BIOMES, type Biome } from "./biomes.ts";
 import { construct } from "./buildings/construct.ts";
 import { furnish } from "./buildings/furnish.ts";
 import { landmarkNeeds, ORDINARY, plans } from "./buildings/plans.ts";
-import { between } from "./buildings/random.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
 import { contains, fill, getTile, grown, setTile } from "./grid.ts";
 import { layeredNoise } from "./layeredNoise.ts";

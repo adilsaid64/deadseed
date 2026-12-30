@@ -1,0 +1,105 @@
+import type { Page } from "@playwright/test";
+import type { Debug } from "./players.ts";
+
+interface Map {
+  readonly size: number;
+  readonly tiles: Record<number, number>;
+}
+type Game = Window & { deadseed: Debug & { map: Map } };
+
+const KEYS = { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS" } as const;
+const TILE_SIZE = 40;
+const [GRASS, ROAD, FLOOR] = [0, 1, 5];
+
+/**
+ * Walks to a place by the shortest dry way, like someone at the keyboard. Zombies may kill them on
+ * the way, and then they set off again from wherever they come back.
+ */
+export async function walkTo(page: Page, goal: { x: number; y: number }): Promise<void> {
+  const giveUpAt = Date.now() + 45_000;
+  while (Date.now() < giveUpAt) {
+    const route = await page.evaluate(findRoute, { goal, dry: [GRASS, ROAD, FLOOR], TILE_SIZE });
+    if (!route) throw new Error(`There is no way to ${goal.x}, ${goal.y} on foot`);
+    const hasArrived = await page.evaluate(follow, {
+      route: [...route, goal],
+      KEYS,
+      offCourse: TILE_SIZE * 3,
+      giveUpAt,
+    });
+    if (hasArrived) return;
+  }
+  throw new Error("Never got there");
+}
+
+/** Runs in the browser. Returns the middle of each tile along the way. */
+function findRoute({
+  goal,
+  dry,
+  TILE_SIZE,
+}: {
+  goal: { x: number; y: number };
+  dry: number[];
+  TILE_SIZE: number;
+}): { x: number; y: number }[] | undefined {
+  const { map, self } = (window as unknown as Game).deadseed;
+  const indexOf = ({ x, y }: { x: number; y: number }): number =>
+    Math.floor(y / TILE_SIZE) * map.size + Math.floor(x / TILE_SIZE);
+  const [start, end] = [indexOf(self), indexOf(goal)];
+  // Backwards from the goal, so that following it gives the route in order.
+  const next = new Map<number, number>([[end, end]]);
+  for (const index of next.keys()) {
+    if (index === start) break;
+    for (const step of [1, -1, map.size, -map.size]) {
+      const beside = index + step;
+      const isOpen = dry.includes(map.tiles[beside] ?? -1) || beside === start;
+      if (isOpen && !next.has(beside)) next.set(beside, index);
+    }
+  }
+  if (!next.has(start)) return undefined;
+  const route = [];
+  for (let index = start; index !== end; ) {
+    index = next.get(index) ?? end;
+    route.push({
+      x: ((index % map.size) + 0.5) * TILE_SIZE,
+      y: (Math.floor(index / map.size) + 0.5) * TILE_SIZE,
+    });
+  }
+  return route;
+}
+
+/** Runs in the browser. Returns whether they got there, rather than ending up far off the route. */
+function follow({
+  route,
+  KEYS,
+  offCourse,
+  giveUpAt,
+}: {
+  route: { x: number; y: number }[];
+  KEYS: Record<"left" | "right" | "up" | "down", string>;
+  offCourse: number;
+  giveUpAt: number;
+}): Promise<boolean> {
+  const press = (code: string, isDown: boolean): void => {
+    window.dispatchEvent(new KeyboardEvent(isDown ? "keydown" : "keyup", { code, repeat: true }));
+  };
+  return new Promise((resolve) => {
+    const finish = (hasArrived: boolean): void => {
+      for (const code of Object.values(KEYS)) press(code, false);
+      resolve(hasArrived);
+    };
+    const step = (): void => {
+      const { self } = (window as unknown as Game).deadseed;
+      const [stop] = route;
+      const [across, down] = [(stop?.x ?? self.x) - self.x, (stop?.y ?? self.y) - self.y];
+      press(KEYS.left, across < -5);
+      press(KEYS.right, across > 5);
+      press(KEYS.up, down < -5);
+      press(KEYS.down, down > 5);
+      if (Math.hypot(across, down) < 10) route.shift();
+      if (route.length === 0) finish(true);
+      else if (Date.now() > giveUpAt || Math.hypot(across, down) > offCourse) finish(false);
+      else requestAnimationFrame(step);
+    };
+    step();
+  });
+}

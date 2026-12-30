@@ -3,8 +3,10 @@
  * Adding one here without filling those in is an error, so nothing gets forgotten.
  */
 
-export const Gun = { Pistol: 0 } as const;
-export type Gun = (typeof Gun)[keyof typeof Gun];
+/** Everything that can be carried or lie on the ground. Nothing is an empty place in a bag. */
+export const Item = { Nothing: 0, Pistol: 1, Shotgun: 2, Rifle: 3, Medkit: 4, Ammo: 5 } as const;
+export type Item = (typeof Item)[keyof typeof Item];
+export type RealItem = Exclude<Item, typeof Item.Nothing>;
 
 export const ZombieKind = { Walker: 0 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];

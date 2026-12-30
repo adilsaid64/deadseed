@@ -2,6 +2,7 @@ import {
   canSee,
   createRandom,
   type GameMap,
+  Item,
   type Point,
   tuning,
   turnTowards,
@@ -76,7 +77,7 @@ export class ClearingScene extends Scene {
     this.#camera.jumpTo(CLEARING_MIDDLE, this.#fromStageToMiddle());
     this.#turn(elapsedMs);
     const survivor = { ...CLEARING_MIDDLE, aim: this.#aim };
-    this.#survivor.place({ ...survivor, posture: "walking" }, elapsedMs);
+    this.#survivor.place({ ...survivor, posture: "walking", holding: Item.Pistol }, elapsedMs);
     for (const { lurker, character } of this.#lurkers) {
       const isLit = canSee(survivor, lurker.place, this.#map);
       if (!this.#isStill) lurker.move(isLit, elapsedMs);

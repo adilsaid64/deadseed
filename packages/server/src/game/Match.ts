@@ -2,12 +2,13 @@ import {
   BIOME_IDS,
   createRandom,
   type GameMap,
+  type Gun,
+  hashText,
   type PlayerInput,
   type Point,
   packTiles,
   pickFrom,
-  takeTurn,
-  traceShot,
+  traceShots,
   tuning,
 } from "@deadseed/shared";
 import {
@@ -18,16 +19,18 @@ import {
   type PlayerState,
   type ZombieState,
 } from "@deadseed/shared/messages";
+import { Loot } from "./items/Loot.ts";
 import { Survivor } from "./Survivor.ts";
 import { fairness, gunDamage } from "./tuning.ts";
 import { generateMap } from "./world/generateMap.ts";
 import { safestSpawnPoint, spawnPoint } from "./world/spawnPoint.ts";
 import { Horde } from "./zombies/Horde.ts";
+import type { Zombie } from "./zombies/Zombie.ts";
 
 export interface MatchSettings {
   /** Stays on the server. Browsers are sent the finished map instead. */
   readonly mapCode: string;
-  /** Decides everything hidden, such as where zombies come from. */
+  /** Decides everything hidden, such as where zombies come from and what is lying around. */
   readonly secretSeed: number;
   readonly mostZombies: number;
 }
@@ -46,6 +49,7 @@ export class Match {
   readonly map: GameMap;
   readonly #players: Players;
   readonly #horde: Horde;
+  readonly #loot: Loot;
   readonly #survivors = new Map<string, Survivor>();
   #joinedSoFar = 0;
 
@@ -67,6 +71,11 @@ export class Match {
       random: createRandom(secretSeed),
       mostAlive: mostZombies,
     });
+    this.#loot = new Loot({
+      map: this.map,
+      states: this.state.groundItems,
+      random: createRandom(hashText(`loot/${secretSeed}`)),
+    });
   }
 
   get isEmpty(): boolean {
@@ -79,14 +88,21 @@ export class Match {
 
   join(id: string): PlayerState {
     const place = spawnPoint(this.map, this.#joinedSoFar++);
-    const survivor = new Survivor({ ...place, coat: this.#pickCoat() });
+    const survivor = new Survivor({
+      ...place,
+      coat: this.#pickCoat(),
+      onDeath: (dead) => this.#dropBag(dead),
+    });
     this.#survivors.set(id, survivor);
     this.state.players.set(id, survivor.state);
     this.state.playerCount = this.#survivors.size;
     return survivor.state;
   }
 
+  /** What they carried stays behind, so nobody can leave with the only rifle. */
   leave(id: string): void {
+    const survivor = this.#survivors.get(id);
+    if (survivor) this.#dropBag(survivor);
     this.#survivors.delete(id);
     this.state.players.delete(id);
     this.state.playerCount = this.#survivors.size;
@@ -95,7 +111,9 @@ export class Match {
   /** Moves the whole game forward by one tick. */
   step(): void {
     for (const [id, survivor] of this.#survivors) this.#act(id, survivor);
-    this.#horde.step([...this.#survivors.values()]);
+    const survivors = [...this.#survivors.values()];
+    this.#horde.step(survivors);
+    this.#loot.step(survivors.map(({ state }) => state));
     this.#bringBackTheDead();
   }
 
@@ -109,21 +127,37 @@ export class Match {
     while (survivor.ticksOwed > 0) {
       const input = this.#players.nextInput(id);
       if (!input) break;
-      const hasFired = takeTurn(survivor.state, input, this.map);
-      if (hasFired) this.#shoot(id, survivor.state);
+      const fired = survivor.act(input, this.map);
+      if (fired) this.#shoot(id, survivor.state, fired);
+      this.#handleItems(survivor, input);
       survivor.ticksOwed--;
     }
   }
 
+  #handleItems({ bag, isAlive, state }: Survivor, { drop, pickUp }: PlayerInput): void {
+    if (pickUp) this.#loot.pickUp(state, bag);
+    const dropped = drop && isAlive ? bag.takeFromHands() : undefined;
+    if (dropped) this.#loot.drop([dropped], state);
+  }
+
+  #dropBag(survivor: Survivor): void {
+    this.#loot.drop(survivor.loseEverything(), survivor.state);
+  }
+
   /** Judged by where the shooter saw each zombie, so good aim counts on a slow connection. */
-  #shoot(id: string, shooter: PlayerState): void {
+  #shoot(id: string, shooter: PlayerState, gun: Gun): void {
     const targets = this.#horde.living.map((zombie) => ({
       ...this.#players.whereSeenBy(id, zombie.state),
       hitRadius: tuning.zombies[zombie.state.kind].hitRadius,
       zombie,
     }));
-    const { target } = traceShot(this.map, shooter, shooter.gun, targets);
-    target?.zombie.hurt(gunDamage[shooter.gun], shooter.aim, this.map);
+    // Several pellets hitting the same zombie count as one bigger hit.
+    const damage = new Map<Zombie, number>();
+    for (const { target } of traceShots(this.map, shooter, gun, targets)) {
+      if (!target) continue;
+      damage.set(target.zombie, (damage.get(target.zombie) ?? 0) + gunDamage[gun]);
+    }
+    for (const [zombie, total] of damage) zombie.hurt(total, shooter.aim, this.map);
   }
 
   #bringBackTheDead(): void {

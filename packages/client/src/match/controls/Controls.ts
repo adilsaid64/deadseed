@@ -1,6 +1,7 @@
 import type { PlayerInput, Point } from "@deadseed/shared";
 import { find } from "../../page.ts";
 import type { Device } from "./Device.ts";
+import { Hands } from "./Hands.ts";
 import { KeyboardAndMouse } from "./KeyboardAndMouse.ts";
 import { TouchScreen } from "./TouchScreen.ts";
 
@@ -10,12 +11,13 @@ export class Controls {
   readonly #keyboardAndMouse: Device;
   readonly #touchScreen: TouchScreen;
   readonly #hud = find("hud", HTMLElement);
+  readonly #hands = new Hands();
   #inUse: Device;
 
   constructor() {
     const { signal } = this.#listening;
-    this.#keyboardAndMouse = new KeyboardAndMouse(signal);
-    this.#touchScreen = new TouchScreen(signal);
+    this.#keyboardAndMouse = new KeyboardAndMouse(signal, this.#hands);
+    this.#touchScreen = new TouchScreen(signal, this.#hands);
     const isPhone = window.matchMedia("(pointer: coarse)").matches;
     this.#inUse = isPhone ? this.#touchScreen : this.#keyboardAndMouse;
     this.#showTouchLayout();
@@ -26,11 +28,11 @@ export class Controls {
     window.addEventListener("pointermove", follow, { signal });
     window.addEventListener("keydown", () => this.#use(this.#keyboardAndMouse), { signal });
     // The page stops hearing about keys and thumbs once it isn't in front.
-    window.addEventListener("blur", () => this.#inUse.letGo(), { signal });
+    window.addEventListener("blur", () => this.#letGo(), { signal });
   }
 
   read(aim: number): PlayerInput {
-    return { ...this.#inUse.read(), aim };
+    return { ...this.#inUse.read(), ...this.#hands.read(), aim };
   }
 
   aimFrom(self: Point): number | undefined {
@@ -47,7 +49,12 @@ export class Controls {
 
   stop(): void {
     this.#listening.abort();
+    this.#letGo();
+  }
+
+  #letGo(): void {
     this.#inUse.letGo();
+    this.#hands.letGo();
   }
 
   #use(device: Device): void {

@@ -1,21 +1,40 @@
-import { Gun, type Point, tuning } from "@deadseed/shared";
+import {
+  type Gun,
+  Item,
+  isHealer,
+  type PlayerInput,
+  type Point,
+  stanceAt,
+  type TileGrid,
+  takeTurn,
+  tuning,
+} from "@deadseed/shared";
 import { PlayerState } from "@deadseed/shared/messages";
+import { Bag, type Stack } from "./items/Bag.ts";
 import { Life } from "./Life.ts";
-import { survival } from "./tuning.ts";
+import { healing, survival } from "./tuning.ts";
 
 interface Beginning extends Point {
   readonly coat: number;
+  /** Called the moment they die. */
+  readonly onDeath: (survivor: Survivor) => void;
 }
+
+/** What everyone starts with, and comes back with. */
+const STARTING_ITEM = Item.Pistol;
 
 /** One player, and what the server remembers about them. Browsers are only ever sent `state`. */
 export class Survivor {
   readonly state = new PlayerState();
+  readonly bag: Bag;
   readonly #life = new Life(this.state, tuning.player.mostHealth);
   /** Steps they have earned but not used yet. */
   ticksOwed = 0;
+  readonly #onDeath: Beginning["onDeath"];
   #safeTicks = 0;
 
-  constructor({ x, y, coat }: Beginning) {
+  constructor({ x, y, coat, onDeath }: Beginning) {
+    this.#onDeath = onDeath;
     this.state.assign({
       x,
       y,
@@ -26,10 +45,16 @@ export class Survivor {
       headingY: 0,
       dashTicksLeft: 0,
       dashCooldownTicks: 0,
-      gun: Gun.Pistol,
       shotCooldownTicks: 0,
       shots: 0,
+      slot: 0,
+      holding: Item.Nothing,
+      ammoGained: 0,
+      ammoFired: 0,
+      healingTicks: 0,
     });
+    this.bag = new Bag(this.state);
+    this.bag.add({ item: STARTING_ITEM, count: 1 });
   }
 
   get isAlive(): boolean {
@@ -50,12 +75,50 @@ export class Survivor {
     this.#safeTicks = survival.safeTicksAfterBite;
     this.#life.lose(damage);
     this.state.health = this.#life.health;
-    if (this.#life.isOver) this.state.dashTicksLeft = 0;
+    this.state.healingTicks = 0;
+    if (!this.#life.isOver) return;
+    this.state.dashTicksLeft = 0;
+    this.#onDeath(this);
+  }
+
+  /** Everything they do in one tick by themselves. Returns the gun they fired, if they did. */
+  act(input: PlayerInput, map: TileGrid): Gun | undefined {
+    const fired = takeTurn(this.state, input, map, this.state);
+    if (fired) this.bag.clearSpentAmmo();
+    this.#heal(input, map);
+    return fired;
+  }
+
+  /**
+   * Empties their bag, for when they die or leave. Not what everyone starts with, or dying over and
+   * over would cover the ground in it.
+   */
+  loseEverything(): Stack[] {
+    return this.bag.empty().filter(({ item }) => item !== STARTING_ITEM);
   }
 
   returnAt({ x, y }: Point): void {
     this.#life.startAgain();
     this.state.assign({ x, y, health: this.#life.health });
+    this.bag.add({ item: STARTING_ITEM, count: 1 });
     this.#safeTicks = survival.safeTicksAfterReturning;
+  }
+
+  /** Heals for one tick, if what they hold can. Stopping means starting again. */
+  #heal({ use }: PlayerInput, map: TileGrid): void {
+    const { holding } = this.state;
+    const { stances } = tuning.player;
+    const canHeal =
+      use && this.isAlive && !this.#life.isFull && stances[stanceAt(map, this.state)].canUseItems;
+    if (!canHeal || !isHealer(holding)) {
+      this.state.healingTicks = 0;
+      return;
+    }
+    this.state.healingTicks++;
+    if (this.state.healingTicks < tuning.items[holding].ticksToUse) return;
+    this.state.healingTicks = 0;
+    this.bag.takeFromHands();
+    this.#life.gain(healing[holding]);
+    this.state.health = this.#life.health;
   }
 }

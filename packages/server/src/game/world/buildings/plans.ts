@@ -1,8 +1,6 @@
 import { BuildingKind, FurnitureKind, type Landmark } from "@deadseed/shared";
+import type { Range } from "../../random.ts";
 import type { RoomKind } from "./rooms.ts";
-
-/** The least and the most. */
-export type Range = readonly [least: number, most: number];
 
 /**
  * What a kind of building is made of. Two of the same kind never need to look alike: the size,

@@ -1,8 +1,8 @@
 import type { GameObjects, Scene } from "phaser";
 import { palette } from "../../palette.ts";
+import { newPicture } from "../pictures.ts";
 import type { Figure } from "./Figure.ts";
 import type { Outfit } from "./Outfit.ts";
-import { newPart } from "./parts.ts";
 
 const RIPPLES = 2;
 const RIPPLE_LASTS_MS = 1500;
@@ -30,14 +30,14 @@ export class Swimmer implements Figure {
 
   constructor(scene: Scene, outfit: Outfit) {
     this.#rings = Array.from({ length: RIPPLES }, () =>
-      newPart(scene, "everyone/ripple", drawRipple),
+      newPicture(scene, "everyone/ripple", drawRipple),
     );
     this.below = scene.add.container(0, 0, [...this.#rings]);
 
-    const arm = (): GameObjects.Image => newPart(scene, `${outfit.key}/arm`, outfit.drawArm);
+    const arm = (): GameObjects.Image => newPicture(scene, `${outfit.key}/arm`, outfit.drawArm);
     this.#arms = [arm().setPosition(1, -8), arm().setPosition(1, 8)];
-    const underwater = newPart(scene, `${outfit.key}/torso`, outfit.drawTorso).setAlpha(0.5);
-    const head = newPart(scene, `${outfit.key}/head`, outfit.drawHead);
+    const underwater = newPicture(scene, `${outfit.key}/torso`, outfit.drawTorso).setAlpha(0.5);
+    const head = newPicture(scene, `${outfit.key}/head`, outfit.drawHead);
     this.turning = scene.add.container(0, 0, [underwater, ...this.#arms, head]);
   }
 

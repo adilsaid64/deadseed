@@ -1,13 +1,16 @@
 import type { GameObjects, Scene } from "phaser";
-import { newCanvas } from "../canvas.ts";
+import { newCanvas } from "./canvas.ts";
 
-/** Drawn at double size, so people stay sharp when the camera is close. */
+/** Drawn at double size, so they stay sharp when the camera is close. */
 const DETAIL = 2;
 const WIDTH = 72;
 const MIDDLE = WIDTH / 2;
 
-/** One piece of someone. It is drawn the first time it is needed, then reused. */
-export function newPart(
+/**
+ * A person's arm, an item, or anything else small. It is drawn the first time it is needed, then
+ * reused.
+ */
+export function newPicture(
   scene: Scene,
   key: string,
   draw: (pen: CanvasRenderingContext2D) => void,
@@ -22,7 +25,7 @@ export function newPart(
 }
 
 /** Frees the memory used by the pictures of one outfit. */
-export function forgetParts(scene: Scene, outfitKey: string): void {
+export function forgetPictures(scene: Scene, outfitKey: string): void {
   for (const key of scene.textures.getTextureKeys()) {
     if (key.startsWith(`${outfitKey}/`)) scene.textures.remove(key);
   }

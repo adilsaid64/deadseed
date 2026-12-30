@@ -1,7 +1,8 @@
 # Deadseed
 
 A top-down online zombie survival game. So far, players can join a match by code, explore a dark,
-random world together, and shoot the zombies that come for them on land and in water.
+random world together, and shoot the zombies that come for them on land and in water. Guns, ammo and
+medkits lie in the buildings, and each player has a bag that holds five things.
 
 ## Run it
 

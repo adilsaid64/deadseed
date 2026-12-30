@@ -1,7 +1,7 @@
 import {
   Condition,
   createRandom,
-  Gun,
+  Item,
   isBlocked,
   LANDMARKS,
   type PlayerInput,
@@ -96,17 +96,20 @@ test("nobody ends up inside a wall, whatever they press", () => {
       dashTicksLeft: 0,
       dashCooldownTicks: 0,
       shotCooldownTicks: 0,
-      gun: Gun.Pistol,
+      slot: 0,
+      holding: Item.Pistol,
+      ammoFired: 0,
       shots: 0,
       condition: Condition.Up,
     };
     expect(isBlocked(map, body.x, body.y)).toBe(false);
-    let input: PlayerInput = { moveX: 0, moveY: 0, aim: 0, dash: false, shoot: false };
+    const still = { aim: 0, use: false, slot: 0, pickUp: false, drop: false };
+    let input: PlayerInput = { ...still, moveX: 0, moveY: 0, dash: false };
     for (let tick = 0; tick < 1500; tick++) {
       if (tick % 20 === 0) {
-        input = { moveX: choose(), moveY: choose(), aim: 0, dash: true, shoot: false };
+        input = { ...still, moveX: choose(), moveY: choose(), dash: true };
       }
-      takeTurn(body, input, map);
+      takeTurn(body, input, map, { bag: [Item.Pistol], ammoGained: 0 });
       expect(isBlocked(map, body.x, body.y)).toBe(false);
     }
   }

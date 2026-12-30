@@ -7,6 +7,10 @@ export interface Debug {
   visible: { x: number; y: number; coat: number }[];
   zombies: { x: number; y: number; isDead: boolean; hits: number }[];
   bloodDrops: number;
+  items: { item: number; count: number; x: number; y: number }[];
+  bag: number[];
+  holding: number;
+  ammo: number;
   shots: number;
   health: number;
   dashCooldownTicks: number;

@@ -1,21 +1,23 @@
-import type { Viewer } from "@deadseed/shared";
+import { Item, type Viewer } from "@deadseed/shared";
 import { GameObjects, type Scene, TintModes } from "phaser";
+import { faded } from "../fade.ts";
+import { forgetPictures } from "../pictures.ts";
 import { Fallen } from "./Fallen.ts";
 import type { Figure } from "./Figure.ts";
 import type { Outfit } from "./Outfit.ts";
-import { forgetParts } from "./parts.ts";
 import type { Posture } from "./posture.ts";
 import { Swimmer } from "./Swimmer.ts";
 import { Walker } from "./Walker.ts";
 
 interface Pose extends Viewer {
   readonly posture: Posture;
+  /** Zombies never hold anything. */
+  readonly holding?: Item | undefined;
 }
 
 /** The most one frame adds to a stride or stroke, so appearing somewhere new isn't a giant step. */
 const LONGEST_STEP = 12;
 const FLASH_MS = 90;
-const FADE_PER_MS = 1 / 90;
 
 /** A person or a zombie, seen from above. */
 export class Character {
@@ -35,10 +37,10 @@ export class Character {
     this.#container = scene.add.container(0, 0, parts).setDepth(depth);
     if (outfit.isShared) return;
     // This also happens when the match closes.
-    this.#container.once("destroy", () => forgetParts(scene, outfit.key));
+    this.#container.once("destroy", () => forgetPictures(scene, outfit.key));
   }
 
-  place({ x, y, aim, posture }: Pose, elapsedMs: number): void {
+  place({ x, y, aim, posture, holding = Item.Nothing }: Pose, elapsedMs: number): void {
     const moved = Math.hypot(x - this.#container.x, y - this.#container.y);
     this.#container.setPosition(x, y);
     // The living walk over the dead.
@@ -50,6 +52,7 @@ export class Character {
     const figure = this.#figures[posture];
     figure.below.setVisible(true);
     figure.turning.setVisible(true).setRotation(aim);
+    figure.hold?.(holding);
     figure.move?.(Math.min(moved, LONGEST_STEP), elapsedMs);
     this.#fadeFlash(elapsedMs);
   }
@@ -67,8 +70,7 @@ export class Character {
 
   /** Call every frame, to fade in while they are in view and out while they aren't. */
   fade(isInView: boolean, elapsedMs: number): void {
-    const change = elapsedMs * FADE_PER_MS * (isInView ? 1 : -1);
-    this.#container.setAlpha(Math.max(0, Math.min(1, this.#container.alpha + change)));
+    this.#container.setAlpha(faded(this.#container.alpha, isInView, elapsedMs));
   }
 
   destroy(): void {

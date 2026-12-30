@@ -9,7 +9,7 @@ import {
   canSee,
   createRandom,
   type GameMap,
-  Gun,
+  Item,
   isBlocked,
   packTiles,
   stanceAt,
@@ -18,8 +18,9 @@ import {
   ZombieKind,
 } from "@deadseed/shared";
 import {
+  GroundItemState,
+  InputState,
   type MatchState,
-  MoveInput,
   type PlayerState,
   ZombieState,
 } from "@deadseed/shared/messages";
@@ -207,7 +208,7 @@ test("flooding or faking inputs never makes a player faster", async () => {
   const [honest, flooder, faker] = [await match.join(), await match.join(), await match.join()];
   await wait(100);
   const clients = [honest, flooder, faker];
-  const senders = clients.map((client) => client.input({ type: MoveInput }));
+  const senders = clients.map((client) => client.input({ type: InputState }));
   const perTick = [1, 4, 1];
   const travelled = [0, 0, 0];
   const last = clients.map((client) => ({ x: match.player(client).x, y: match.player(client).y }));
@@ -245,7 +246,7 @@ test("sending far too many messages gets a player cut off", async () => {
   const match = await startMatch("map-3");
   const client = await match.join();
   client.reconnection.enabled = false;
-  const sender = client.input({ type: MoveInput });
+  const sender = client.input({ type: InputState });
   for (let count = 0; count < 400; count++) sender.send();
   await wait(300);
   expect(match.room.clients.length).toBe(0);
@@ -361,7 +362,7 @@ test("a shot hits a zombie where the shooter saw it, not where it has got to sin
 
   const predict = Predict.get(client, { mode: "lerp", delay: 100 });
   predict.attachAll("zombies", { mode: "lerp", fields: ["x", "y"] });
-  const input = client.input({ type: MoveInput, renderDelay: 100 });
+  const input = client.input({ type: InputState, renderDelay: 100 });
   // It runs back and forth across the shooter's view, covering 45 pixels in the time that is hidden.
   const startedAt = performance.now();
   const run = setInterval(() => {
@@ -379,7 +380,7 @@ test("a shot hits a zombie where the shooter saw it, not where it has got to sin
       missedBy = Math.max(missedBy, Math.abs(seenAt.y - zombie.y));
       input.data.aim = Math.atan2(seenAt.y - y, seenAt.x - x);
     }
-    input.data.shoot = performance.now() - startedAt > 1000;
+    input.data.use = performance.now() - startedAt > 1000;
     input.send();
     await wait(TICK_MS);
   }
@@ -394,8 +395,8 @@ test("asking to shoot non-stop never beats the pistol's rate", async () => {
   const match = await startMatch("map-3");
   const client = await match.join();
   await wait(100);
-  const sender = client.input({ type: MoveInput });
-  sender.data.shoot = true;
+  const sender = client.input({ type: InputState });
+  sender.data.use = true;
   const startedAt = performance.now();
   for (let sent = 0; sent < 60; sent++) {
     sender.send();
@@ -406,7 +407,7 @@ test("asking to shoot non-stop never beats the pistol's rate", async () => {
   const { shots } = match.player(client);
   expect(shots).toBeGreaterThan(5);
   expect(shots).toBeLessThanOrEqual(
-    Math.ceil(ticks / tuning.guns[Gun.Pistol].ticksBetweenShots) + 1,
+    Math.ceil(ticks / tuning.items[Item.Pistol].ticksBetweenShots) + 1,
   );
 }, 10_000);
 
@@ -419,4 +420,48 @@ test("only you are told your health", async () => {
   expect(watcher.state.players.get(watcher.sessionId)?.health).toBe(100);
   expect(watcher.state.players.get(other.sessionId)?.condition).toBe(Condition.Up);
   expect(watcher.state.players.get(other.sessionId)?.health).toBeUndefined();
+});
+
+test("a hidden item never appears in the messages sent to a browser", async () => {
+  const match = await startMatch("map-3");
+  const watcher = await match.join();
+  await wait(100);
+  const viewer = match.player(watcher);
+  const item = new GroundItemState().assign({
+    x: viewer.x + 200.5,
+    y: viewer.y,
+    item: Item.Rifle,
+    count: 1,
+  });
+  viewer.aim = Math.PI;
+  await wait(100);
+  match.room.state.groundItems.set("an-item-id", item);
+  const wasSent = (): boolean =>
+    framesFor(watcher, 0).some(
+      (bytes) => bytes.includes(asSmallBytes(item.x)) || bytes.includes("an-item-id"),
+    );
+  await wait(150);
+  expect(wasSent()).toBe(false);
+  viewer.aim = 0;
+  await wait(100);
+  expect(wasSent()).toBe(true);
+  expect(watcher.state.groundItems.get("an-item-id")?.item).toBe(Item.Rifle);
+});
+
+test("only you are told what is in your bag, and others only what you are holding", async () => {
+  const match = await startMatch("map-3");
+  const [watcher, other] = [await match.join(), await match.join()];
+  await wait(100);
+  const target = match.player(other);
+  target.bag[1] = Item.Medkit;
+  target.ammoGained = 40;
+  match.player(watcher).aim = Math.PI;
+  await wait(150);
+  const seen = watcher.state.players.get(other.sessionId);
+  expect(seen?.holding).toBe(Item.Pistol);
+  expect(seen?.bag?.length ?? 0).toBe(0);
+  expect(seen?.ammoGained).toBeUndefined();
+  const own = other.state.players.get(other.sessionId);
+  expect([...(own?.bag ?? [])].slice(0, 2)).toEqual([Item.Pistol, Item.Medkit]);
+  expect(own?.ammoGained).toBe(40);
 });

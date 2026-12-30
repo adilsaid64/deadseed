@@ -1,4 +1,4 @@
-import { type Condition, canSee, type GameMap, type Viewer } from "@deadseed/shared";
+import { type Condition, canSee, type GameMap, type Item, type Viewer } from "@deadseed/shared";
 import type { Character } from "../art/characters/Character.ts";
 import { postureAt } from "../art/characters/posture.ts";
 import { Counter } from "./Counter.ts";
@@ -7,6 +7,7 @@ import type { Prediction } from "./prediction.ts";
 /** What people and zombies have in common. */
 interface Being extends Viewer {
   readonly condition: Condition;
+  readonly holding?: Item;
 }
 
 /** Someone in view, where they are being drawn. */
@@ -60,7 +61,7 @@ export class Crowd<T extends Being> {
       const place = prediction.other(being);
       const seen = { ...place, being };
       const posture = postureAt(map, place, being.condition);
-      character.place({ ...place, posture }, elapsedMs);
+      character.place({ ...place, posture, holding: being.holding }, elapsedMs);
       const isInView = canSee(self, place, map);
       if (isInView) inView.push(seen);
       character.fade(isInView, elapsedMs);

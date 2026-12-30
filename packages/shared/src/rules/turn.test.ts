@@ -1,11 +1,17 @@
 import { expect, test } from "vitest";
-import { Condition } from "../kinds.ts";
-import { bodyAt, openField } from "./testing.ts";
-import { takeTurn } from "./turn.ts";
+import { Condition, Item } from "../kinds.ts";
+import { act, bodyAt, openField, still } from "./testing.ts";
 
 test("the dead don't move, turn, dash or shoot", () => {
   const body = { ...bodyAt(400, 400), condition: Condition.Dead };
   const before = { ...body };
-  takeTurn(body, { moveX: 1, moveY: 1, aim: 2, dash: true, shoot: true }, openField());
+  act(body, { ...still, moveX: 1, moveY: 1, aim: 2, dash: true, use: true }, openField());
   expect(body).toEqual(before);
+});
+
+test("the dead can still choose what to hold when they come back", () => {
+  const body = { ...bodyAt(400, 400), condition: Condition.Dead };
+  const carried = { bag: [Item.Pistol, Item.Medkit], ammoGained: 0 };
+  act(body, { ...still, slot: 1 }, openField(), carried);
+  expect(body.holding).toBe(Item.Medkit);
 });
