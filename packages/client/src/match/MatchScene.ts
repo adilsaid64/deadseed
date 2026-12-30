@@ -19,33 +19,23 @@ import { Minimap } from "../art/Minimap.ts";
 import { Night } from "../art/Night.ts";
 import { lookOf } from "../art/people/look.ts";
 import { personOutfit } from "../art/people/personOutfit.ts";
-import { paintGround } from "../art/world/ground.ts";
-import { plantTrees } from "../art/world/trees.ts";
 import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
+import { Depth } from "../scene/Depth.ts";
+import { drawWorld } from "../scene/drawWorld.ts";
+import { FollowCamera } from "../scene/FollowCamera.ts";
 import { Counter } from "./Counter.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
 import { Controls } from "./controls/Controls.ts";
 import { exposeToTests } from "./exposeToTests.ts";
-import { FollowCamera } from "./FollowCamera.ts";
 import { type Prediction, startPrediction } from "./prediction.ts";
-
-const Depth = {
-  Ground: 0,
-  Stains: 1,
-  People: 10,
-  Drops: 15,
-  Trees: 20,
-  Night: 30,
-  Gunfire: 40,
-} as const;
 
 /** Trees this close to you turn see-through, so they never hide you from yourself. */
 const TREE_THINS_WITHIN = 46;
 const THIN_TREE_OPACITY = 0.6;
 
-export interface MatchSceneData {
+interface MatchSceneData {
   readonly room: MatchConnection;
   readonly minimap: HTMLCanvasElement;
 }
@@ -72,10 +62,6 @@ export class MatchScene extends Scene {
   #hits!: Counter;
   #aim = 0;
 
-  constructor() {
-    super("match");
-  }
-
   create({ room, minimap }: MatchSceneData): void {
     this.#room = room;
     this.#map = readMap(room.state.map);
@@ -85,9 +71,7 @@ export class MatchScene extends Scene {
     this.#prediction = startPrediction(room, own, this.#map);
     this.#controls = new Controls();
 
-    paintGround(this, "ground", this.#map);
-    this.add.image(0, 0, "ground").setOrigin(0).setDepth(Depth.Ground);
-    this.#trees = plantTrees(this, this.#map).map((tree) => tree.setDepth(Depth.Trees));
+    this.#trees = drawWorld(this, this.#map);
     this.#self = this.#newPerson(room.sessionId, own);
     this.#shots = new Counter(own.shots);
     this.#hits = new Counter(own.hits);

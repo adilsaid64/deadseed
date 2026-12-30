@@ -15,6 +15,7 @@ interface Pose extends Viewer {
 /** The most one frame adds to a stride or stroke, so appearing somewhere new isn't a giant step. */
 const LONGEST_STEP = 12;
 const FLASH_MS = 90;
+const FADE_PER_MS = 1 / 90;
 
 /** A person or a zombie, seen from above. */
 export class Character {
@@ -59,12 +60,15 @@ export class Character {
     this.#tint(TintModes.FILL);
   }
 
-  set opacity(value: number) {
-    this.#container.setAlpha(value);
+  /** For someone who hasn't come into view yet. */
+  hide(): void {
+    this.#container.setAlpha(0);
   }
 
-  get opacity(): number {
-    return this.#container.alpha;
+  /** Call every frame, to fade in while they are in view and out while they aren't. */
+  fade(isInView: boolean, elapsedMs: number): void {
+    const change = elapsedMs * FADE_PER_MS * (isInView ? 1 : -1);
+    this.#container.setAlpha(Math.max(0, Math.min(1, this.#container.alpha + change)));
   }
 
   destroy(): void {

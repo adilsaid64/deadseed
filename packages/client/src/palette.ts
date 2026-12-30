@@ -175,6 +175,7 @@ export const palette = {
       ],
     },
   },
+  title: { bone: [239, 232, 212], blood: [196, 44, 34], leaf: [140, 178, 74] },
   minimap: { selfOutline: "#ffffff", otherOutline: "#000000" },
 } as const;
 

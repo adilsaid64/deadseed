@@ -9,45 +9,44 @@
   <body>
     <div id="game"></div>
 
-    <main id="menu">
-      <h1>Deadseed</h1>
-      <p>One dark world, grown new every match. Bring a friend.</p>
-      <button id="sign-in" class="main-action" type="button" hidden>Sign in to play</button>
-      <button id="create" class="main-action" type="button" hidden>Create a match</button>
-      <form id="join" hidden>
-        <label for="code">Or join with a code</label>
-        <div class="row">
-          <input
-            id="code"
-            required
-            maxlength="12"
-            pattern="[A-Za-z0-9]+"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button type="submit">Join</button>
-        </div>
-      </form>
-      <p id="message" role="status"></p>
+    <main id="menu" hidden>
+      <header>
+        <h1><canvas id="title">Deadseed</canvas></h1>
+        <p>One dark world, grown new every match. Bring a friend.</p>
+      </header>
+      <!-- Left empty for the survivor, who is drawn behind the menu. -->
+      <div id="stage"></div>
+      <div id="actions">
+        <button id="sign-in" class="main-action" type="button" hidden>Sign in to play</button>
+        <button id="create" class="main-action" type="button" hidden>Create a match</button>
+        <form id="join" hidden>
+          <label for="code">Or join with a code</label>
+          <div class="row">
+            <input
+              id="code"
+              required
+              maxlength="12"
+              pattern="[A-Za-z0-9]+"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="submit">Join</button>
+          </div>
+        </form>
+        <p id="message" role="status"></p>
+      </div>
+      <dl class="controls for-keyboard">
+        <div><dt>WASD</dt><dd>move</dd></div>
+        <div><dt>Mouse</dt><dd>look</dd></div>
+        <div><dt>Click</dt><dd>shoot, or hold to keep shooting</dd></div>
+        <div><dt>Space</dt><dd>dash</dd></div>
+      </dl>
+      <dl class="controls for-touch">
+        <div><dt>Left thumb</dt><dd>move</dd></div>
+        <div><dt>Right thumb</dt><dd>look, or push all the way to shoot</dd></div>
+        <div><dt>Dash button</dt><dd>dash</dd></div>
+      </dl>
       <button id="sign-out" type="button" hidden>Sign out</button>
-      <dl class="for-keyboard">
-        <dt>WASD</dt>
-        <dd>move</dd>
-        <dt>Mouse</dt>
-        <dd>look</dd>
-        <dt>Click</dt>
-        <dd>shoot, or hold to keep shooting</dd>
-        <dt>Space</dt>
-        <dd>dash</dd>
-      </dl>
-      <dl class="for-touch">
-        <dt>Left thumb</dt>
-        <dd>move</dd>
-        <dt>Right thumb</dt>
-        <dd>look, or push all the way to shoot</dd>
-        <dt>Dash button</dt>
-        <dd>dash</dd>
-      </dl>
     </main>
 
     <div id="hud" hidden>
