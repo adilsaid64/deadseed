@@ -1,4 +1,4 @@
-import { Item, type Viewer } from "@deadseed/shared";
+import { type Holdable, Item, type Viewer } from "@deadseed/shared";
 import { GameObjects, type Scene, TintModes } from "phaser";
 import { faded } from "../fade.ts";
 import { forgetPictures } from "../pictures.ts";
@@ -13,7 +13,7 @@ import { Walker } from "./Walker.ts";
 interface Pose extends Viewer {
   readonly posture: Posture;
   /** Zombies never hold anything. */
-  readonly holding?: Item | undefined;
+  readonly holding?: Holdable | undefined;
   /** Shown above them. Zombies have none, and you don't need telling who you are. */
   readonly label?: Label | undefined;
 }

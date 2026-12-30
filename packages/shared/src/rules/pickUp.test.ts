@@ -1,16 +1,15 @@
 import { expect, test } from "vitest";
-import { Condition, Item, type RealItem } from "../kinds.ts";
+import { Condition, type Holdable, Item, type RealItem } from "../kinds.ts";
 import { bag } from "../tuning.ts";
 import { Tile } from "../world/tiles.ts";
 import { fitInBag, nextPickUp } from "./pickUp.ts";
 import { bodyAt, openField } from "./testing.ts";
 
-const { Nothing, Pistol, Rifle, Medkit, Ammo } = Item;
+const { Nothing, Pistol, Rifle, Medkit } = Item;
 
 const personAt = (x: number) => ({
   ...bodyAt(x, 420),
-  bag: [Pistol, Nothing, Nothing, Nothing, Nothing] as Item[],
-  ammoGained: 0,
+  bag: [Pistol, Nothing, Nothing, Nothing, Nothing] as Holdable[],
 });
 const lyingAt = (x: number, item: RealItem = Medkit) => ({ x, y: 420, item });
 
@@ -40,19 +39,16 @@ test("the dead can't take anything", () => {
   expect(nextFor(dead, [lyingAt(430)])).toBeUndefined();
 });
 
-test("ammo is passed over once they can't carry more", () => {
-  const person = { ...personAt(420), bag: [Pistol, Ammo, Nothing], ammoGained: bag.mostAmmo };
-  const [ammo, rifle] = [lyingAt(425, Ammo), lyingAt(440, Rifle)];
-  expect(nextFor(person, [ammo, rifle])).toBe(rifle.x);
-  expect(nextFor({ ...person, ammoFired: 1 }, [ammo, rifle])).toBe(ammo.x);
+test("ammo is passed over, as it is collected without asking", () => {
+  const [shells, rifle] = [lyingAt(425, Item.Shells), lyingAt(440, Rifle)];
+  expect(nextFor(personAt(420), [shells, rifle])).toBe(rifle.x);
+  expect(nextFor(personAt(420), [shells])).toBeUndefined();
 });
 
-test("a full bag swaps, but always has room for ammo to pile up", () => {
-  const carrier = { bag: [Pistol, Rifle, Ammo], holding: Pistol, ammoGained: 5, ammoFired: 0 };
+test("a full bag swaps", () => {
+  const carrier = { bag: [Pistol, Rifle, Rifle], holding: Pistol };
   expect(fitInBag(carrier, Medkit)).toBe("swaps");
-  expect(fitInBag(carrier, Ammo)).toBe("fits");
-  expect(fitInBag({ ...carrier, bag: [Pistol, Rifle, Medkit] }, Ammo)).toBe("swaps");
-  expect(fitInBag({ ...carrier, bag: [Pistol, Nothing, Ammo] }, Medkit)).toBe("fits");
+  expect(fitInBag({ ...carrier, bag: [Pistol, Nothing, Rifle] }, Medkit)).toBe("fits");
 });
 
 test("swapping something for the same thing is passed over", () => {

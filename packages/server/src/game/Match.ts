@@ -128,7 +128,7 @@ export class Match {
   /** What they carried stays behind, so nobody can leave with the only rifle. */
   leave(id: string): void {
     const survivor = this.#survivors.get(id);
-    if (survivor) this.#dropBag(survivor);
+    if (survivor) this.#dropEverything(survivor);
     this.#survivors.delete(id);
     this.state.players.delete(id);
     this.#roster.remove(id);
@@ -159,15 +159,16 @@ export class Match {
       this.#handleItems(survivor, input);
       survivor.ticksOwed--;
     }
+    if (survivor.isAlive) this.#loot.collectAmmo(survivor.state, survivor.pouch);
   }
 
   #handleItems({ bag, isAlive, state }: Survivor, { drop, pickUp }: PlayerInput): void {
     if (pickUp) this.#loot.pickUp(state, bag);
     const dropped = drop && isAlive ? bag.takeFromHands() : undefined;
-    if (dropped) this.#loot.drop([dropped], state);
+    if (dropped) this.#loot.drop([{ item: dropped, count: 1 }], state);
   }
 
-  #dropBag(survivor: Survivor): void {
+  #dropEverything(survivor: Survivor): void {
     this.#loot.drop(survivor.loseEverything(), survivor.state);
   }
 
@@ -202,7 +203,7 @@ export class Match {
     const survivor = new Survivor({
       ...this.#placeFor(squad),
       squad,
-      onDeath: (dead) => this.#dropBag(dead),
+      onDeath: (dead) => this.#dropEverything(dead),
     });
     this.#survivors.set(id, survivor);
     this.state.players.set(id, survivor.state);

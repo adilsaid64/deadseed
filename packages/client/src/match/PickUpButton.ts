@@ -1,4 +1,4 @@
-import { Item, type nextPickUp } from "@deadseed/shared";
+import { type Holdable, Item, type nextPickUp } from "@deadseed/shared";
 import { itemArt } from "../art/items/itemArt.ts";
 import { find } from "../page.ts";
 
@@ -7,10 +7,10 @@ export class PickUpButton {
   readonly #button = find("pick-up", HTMLButtonElement);
   readonly #words = find("pick-up-words", HTMLElement);
 
-  show(next: ReturnType<typeof nextPickUp>, holding: Item): void {
+  show(next: ReturnType<typeof nextPickUp>, holding: Holdable): void {
     this.#button.hidden = !next;
     if (!next) return;
-    const name = itemArt[next.thing.item].name.toLowerCase();
+    const name = itemArt[next.item].name.toLowerCase();
     const words =
       next.fit === "swaps" && holding !== Item.Nothing
         ? `Swap ${itemArt[holding].name.toLowerCase()} for ${name}`

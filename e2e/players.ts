@@ -10,7 +10,7 @@ export interface Debug {
   items: { item: number; count: number; x: number; y: number }[];
   bag: number[];
   holding: number;
-  ammo: number;
+  ammo: Record<number, number>;
   shots: number;
   health: number;
   dashCooldownTicks: number;

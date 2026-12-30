@@ -4,7 +4,7 @@ import type {
   Condition,
   Facing,
   FurnitureKind,
-  Item,
+  Holdable,
   Phase,
   RealItem,
   ZombieKind,
@@ -72,7 +72,7 @@ export const PlayerState = schema(
     aim: t.float64(),
     condition: oneOf<Condition>(),
     /** All that others are told about what you carry. */
-    holding: oneOf<Item>(),
+    holding: oneOf<Holdable>(),
     /** A count, so browsers know when to draw a new one. */
     shots: t.uint8(),
     /** A count, so browsers know when to show them being hurt. */
@@ -84,9 +84,13 @@ export const PlayerState = schema(
     dashCooldownTicks: t.uint8().view(OWNER_ONLY),
     shotCooldownTicks: t.uint8().view(OWNER_ONLY),
     slot: t.uint8().view(OWNER_ONLY),
-    bag: listOf<Item>().view(OWNER_ONLY),
-    ammoGained: t.uint16().view(OWNER_ONLY),
-    ammoFired: t.uint16().view(OWNER_ONLY),
+    bag: listOf<Holdable>().view(OWNER_ONLY),
+    lightGained: t.uint16().view(OWNER_ONLY),
+    heavyGained: t.uint16().view(OWNER_ONLY),
+    shellsGained: t.uint16().view(OWNER_ONLY),
+    lightFired: t.uint16().view(OWNER_ONLY),
+    heavyFired: t.uint16().view(OWNER_ONLY),
+    shellsFired: t.uint16().view(OWNER_ONLY),
     /** How long they have been healing themselves. */
     healingTicks: t.uint8().view(OWNER_ONLY),
   },
@@ -116,7 +120,7 @@ export const GroundItemState = schema(
     x: t.float32(),
     y: t.float32(),
     item: oneOf<RealItem>(),
-    /** How many rounds, for ammo. Otherwise 1. */
+    /** How much, for ammo. Otherwise 1. */
     count: t.uint8(),
   },
   "GroundItemState",

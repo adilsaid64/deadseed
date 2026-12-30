@@ -1,8 +1,10 @@
 import {
+  ammoLeft,
   BuildingKind,
   createRandom,
   type GameMap,
   Item,
+  isAmmo,
   isGun,
   Tile,
   tileAtPoint,
@@ -83,14 +85,32 @@ test("two people can't take the same thing", () => {
   expect(items()).toEqual([]);
 });
 
-test("ammo that doesn't fit stays in its pile", () => {
+test("ammo is collected by walking over it, however full your bag is", () => {
   const { all, items } = lootOn(field());
-  const person = personAt(400, 400);
-  person.bag.add({ item: Item.Ammo, count: tuning.bag.mostAmmo - 5 });
-  all.drop([{ item: Item.Ammo, count: 20 }], person.state);
-  all.pickUp(person.state, person.bag);
+  const { bag, pouch, state } = personAt(400, 400);
+  for (let place = 0; place < tuning.bag.places; place++) bag.add(Item.Medkit);
+  all.drop([{ item: Item.Shells, count: 8 }], { x: 400 + loot.dropsWithin * 3, y: 400 });
+  all.collectAmmo(state, pouch);
+  expect(items()).toHaveLength(1);
+  const [pile] = items();
+  if (!pile) throw new Error("No ammo");
+  all.pickUp(state, bag);
+  all.collectAmmo(pile, pouch);
+  expect(items()).toEqual([]);
+  expect(ammoLeft(Item.Shells, state, state)).toBe(8);
+  expect([...state.bag]).not.toContain(Item.Shells);
+});
+
+test("ammo that doesn't fit stays in its pile, and other things stay where they are", () => {
+  const { all, items } = lootOn(field());
+  const { pouch, state } = personAt(400, 400);
+  pouch.add(Item.HeavyRounds, tuning.pouch[Item.HeavyRounds] - 5);
+  all.drop([{ item: Item.HeavyRounds, count: 20 }], state);
+  all.drop([{ item: Item.Rifle, count: 1 }], state);
+  for (let tick = 0; tick < 2; tick++) all.collectAmmo(state, pouch);
   expect(items().map(({ item, count }) => ({ item, count }))).toEqual([
-    { item: Item.Ammo, count: 15 },
+    { item: Item.HeavyRounds, count: 15 },
+    { item: Item.Rifle, count: 1 },
   ]);
 });
 
@@ -110,7 +130,7 @@ test("things that get used up come back once nobody is looking, but guns never d
   expect(groundItems.size).toBe(0);
   all.step([watcher.state]);
   const back = [...groundItems.values()];
-  expect(back.some(({ item }) => isGun(item))).toBe(false);
+  expect(back.some(({ item }) => !isAmmo(item) && isGun(item))).toBe(false);
   expect(back.some(({ x, y }) => x === watched.x && y === watched.y)).toBe(false);
   all.step([]);
   expect(groundItems.size).toBe(used.length);

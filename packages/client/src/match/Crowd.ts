@@ -1,4 +1,4 @@
-import { type Condition, canSee, type GameMap, type Item, type Viewer } from "@deadseed/shared";
+import { type Condition, canSee, type GameMap, type Holdable, type Viewer } from "@deadseed/shared";
 import type { Character } from "../art/characters/Character.ts";
 import type { Label } from "../art/characters/NameTag.ts";
 import { postureAt } from "../art/characters/posture.ts";
@@ -8,7 +8,7 @@ import type { Prediction } from "./prediction.ts";
 /** What people and zombies have in common. */
 interface Being extends Viewer {
   readonly condition: Condition;
-  readonly holding?: Item;
+  readonly holding?: Holdable;
 }
 
 /** Someone in view, where they are being drawn. */

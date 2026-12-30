@@ -1,8 +1,8 @@
-import { Item } from "@deadseed/shared";
+import { type Holdable, Item } from "@deadseed/shared";
 import type { GameObjects, Scene } from "phaser";
 import { palette } from "../../palette.ts";
 import { fillOval } from "../canvas.ts";
-import { itemArt } from "../items/itemArt.ts";
+import { heldAt, itemArt } from "../items/itemArt.ts";
 import { newPicture } from "../pictures.ts";
 import type { Figure } from "./Figure.ts";
 import type { Outfit } from "./Outfit.ts";
@@ -16,7 +16,7 @@ export class Walker implements Figure {
   readonly #boots: readonly [GameObjects.Image, GameObjects.Image];
   readonly #body: GameObjects.Image;
   readonly #scene: Scene;
-  #holding: Item = Item.Nothing;
+  #holding: Holdable = Item.Nothing;
   #held: GameObjects.Image | undefined;
   #stride = 0;
 
@@ -32,15 +32,15 @@ export class Walker implements Figure {
     this.turning = scene.add.container(0, 0, [...this.#boots, this.#body]);
   }
 
-  hold(item: Item): void {
+  hold(item: Holdable): void {
     if (item === this.#holding) return;
     this.#holding = item;
     this.#held?.destroy();
     this.#held = undefined;
     if (item === Item.Nothing) return;
-    const { draw, heldAt } = itemArt[item];
+    const { draw } = itemArt[item];
     this.#held = newPicture(this.#scene, `everyone/held-${item}`, (pen) => {
-      pen.translate(heldAt, 2);
+      pen.translate(heldAt[item], 2);
       draw(pen);
     });
     // Under their hands, but over their boots.

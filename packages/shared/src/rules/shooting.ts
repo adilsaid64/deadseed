@@ -2,8 +2,9 @@ import { countUp } from "../counter.ts";
 import type { Point } from "../geometry.ts";
 import { items } from "../tuning.ts";
 import type { TileGrid } from "../world/tiles.ts";
-import { type Gun, isGun } from "./items.ts";
-import { ammoLeft, type Carried, type PlayerBody, type PlayerInput } from "./player.ts";
+import { ammoLeft, countFired } from "./ammo.ts";
+import { ammoFor, type Gun, isGun } from "./items.ts";
+import type { Carried, PlayerBody, PlayerInput } from "./player.ts";
 import type { StanceRules } from "./stance.ts";
 import { sightDistance, type Viewer } from "./vision.ts";
 
@@ -12,18 +13,18 @@ export function pullTrigger(
   body: PlayerBody,
   input: PlayerInput,
   { canUseItems }: StanceRules,
-  { ammoGained }: Carried,
+  carried: Carried,
 ): Gun | undefined {
   // Counts down whatever they hold, so swapping guns is never a way to shoot sooner.
   if (body.shotCooldownTicks > 0) body.shotCooldownTicks--;
   const gun = body.holding;
   if (!input.use || !canUseItems || body.shotCooldownTicks > 0 || !isGun(gun)) return undefined;
-  const { needsAmmo, ticksBetweenShots } = items[gun];
-  if (needsAmmo) {
-    if (ammoLeft({ ammoGained, ammoFired: body.ammoFired }) <= 0) return undefined;
-    body.ammoFired++;
+  const ammo = ammoFor(gun);
+  if (ammo) {
+    if (ammoLeft(ammo, carried, body) <= 0) return undefined;
+    countFired(ammo, body);
   }
-  body.shotCooldownTicks = ticksBetweenShots;
+  body.shotCooldownTicks = items[gun].ticksBetweenShots;
   body.shots = countUp(body.shots);
   return gun;
 }
