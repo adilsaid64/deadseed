@@ -12,11 +12,13 @@ import {
 import { PlayerState } from "@deadseed/shared/messages";
 import { Bag, type Stack } from "./items/Bag.ts";
 import { Life } from "./Life.ts";
+import type { Shootable } from "./shoot.ts";
 import { newTally, type Tally } from "./Tally.ts";
-import { healing, survival } from "./tuning.ts";
+import { damageShareToPeople, healing, survival } from "./tuning.ts";
 
 interface Beginning extends Point {
-  readonly coat: number;
+  /** Settled for good once they are out in the world. */
+  readonly squad: number;
   /** Called the moment they die. */
   readonly onDeath: (survivor: Survivor) => void;
 }
@@ -25,23 +27,26 @@ interface Beginning extends Point {
 const STARTING_ITEM = Item.Pistol;
 
 /** One player, and what the server remembers about them. Browsers are only ever sent `state`. */
-export class Survivor {
+export class Survivor implements Shootable {
   readonly state = new PlayerState();
+  readonly squad: number;
+  readonly hitRadius = tuning.player.hitRadius;
   readonly bag: Bag;
   readonly #life = new Life(this.state, tuning.player.mostHealth);
   /** Steps they have earned but not used yet. */
   ticksOwed = 0;
   readonly #onDeath: Beginning["onDeath"];
-  #safeTicks = 0;
+  #safeTicks: number = survival.safeTicksAfterArriving;
+  #ticksUntilNextBite = 0;
   #tally = newTally();
 
-  constructor({ x, y, coat, onDeath }: Beginning) {
+  constructor({ x, y, squad, onDeath }: Beginning) {
+    this.squad = squad;
     this.#onDeath = onDeath;
     this.state.assign({
       x,
       y,
       aim: 0,
-      coat,
       health: this.#life.health,
       headingX: 1,
       headingY: 0,
@@ -69,20 +74,20 @@ export class Survivor {
 
   countTick(): void {
     if (this.#safeTicks > 0) this.#safeTicks--;
+    if (this.#ticksUntilNextBite > 0) this.#ticksUntilNextBite--;
     this.#life.countTick();
     if (this.isAlive) this.#tally.ticksAlive++;
   }
 
-  hurt(damage: number): void {
-    if (this.#life.isOver || this.#safeTicks > 0) return;
-    this.#safeTicks = survival.safeTicksAfterBite;
-    this.#life.lose(damage);
-    this.state.health = this.#life.health;
-    this.state.healingTicks = 0;
-    if (!this.#life.isOver) return;
-    this.state.dashTicksLeft = 0;
-    this.#tally.deaths++;
-    this.#onDeath(this);
+  /** However many zombies are biting, only one at a time counts. */
+  bite(damage: number): void {
+    if (this.#ticksUntilNextBite > 0) return;
+    this.#ticksUntilNextBite = survival.safeTicksAfterBite;
+    this.#hurt(damage);
+  }
+
+  beShot(damage: number): void {
+    this.#hurt(Math.round(damage * damageShareToPeople));
   }
 
   countKill(): void {
@@ -116,7 +121,18 @@ export class Survivor {
     this.#life.startAgain();
     this.state.assign({ x, y, health: this.#life.health });
     this.bag.add({ item: STARTING_ITEM, count: 1 });
-    this.#safeTicks = survival.safeTicksAfterReturning;
+    this.#safeTicks = survival.safeTicksAfterArriving;
+  }
+
+  #hurt(damage: number): void {
+    if (this.#life.isOver || this.#safeTicks > 0) return;
+    this.#life.lose(damage);
+    this.state.health = this.#life.health;
+    this.state.healingTicks = 0;
+    if (!this.#life.isOver) return;
+    this.state.dashTicksLeft = 0;
+    this.#tally.deaths++;
+    this.#onDeath(this);
   }
 
   /** Heals for one tick, if what they hold can. Stopping means starting again. */

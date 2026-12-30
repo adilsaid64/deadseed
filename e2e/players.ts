@@ -56,5 +56,6 @@ export async function waitForMatch({ page }: Player): Promise<void> {
 export async function createMatch(player: Player): Promise<void> {
   await player.page.goto("/");
   await player.page.getByRole("button", { name: "Create a match" }).click();
+  await player.page.getByRole("button", { name: "Start" }).click();
   await waitForMatch(player);
 }

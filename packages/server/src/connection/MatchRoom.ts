@@ -2,6 +2,7 @@ import { type Client, Room, ServerError } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
 import { canSee, TICKS_PER_SECOND, tuning } from "@deadseed/shared";
 import {
+  Ask,
   CloseReason,
   type GroundItemState,
   InputState,
@@ -60,11 +61,18 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     const history = this.allowRewindState({ maxRewindMs: limits.furthestRewindMs });
     this.#match = new Match(settings, {
       nextInput: (id) => this.inputs.get(this.#seats.sessionOf(id)).next(),
-      whereSeenBy: (id, zombie) =>
-        history.lastSeenBy(this.#seats.sessionOf(id)).read(zombie, ["x", "y"]),
+      whereSeenBy: (id, target) =>
+        history.lastSeenBy(this.#seats.sessionOf(id)).read(target, ["x", "y"]),
     });
     this.state = this.#match.state;
     history.attachAll(this.state.zombies, { fields: ["x", "y"] });
+    history.attachAll(this.state.players, { fields: ["x", "y"] });
+    this.#whenAsked(Ask.ChangeSquad, (id, squad) => {
+      if (typeof squad === "number") this.#match.changeSquad(id, squad);
+    });
+    // Hearing from them is all this is for.
+    this.#whenAsked(Ask.KeepAwake, () => {});
+    this.#whenAsked(Ask.Start, (id) => this.#match.start(id));
     this.setFixedTimestep(() => {
       this.#match.step();
       this.#countEmptyTicks();
@@ -72,15 +80,24 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     }, TICKS_PER_SECOND);
   }
 
+  /** Whatever comes with it is straight from someone's browser, so it could be anything. */
+  #whenAsked(ask: string, answer: (playerId: string, sent: unknown) => void): void {
+    this.onMessage(ask, (client, sent: unknown) => {
+      const seat = this.#seats.of(client);
+      if (seat) answer(seat.playerId, sent);
+    });
+  }
+
   /** Someone who was already playing carries on as they were. */
   override onJoin(client: Client, _options: unknown, { account, name }: Identity): void {
     const seat = this.#seats.take(account, client);
     if (!seat) throw new ServerError(CloseReason.Full, "The match is full");
-    const player = this.state.players.get(seat.playerId) ?? this.#match.join(seat.playerId);
-    player.assign({ name, sessionId: client.sessionId });
+    const member = this.state.roster.get(seat.playerId) ?? this.#match.join(seat.playerId, name);
+    member.assign({ name, sessionId: client.sessionId });
+    this.#match.setAway(seat.playerId, false);
     client.view = new StateView();
-    client.view.add(player);
-    client.view.add(player, OWNER_ONLY);
+    client.view.add(member, OWNER_ONLY);
+    this.#showThemself(seat, client.view);
   }
 
   override onDrop(client: Client): void {
@@ -95,11 +112,13 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     const reconnection = this.allowReconnection(client, limits.rejoinSeconds);
     reconnection.catch(() => {});
     this.#seats.hold(client, () => reconnection.reject(new Error("They came back another way")));
+    this.#match.setAway(seat.playerId, true);
     void this.#saveStats(seat);
   }
 
   override onReconnect(client: Client): void {
-    this.#seats.resume(client);
+    const seat = this.#seats.resume(client);
+    if (seat) this.#match.setAway(seat.playerId, false);
   }
 
   override async onLeave(client: Client): Promise<void> {
@@ -117,8 +136,9 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     await this.#scorekeeper.finish();
   }
 
-  #saveStats({ account, playerId }: Seat): Promise<void> {
-    return this.#scorekeeper.save(account, this.#match.takeTally(playerId));
+  async #saveStats({ account, playerId }: Seat): Promise<void> {
+    const tally = this.#match.takeTally(playerId);
+    if (tally) await this.#scorekeeper.save(account, tally);
   }
 
   /**
@@ -129,8 +149,18 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     for (const client of this.clients) {
       const seat = this.#seats.of(client);
       const viewer = seat && this.state.players.get(seat.playerId);
-      if (viewer && client.view) this.#showWhatIsVisible(viewer, client.view);
+      if (!viewer || !client.view) continue;
+      this.#showThemself(seat, client.view);
+      this.#showWhatIsVisible(viewer, client.view);
     }
+  }
+
+  /** Everything about their own player, once they are out in the world. */
+  #showThemself({ playerId }: Seat, view: StateView): void {
+    const player = this.state.players.get(playerId);
+    if (!player || view.has(player)) return;
+    view.add(player);
+    view.add(player, OWNER_ONLY);
   }
 
   /** Anything out of sight is taken out of a player's view, so nothing about it is sent at all. */
@@ -156,7 +186,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
 
   /** True for a single tick, so the match only ends once. */
   #isAbandoned(): boolean {
-    const seconds = this.#match.hasStarted ? limits.emptySeconds : limits.neverJoinedSeconds;
+    const seconds = this.#match.hasHadPlayers ? limits.emptySeconds : limits.neverJoinedSeconds;
     return this.#ticksEmpty === seconds * TICKS_PER_SECOND;
   }
 }

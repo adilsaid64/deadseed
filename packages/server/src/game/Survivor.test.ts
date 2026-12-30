@@ -9,17 +9,17 @@ test("bites wear someone down one at a time, until they die and come back", () =
   let deaths = 0;
   const person = personAt(400, 400, () => deaths++);
   const { biteDamage } = zombieKinds[ZombieKind.Walker];
-  person.hurt(biteDamage);
-  person.hurt(biteDamage);
+  person.bite(biteDamage);
+  person.bite(biteDamage);
   expect(person.state.health).toBe(mostHealth - biteDamage);
   expect(person.state.hits).toBe(1);
 
   for (let tick = 0; person.isAlive && tick < 1000; tick++) {
     person.countTick();
-    person.hurt(biteDamage);
+    person.bite(biteDamage);
   }
   expect(person.state.health).toBe(0);
-  person.hurt(biteDamage);
+  person.bite(biteDamage);
   expect(deaths).toBe(1);
   for (let tick = 0; tick < survival.ticksDead - 1; tick++) person.countTick();
   expect(person.canReturn).toBe(false);
@@ -27,7 +27,7 @@ test("bites wear someone down one at a time, until they die and come back", () =
   expect(person.canReturn).toBe(true);
 
   person.returnAt({ x: 500, y: 600 });
-  person.hurt(biteDamage);
+  person.bite(biteDamage);
   const { x, y, condition, health } = person.state;
   expect({ x, y, condition, health }).toEqual({
     x: 500,
@@ -46,7 +46,7 @@ function patient(): Survivor {
   person.bag.add({ item: Item.Medkit, count: 1 });
   person.state.slot = 1;
   person.state.holding = Item.Medkit;
-  person.hurt(80);
+  person.bite(80);
   return person;
 }
 
@@ -60,7 +60,7 @@ test("a medkit takes a while to use, and is used up", () => {
   expect(person.state.holding).toBe(Item.Nothing);
 });
 
-test("a bite, or letting go, means starting a medkit again", () => {
+test("being hurt, or letting go, means starting a medkit again", () => {
   const person = patient();
   for (let tick = 0; tick < 40; tick++) {
     person.act(holdingButton, field);
@@ -69,7 +69,7 @@ test("a bite, or letting go, means starting a medkit again", () => {
   person.act({ ...holdingButton, use: false }, field);
   expect(person.state.healingTicks).toBe(0);
   person.act(holdingButton, field);
-  person.hurt(5);
+  person.beShot(10);
   expect(person.state.healingTicks).toBe(0);
   expect(person.state.holding).toBe(Item.Medkit);
 });

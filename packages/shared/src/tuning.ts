@@ -5,9 +5,8 @@ import { Condition, Item, type RealItem, ZombieKind } from "./kinds.ts";
 /** How often the rules move forward, on the server and in the browser's prediction. */
 export const TICKS_PER_SECOND = 30;
 
-export const match = {
-  mostPlayers: 12,
-} as const;
+const [squads, squadSize] = [6, 2] as const;
+export const match = { squads, squadSize, mostPlayers: squads * squadSize } as const;
 
 export const world = {
   /** Tiles along each side of the map. */
@@ -25,6 +24,8 @@ export const player = {
   bodyRadius: 10.4,
   /** How far the body reaches when checking whether any of it can be seen. */
   visibleRadius: 13,
+  /** How close to their middle a shot has to pass. */
+  hitRadius: 13,
   /** Fast enough to feel instant, slow enough that a script can't spin to see all round. */
   turnPerSecond: Math.PI * 4,
   conditions: {

@@ -6,7 +6,7 @@ import type { Prediction } from "./prediction.ts";
 
 interface Inside {
   readonly id: string;
-  readonly self: Marker;
+  readonly self: Marker & { readonly aim: number };
   readonly own: PlayerState;
   readonly people: readonly (Marker & { readonly name: string })[];
   readonly zombies: readonly Seen<ZombieState>[];

@@ -11,6 +11,10 @@ export type RealItem = Exclude<Item, typeof Item.Nothing>;
 export const ZombieKind = { Walker: 0 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];
 
+/** Everyone waits together until the match starts. After that, anyone else goes straight in. */
+export const Phase = { Waiting: 0, Playing: 1 } as const;
+export type Phase = (typeof Phase)[keyof typeof Phase];
+
 /** What state someone is in, whether a person or a zombie. */
 export const Condition = { Up: 0, Dead: 1 } as const;
 export type Condition = (typeof Condition)[keyof typeof Condition];

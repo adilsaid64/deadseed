@@ -22,11 +22,12 @@ export const fairness = {
 } as const;
 
 export const survival = {
-  /** Several zombies biting at once shouldn't kill in an instant. */
+  /** From more bites, but not bullets. Several zombies at once shouldn't kill in an instant. */
   safeTicksAfterBite: 14,
   /** For now, the dead come back. Being brought back by a friend will replace this. */
   ticksDead: 5 * TICKS_PER_SECOND,
-  safeTicksAfterReturning: 2 * TICKS_PER_SECOND,
+  /** From everything, when they start or come back. */
+  safeTicksAfterArriving: 2 * TICKS_PER_SECOND,
 } as const;
 
 /** For each pellet. */
@@ -35,6 +36,9 @@ export const gunDamage: Readonly<Record<Gun, number>> = {
   [Item.Shotgun]: 12,
   [Item.Rifle]: 22,
 };
+
+/** People take this much of what a zombie would, so a fight lasts long enough to get away. */
+export const damageShareToPeople = 0.5;
 
 /** How much health each one gives back. */
 export const healing: Readonly<Record<Healer, number>> = {

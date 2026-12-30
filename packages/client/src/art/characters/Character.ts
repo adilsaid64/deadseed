@@ -4,7 +4,7 @@ import { faded } from "../fade.ts";
 import { forgetPictures } from "../pictures.ts";
 import { Fallen } from "./Fallen.ts";
 import type { Figure } from "./Figure.ts";
-import { NameTag } from "./NameTag.ts";
+import { type Label, NameTag } from "./NameTag.ts";
 import type { Outfit } from "./Outfit.ts";
 import type { Posture } from "./posture.ts";
 import { Swimmer } from "./Swimmer.ts";
@@ -15,7 +15,7 @@ interface Pose extends Viewer {
   /** Zombies never hold anything. */
   readonly holding?: Item | undefined;
   /** Shown above them. Zombies have none, and you don't need telling who you are. */
-  readonly name?: string | undefined;
+  readonly label?: Label | undefined;
 }
 
 /** The most one frame adds to a stride or stroke, so appearing somewhere new isn't a giant step. */
@@ -46,7 +46,7 @@ export class Character {
   }
 
   place(pose: Pose, elapsedMs: number): void {
-    const { x, y, aim, posture, holding = Item.Nothing, name = "" } = pose;
+    const { x, y, aim, posture, holding = Item.Nothing, label } = pose;
     const moved = Math.hypot(x - this.#container.x, y - this.#container.y);
     this.#container.setPosition(x, y);
     // The living walk over the dead.
@@ -60,7 +60,7 @@ export class Character {
     figure.turning.setVisible(true).setRotation(aim);
     figure.hold?.(holding);
     figure.move?.(Math.min(moved, LONGEST_STEP), elapsedMs);
-    this.#nameTag.show(name);
+    this.#nameTag.show(label);
     this.#fadeFlash(elapsedMs);
   }
 

@@ -1,44 +1,26 @@
-import {
-  Condition,
-  canDash,
-  type GameMap,
-  type Item,
-  isGun,
-  nextPickUp,
-  type PlayerBody,
-  type Point,
-  traceShots,
-  tuning,
-  turnTowards,
-  type Viewer,
-} from "@deadseed/shared";
-import type { PlayerState, ZombieState } from "@deadseed/shared/messages";
+import { type GameMap, type Point, tuning } from "@deadseed/shared";
+import type { MemberState, PlayerState, ZombieState } from "@deadseed/shared/messages";
 import { type GameObjects, Scene } from "phaser";
-import { Blood, type BloodOwner } from "../art/Blood.ts";
 import { Character } from "../art/characters/Character.ts";
-import { postureAt } from "../art/characters/posture.ts";
-import { Gunfire } from "../art/Gunfire.ts";
-import { muzzleAt } from "../art/items/itemArt.ts";
-import { Minimap } from "../art/Minimap.ts";
+import type { Label } from "../art/characters/NameTag.ts";
+import { type Marker, Minimap } from "../art/Minimap.ts";
 import { Night } from "../art/Night.ts";
 import { lookOf } from "../art/people/look.ts";
 import { personOutfit } from "../art/people/personOutfit.ts";
 import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
-import { findSelf } from "../online/self.ts";
+import { findPlayingSelf, type PlayingSelf } from "../online/self.ts";
 import { Depth } from "../scene/Depth.ts";
 import { drawWorld } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
-import { BagBar } from "./BagBar.ts";
-import { Counter } from "./Counter.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
 import { Controls } from "./controls/Controls.ts";
 import { exposeToTests } from "./exposeToTests.ts";
+import { Fight } from "./Fight.ts";
 import { GroundItems } from "./GroundItems.ts";
-import { HealingBar } from "./HealingBar.ts";
-import { PickUpButton } from "./PickUpButton.ts";
 import { type Prediction, startPrediction } from "./prediction.ts";
+import { You } from "./You.ts";
 
 /** Trees this close to you turn see-through, so they never hide you from yourself. */
 const TREE_THINS_WITHIN = 46;
@@ -49,127 +31,82 @@ interface MatchSceneData {
   readonly minimap: HTMLCanvasElement;
 }
 
-/** Draws the match, and sends what the player does. The server decides what really happens. */
+/** Puts everything in the match on the screen, in order. Each part draws itself. */
 export class MatchScene extends Scene {
   #room!: MatchConnection;
   #map!: GameMap;
+  #self!: PlayingSelf;
   #controls!: Controls;
   #prediction!: Prediction;
-  #night!: Night;
-  #minimap!: Minimap;
-  #trees: GameObjects.Image[] = [];
-  #camera!: FollowCamera;
+  #you!: You;
   #others!: Crowd<PlayerState>;
   #zombies!: Crowd<ZombieState>;
-  #zombiesInView: Seen<ZombieState>[] = [];
-  #gunfire!: Gunfire;
-  #blood!: Blood;
+  /** Everyone in view when the last frame was drawn, and you. */
+  #inView: Seen<PlayerState | ZombieState>[] = [];
+  #fight!: Fight;
   #groundItems!: GroundItems;
-  readonly #bagBar = new BagBar();
-  readonly #pickUpButton = new PickUpButton();
-  readonly #healingBar = new HealingBar();
-  #id!: string;
-  /** What the server says about you. */
-  #own!: PlayerState;
-  #self!: Character;
-  #shots!: Counter;
-  #hits!: Counter;
-  #aim = 0;
+  #trees: GameObjects.Image[] = [];
+  #camera!: FollowCamera;
+  #night!: Night;
+  #minimap!: Minimap;
 
   create({ room, minimap }: MatchSceneData): void {
+    const self = findPlayingSelf(room);
+    if (!self) throw new Error("You aren't playing in this match");
+    this.#self = self;
     this.#room = room;
     this.#map = readMap(room.state.map);
-    const found = findSelf(room);
-    if (!found) throw new Error("You aren't in this match");
-    const { id, player: own } = found;
-    this.#id = id;
-    this.#own = own;
-    this.#prediction = startPrediction(room, own, this.#map);
+    this.#prediction = startPrediction(room, self.player, this.#map);
     this.#controls = new Controls();
+    this.events.once("destroy", () => this.#controls.stop());
 
     this.#trees = drawWorld(this, this.#map);
-    this.#self = this.#newPerson(id, own);
-    this.#shots = new Counter(own.shots);
-    this.#hits = new Counter(own.hits);
-    this.#gunfire = new Gunfire(this, Depth.Gunfire);
-    const [map, prediction] = [this.#map, this.#prediction];
-    this.#blood = new Blood(this, map, { stains: Depth.Stains, drops: Depth.Drops });
-    this.#others = new Crowd({
-      beings: room.state.players,
-      map,
-      prediction,
-      newCharacter: (id, player) => this.#newPerson(id, player),
-      watches: [
-        {
-          count: ({ shots }) => shots,
-          show: (shooter) => this.#showShot(shooter, shooter.being.holding),
-        },
-        {
-          count: ({ hits }) => hits,
-          show: (seen, character) => this.#showHurt("person", seen, character),
-        },
-      ],
+    this.#you = new You({
+      self,
+      map: this.#map,
+      prediction: this.#prediction,
+      controls: this.#controls,
+      character: this.#newPerson(self.id),
+      groundItems: room.state.groundItems,
     });
-    this.#zombies = new Crowd({
-      beings: room.state.zombies,
-      map,
-      prediction,
-      newCharacter: (id, { kind }) =>
-        new Character(this, zombieOutfit(id, kind, map.artSeed), Depth.People),
-      watches: [
-        {
-          count: ({ hits }) => hits,
-          show: (seen, character) => this.#showHurt("zombie", seen, character),
-        },
-      ],
-    });
-    this.#groundItems = new GroundItems(this, map, room.state.groundItems);
+    this.#fight = new Fight(this, this.#map);
+    this.#others = this.#newOthers();
+    this.#zombies = this.#newZombies();
+    this.#groundItems = new GroundItems(this, this.#map, room.state.groundItems);
     this.#night = new Night(this, this.#map, Depth.Night);
     this.#minimap = new Minimap(minimap, this.#map);
 
     const width = this.#map.size * tuning.world.tileSize;
     this.#camera = new FollowCamera(this.cameras.main, width);
-    this.#camera.jumpTo(this.#prediction.self(), this.#controls.lookAhead());
-    this.events.once("destroy", () => this.#controls.stop());
+    this.#camera.jumpTo(this.#you.seen, this.#controls.lookAhead());
   }
 
   override update(_time: number, elapsedMs: number): void {
-    this.#turn(elapsedMs);
-    this.#prediction.advance(() => this.#controls.read(this.#aim));
+    this.#you.act(this.#camera, elapsedMs);
+    const you = this.#you.seen;
+    this.#camera.follow(you, this.#controls.lookAhead(), elapsedMs);
+    this.#thinTreesAbove(you);
 
-    const position = this.#prediction.self();
-    const body = this.#prediction.selfNow();
-    const { shots, holding, condition } = body;
-    this.#controls.showDash(canDash(body, this.#map));
-    const self = { ...position, aim: this.#aim, coat: this.#own.coat, id: this.#id };
-    const posture = postureAt(this.#map, position, condition);
-    this.#self.place({ ...self, posture, holding }, elapsedMs);
-    this.#camera.follow(self, this.#controls.lookAhead(), elapsedMs);
-    this.#thinTreesAbove(self);
-    const items = this.#groundItems.draw(self, elapsedMs);
-    this.#showHands(self, body);
-    this.#zombiesInView = this.#zombies.draw(self, elapsedMs);
-    const visible = this.#others
-      .draw(self, elapsedMs)
-      .map(({ x, y, being }) => ({ x, y, coat: being.coat, name: being.name }));
-    if (this.#shots.hasMoved(shots)) this.#showShot(self, holding);
-    if (this.#hits.hasMoved(this.#own.hits)) {
-      this.#showHurt("person", { ...self, being: this.#own }, this.#self);
-    }
-    this.#gunfire.draw(elapsedMs);
-    this.#blood.draw(elapsedMs);
-    this.#night.draw(self, this.cameras.main.worldView, elapsedMs);
-    this.#minimap.draw(self, visible);
+    this.#you.draw(elapsedMs);
+    const items = this.#groundItems.draw(you, elapsedMs);
+    const zombies = this.#zombies.draw(you, elapsedMs);
+    const people = this.#others.draw(you, elapsedMs);
+    this.#inView = [you, ...people, ...zombies];
+    this.#you.drawFight(this.#fight, this.#inView);
+    this.#fight.draw(elapsedMs);
+    this.#night.draw(you, this.cameras.main.worldView, elapsedMs);
+    const [self, others] = [this.#markerFor(you), people.map((each) => this.#markerFor(each))];
+    this.#minimap.draw(self, others);
 
     if (import.meta.env.DEV) {
       exposeToTests({
-        id: this.#id,
-        self,
-        own: this.#own,
-        people: visible,
-        zombies: this.#zombiesInView,
+        id: you.id,
+        self: { ...self, aim: you.aim },
+        own: this.#self.player,
+        people: others,
+        zombies,
         items,
-        bloodDrops: this.#blood.dropsInAir,
+        bloodDrops: this.#fight.bloodDrops,
         prediction: this.#prediction,
         map: this.#map,
         fps: this.game.loop.actualFps,
@@ -177,57 +114,69 @@ export class MatchScene extends Scene {
     }
   }
 
-  /** What you carry, and what you can do with it. */
-  #showHands(self: Viewer, { condition, slot, holding, ammoFired }: Readonly<PlayerBody>): void {
-    const { bag, ammoGained, healingTicks } = this.#own;
-    const carrier = { bag, slot, holding, ammoGained, ammoFired };
-    this.#bagBar.show(carrier);
-    this.#healingBar.show(healingTicks, holding);
-    const person = { ...carrier, condition, x: self.x, y: self.y, aim: self.aim };
-    const next = nextPickUp(this.#map, person, this.#room.state.groundItems);
-    this.#pickUpButton.show(next, holding);
+  #newOthers(): Crowd<PlayerState> {
+    return new Crowd({
+      beings: this.#room.state.players,
+      map: this.#map,
+      prediction: this.#prediction,
+      newCharacter: (id) => this.#newPerson(id),
+      hitRadius: () => tuning.player.hitRadius,
+      labelFor: (id) => this.#labelFor(id),
+      watches: [
+        {
+          count: ({ shots }) => shots,
+          show: (seen) => this.#fight.showShot(seen, seen.being.holding, this.#inView),
+        },
+        {
+          count: ({ hits }) => hits,
+          show: (seen, character) => this.#fight.showHurt("person", seen, character),
+        },
+      ],
+    });
   }
 
-  /** Only what it looks like. The server decides what was really hit. */
-  #showShot(shooter: Viewer, gun: Item): void {
-    // They may have swapped it for something else already.
-    if (!isGun(gun)) return;
-    const targets = this.#zombiesInView
-      .filter(({ being }) => being.condition === Condition.Up)
-      .map(({ x, y, being }) => ({ x, y, hitRadius: tuning.zombies[being.kind].hitRadius }));
-    for (const { aim, distance } of traceShots(this.#map, shooter, gun, targets)) {
-      this.#gunfire.add({ x: shooter.x, y: shooter.y, aim }, distance, muzzleAt[gun]);
-    }
+  #newZombies(): Crowd<ZombieState> {
+    return new Crowd({
+      beings: this.#room.state.zombies,
+      map: this.#map,
+      prediction: this.#prediction,
+      newCharacter: (id, { kind }) =>
+        new Character(this, zombieOutfit(id, kind, this.#map.artSeed), Depth.People),
+      hitRadius: ({ kind }) => tuning.zombies[kind].hitRadius,
+      watches: [
+        {
+          count: ({ hits }) => hits,
+          show: (seen, character) => this.#fight.showHurt("zombie", seen, character),
+        },
+      ],
+    });
   }
 
-  #showHurt(
-    owner: BloodOwner,
-    { x, y, aim, being }: Seen<PlayerState | ZombieState>,
-    character: Character,
-  ): void {
-    character.flash();
-    this.#blood.spill({ x, y, aim, owner, isFatal: being.condition === Condition.Dead });
-  }
-
-  #newPerson(id: string, { coat }: PlayerState): Character {
-    const look = lookOf(id, coat, this.#map.artSeed);
+  #newPerson(id: string): Character {
+    const look = lookOf(id, this.#memberAt(id).coat, this.#map.artSeed);
     return new Character(this, personOutfit(id, look), Depth.People);
   }
 
-  /** Turns at the same limited speed as the server allows, so the torch shows the truth. */
-  #turn(elapsedMs: number): void {
-    if (!tuning.player.conditions[this.#prediction.selfNow().condition].canAct) return;
-    const wanted = this.#controls.aimFrom(this.#camera.onPage(this.#prediction.self()));
-    if (wanted === undefined) return;
-    const most = (tuning.player.turnPerSecond * elapsedMs) / 1000;
-    this.#aim = turnTowards(this.#aim, wanted, most);
+  #labelFor(id: string): Label {
+    const { name, squad } = this.#memberAt(id);
+    return { name, isFriend: squad === this.#self.member.squad };
+  }
+
+  #markerFor({ id, x, y }: Seen<PlayerState>): Marker & { readonly name: string } {
+    const { coat, name } = this.#memberAt(id);
+    return { x, y, coat, name };
+  }
+
+  #memberAt(id: string): MemberState {
+    const member = this.#room.state.roster.get(id);
+    if (!member) throw new Error("Someone is in the world, but not in the match");
+    return member;
   }
 
   #thinTreesAbove(self: Point): void {
     for (const tree of this.#trees) {
-      tree.setAlpha(
-        Math.hypot(tree.x - self.x, tree.y - self.y) < TREE_THINS_WITHIN ? THIN_TREE_OPACITY : 1,
-      );
+      const isAbove = Math.hypot(tree.x - self.x, tree.y - self.y) < TREE_THINS_WITHIN;
+      tree.setAlpha(isAbove ? THIN_TREE_OPACITY : 1);
     }
   }
 }

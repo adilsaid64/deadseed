@@ -68,6 +68,14 @@ button {
 button:hover {
   background: var(--button-bright);
 }
+.main-action {
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 20px;
+}
+.main-action:hover {
+  background: var(--danger-bright);
+}
 :focus-visible {
   outline: 3px solid var(--good);
   outline-offset: 2px;

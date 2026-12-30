@@ -1,0 +1,80 @@
+#waiting-room:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 880px);
+  justify-content: center;
+  gap: 16px;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+}
+#waiting-room h2,
+#waiting-room p {
+  margin: 0;
+}
+#waiting-code {
+  color: var(--good);
+  font-size: 24px;
+  letter-spacing: 0.12em;
+  user-select: all;
+}
+/* The only part that scrolls, so Start is always there. */
+#squads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-content: start;
+  gap: 12px;
+  overflow-y: auto;
+}
+#squads section {
+  display: flex;
+  flex-direction: column;
+  min-height: 136px;
+  padding: 12px;
+  border: 2px solid var(--box-edge);
+  border-radius: 6px;
+  background: var(--box);
+}
+#squads h3 {
+  margin: 0;
+  color: var(--dim);
+  font-size: 15px;
+}
+#squads ul {
+  flex: 1;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+#squads li {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#squads li::before {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--coat);
+  content: "";
+}
+#waiting-room footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#waiting-status {
+  flex: 1 1 240px;
+}
+#start {
+  min-width: 140px;
+}
+@media (orientation: portrait) {
+  #waiting-status {
+    flex-basis: 100%;
+  }
+  #start {
+    flex: 1;
+  }
+}
