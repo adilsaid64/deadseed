@@ -35,6 +35,19 @@ test("the menu fits a phone held either way", async ({ browser }) => {
   }
 });
 
+test("the tab and a phone's home screen have an icon", async ({ page }) => {
+  await page.goto("/");
+  for (const rel of ["icon", "apple-touch-icon"]) {
+    const width = await page.locator(`link[rel="${rel}"]`).evaluate(async (link) => {
+      const picture = new Image();
+      picture.src = (link as HTMLLinkElement).href;
+      await picture.decode();
+      return picture.width;
+    });
+    expect(width).toBe(192);
+  }
+});
+
 test("the menu still works when what goes behind it can't be drawn", async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {

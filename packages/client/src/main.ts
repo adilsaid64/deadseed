@@ -10,6 +10,7 @@ import type { MatchConnection } from "./online/connect.ts";
 import { findPlayingSelf } from "./online/self.ts";
 import { find } from "./page.ts";
 import { openScene } from "./scene/openScene.ts";
+import { showTabIcon } from "./tabIcon.ts";
 
 const minimap = find("minimap", HTMLCanvasElement);
 const hud = new Hud();
@@ -43,4 +44,5 @@ function showMenu(message: string): void {
   void menu.reopen(message);
 }
 
+showTabIcon();
 void menu.open();
