@@ -59,6 +59,7 @@ export async function startServer(settings: Settings): Promise<void> {
         mapCode: randomBytes(6).toString("base64url"),
         secretSeed: randomBytes(4).readUInt32LE(),
         mostZombies: horde.mostAlive,
+        hasNests: true,
         secondsLong,
         players: openPlayers(),
         onOver: () => void end(matchId),

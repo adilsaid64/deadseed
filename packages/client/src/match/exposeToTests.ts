@@ -42,11 +42,12 @@ export function exposeToTests(inside: Inside): void {
     })),
     items: items.map(({ item, count, x, y }) => ({ item, count, x, y })),
     home: base && rest.map.buildings[base.building],
-    bases: state.bases.map(({ building, holder, taker, taken }) => ({
+    bases: state.bases.map(({ building, holder, taker, taken, zombies }) => ({
       building,
       holder,
       taker,
       taken,
+      zombies,
     })),
     points: state.squads.map(({ points }) => points),
     doors: Object.fromEntries(

@@ -27,7 +27,7 @@ export function personAt(
   y: number,
   { squad = 0, onDeath = () => {} }: Details = {},
 ): Survivor {
-  const person = new Survivor({ x, y, squad, onDeath });
+  const person = new Survivor({ x, y, squad, pointsBefore: 0, onDeath });
   for (let tick = 0; tick < survival.safeTicksAfterArriving; tick++) person.countTick();
   return person;
 }

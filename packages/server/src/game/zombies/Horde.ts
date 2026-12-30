@@ -5,15 +5,20 @@ import {
   isInBuilding,
   isLandmark,
   middleOfTile,
+  type Point,
   type Random,
   slide,
+  Tile,
+  tileAt,
   ZombieKind,
 } from "@deadseed/shared";
 import type { MatchState } from "@deadseed/shared/messages";
 import type { Doors } from "../Doors.ts";
 import type { Survivor } from "../Survivor.ts";
-import { fairness, horde } from "../tuning.ts";
+import { fairness, horde, nests } from "../tuning.ts";
+import { tilesIn } from "../world/grid.ts";
 import { ChaseMap } from "./ChaseMap.ts";
+import { Nest } from "./Nest.ts";
 import { distanceBetween, Zombie } from "./Zombie.ts";
 
 /** Places to try each tick when one is due to arrive. */
@@ -26,6 +31,7 @@ interface Settings {
   readonly states: MatchState["zombies"];
   /** Must be secret, or someone could work out where zombies will come from. */
   readonly random: Random;
+  /** Not counting those asleep in nests. */
   readonly mostAlive: number;
 }
 
@@ -34,6 +40,9 @@ export class Horde {
   readonly #settings: Settings;
   readonly #ways: ChaseMap;
   readonly #zombies = new Map<string, Zombie>();
+  /** By their buildings' places in the map's list. */
+  readonly #nests = new Map<number, Nest>();
+  #nestSize: number = nests.startWith;
   #tick = 0;
   #ticksUntilArrival: number = horde.ticksBetweenArrivals;
 
@@ -44,14 +53,16 @@ export class Horde {
 
   /** Moves every zombie forward by one tick. */
   step(people: readonly Survivor[]): void {
+    const { doors, map } = this.#settings;
     const alive = people.filter(({ isAlive }) => isAlive);
+    const places = alive.map(({ state }) => state);
     if (this.#tick++ % horde.ticksBetweenPaths === 0) {
-      this.#ways.update(alive.map(({ state }) => state));
+      this.#ways.update(places);
     }
     for (const zombie of this.#zombies.values()) zombie.countTick();
+    for (const nest of this.#nests.values()) nest.listen(map, places);
     this.#clearBodies();
     this.#welcomeMore(people);
-    const { doors, map } = this.#settings;
     const surroundings = { map, doors, ways: this.#ways };
     const walking = this.living;
     for (const zombie of walking) {
@@ -62,6 +73,58 @@ export class Horde {
 
   get living(): Zombie[] {
     return [...this.#zombies.values()].filter(({ isAlive }) => isAlive);
+  }
+
+  /**
+   * Fills a building with zombies, asleep, though never where someone would see them appear. With
+   * someone inside they stay away, or they would wake up all round them.
+   */
+  infest(index: number, people: readonly Survivor[]): void {
+    const building = this.#settings.map.buildings[index];
+    if (!building) throw new Error("The map has no such building");
+    if (people.some(({ state }) => isInBuilding(this.#settings.map, building, state))) return;
+    const nest = new Nest(building);
+    this.#nests.set(index, nest);
+    this.#fill(nest, this.#nestSize, people);
+  }
+
+  /**
+   * For when a squad has a new base. Anything still in there goes, as squads that join late are
+   * given a base without having to clear it. The other nests get more crowded.
+   */
+  leaveNest(index: number, people: readonly Survivor[]): void {
+    const left = this.#nests.get(index);
+    if (!left) return;
+    this.#nests.delete(index);
+    const { map } = this.#settings;
+    for (const [id, zombie] of this.#zombies) {
+      if (zombie.isAlive && isInBuilding(map, left.building, zombie.state)) this.#remove(id);
+    }
+    this.#nestSize += nests.growBy;
+    for (const nest of this.#nests.values()) {
+      if (nest.isAsleep) this.#fill(nest, nests.growBy, people);
+    }
+  }
+
+  #fill(nest: Nest, count: number, people: readonly Survivor[]): void {
+    const { map, random } = this.#settings;
+    const taken = this.living.map(({ state }) => state);
+    const free = [...tilesIn(nest.building)]
+      .filter(([x, y]) => tileAt(map, x, y) === Tile.Floor)
+      .map(([x, y]) => middleOfTile(x, y))
+      .filter((place) =>
+        taken.every((other) => distanceBetween(other, place) > horde.personalSpace),
+      )
+      .filter((place) => !this.#isSeen(place, people));
+    for (let added = 0; added < count; added++) {
+      const [place] = free.splice(Math.floor(random() * free.length), 1);
+      if (!place) return;
+      const kind = added % nests.runnerEvery === 0 ? ZombieKind.Runner : ZombieKind.Walker;
+      const aim = (random() * 2 - 1) * Math.PI;
+      const zombie = new Zombie({ ...place, kind, aim, speed: this.#anySpeed(), isAsleep: true });
+      nest.add(zombie);
+      this.#add(zombie);
+    }
   }
 
   /** This and `#remove` are the only places that change who is in the horde. */
@@ -86,7 +149,11 @@ export class Horde {
   #welcomeMore(people: readonly Survivor[]): void {
     if (this.#ticksUntilArrival > 0) this.#ticksUntilArrival--;
     const wanted = Math.min(this.#settings.mostAlive, people.length * horde.perPlayer);
-    if (this.#ticksUntilArrival > 0 || this.living.length >= wanted) return;
+    if (
+      this.#ticksUntilArrival > 0 ||
+      this.living.filter(({ isAsleep }) => !isAsleep).length >= wanted
+    )
+      return;
     for (let tries = 0; tries < TRIES; tries++) {
       if (!this.#tryArriving(people)) continue;
       this.#ticksUntilArrival = horde.ticksBetweenArrivals;
@@ -104,11 +171,18 @@ export class Horde {
     const place = middleOfTile(index % map.size, Math.floor(index / map.size));
     if (map.buildings.some((each) => isLandmark(each.kind) && isInBuilding(map, each, place)))
       return false;
-    if (people.some(({ state }) => canSee(state, place, map, fairness.earlySend))) return false;
-
-    const speed = 1 + (random() * 2 - 1) * horde.speedVaries;
-    this.#add(new Zombie({ ...place, kind: ZombieKind.Walker, speed }));
+    if (this.#isSeen(place, people)) return false;
+    this.#add(new Zombie({ ...place, kind: ZombieKind.Walker, speed: this.#anySpeed() }));
     return true;
+  }
+
+  #isSeen(place: Point, people: readonly Survivor[]): boolean {
+    const { map } = this.#settings;
+    return people.some(({ state }) => canSee(state, place, map, fairness.earlySend));
+  }
+
+  #anySpeed(): number {
+    return 1 + (this.#settings.random() * 2 - 1) * horde.speedVaries;
   }
 
   /** Pushes apart any that overlap, so a crowd looks like a crowd. */

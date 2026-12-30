@@ -12,7 +12,12 @@ export interface PlayerStats {
   readonly kills: number;
   readonly deaths: number;
   readonly secondsAlive: number;
+  /** The most points that a squad of theirs has earned in one match, while they were in it. */
+  readonly bestScore: number;
 }
+
+/** What a match adds to someone's stats. */
+export type StatsGained = Omit<PlayerStats, "bestScore">;
 
 /** What the game knows about someone, for them alone. */
 export interface PlayerProfile {

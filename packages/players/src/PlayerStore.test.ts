@@ -17,8 +17,13 @@ function fakeDynamo(): DynamoDBDocumentClient {
     if (command instanceof GetCommand) return { Item: items.get(command.input.Key?.id) };
     if (!(command instanceof UpdateCommand)) throw new Error("Unknown request");
     const { ExpressionAttributeValues: values = {}, Key, UpdateExpression = "" } = command.input;
+    const best = items.get(Key?.id)?.bestScore;
+    if (command.input.ConditionExpression && Number(best ?? -1) >= Number(values[":score"])) {
+      throw Object.assign(new Error(), { name: "ConditionalCheckFailedException" });
+    }
     const item = { ...Key, ...items.get(Key?.id) } as Record<string, unknown>;
     if (UpdateExpression === "SET #name = :name") item.name = values[":name"];
+    else if (UpdateExpression === "SET bestScore = :score") item.bestScore = values[":score"];
     else {
       for (const part of UpdateExpression.replace(/^ADD /, "").split(", ")) {
         const [name = "", value = ""] = part.split(" ");
@@ -40,15 +45,16 @@ describe.each([
 ])("players kept $name", ({ create }) => {
   test("start with nothing, then keep a name and stats that add up", async () => {
     const store = create();
-    const nothing = { matches: 0, kills: 0, deaths: 0, secondsAlive: 0 };
+    const nothing = { matches: 0, kills: 0, deaths: 0, secondsAlive: 0, bestScore: 0 };
     expect(await store.find("ann")).toEqual({ stats: nothing });
     await store.addStats("ann", { matches: 1, kills: 5, deaths: 2, secondsAlive: 60 });
     await store.setName("ann", "Ann");
     await store.addStats("ann", { matches: 0, kills: 3, deaths: 0, secondsAlive: 30 });
+    for (const score of [300, 412, 90]) await store.saveScore("ann", score);
     await store.setName("../bob", "Bob");
     expect(await store.find("ann")).toEqual({
       name: "Ann",
-      stats: { matches: 1, kills: 8, deaths: 2, secondsAlive: 90 },
+      stats: { matches: 1, kills: 8, deaths: 2, secondsAlive: 90, bestScore: 412 },
     });
     expect(await store.find("../bob")).toEqual({ name: "Bob", stats: nothing });
   });

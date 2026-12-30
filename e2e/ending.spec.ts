@@ -29,8 +29,8 @@ test("when time runs out everyone sees who won, and nobody new can join", async 
   await desktop.page.getByRole("button", { name: "Start" }).click();
 
   for (const { page, errors } of [desktop, phone]) {
-    await expect(page.getByRole("heading", { name: "Your squad won!" })).toBeVisible();
-    await expect(page.locator("#results-reason")).toHaveText("Time ran out, and you were ahead.");
+    await expect(page.getByRole("heading", { name: "Time's up" })).toBeVisible();
+    await expect(page.locator("#results-reason")).toHaveText("There were no other squads to beat.");
     await expect(page.locator("#results-squads li")).toHaveCount(1);
     await expect(page.locator("#hud")).toBeHidden();
     expect(errors).toEqual([]);

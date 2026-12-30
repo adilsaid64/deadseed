@@ -146,13 +146,16 @@ dd {
   border: 0;
   background: none;
   color: var(--dim);
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.5;
 }
 #stats dd {
   color: var(--light);
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
+  white-space: nowrap;
 }
 #name-dialog {
   width: min(360px, 100vw - 32px);

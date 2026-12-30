@@ -20,6 +20,9 @@ interface Beginning extends Point {
   readonly kind: ZombieKind;
   /** 1 is as fast as its kind usually is. */
   readonly speed: number;
+  readonly aim?: number;
+  /** Stays where it is until it is woken or shot. */
+  readonly isAsleep?: boolean;
 }
 
 /** A door is bitten from its edge, but its middle is what a zombie walks towards. */
@@ -38,16 +41,26 @@ export class Zombie implements Shootable {
   readonly #life: Life;
   readonly #speed: number;
   #ticksUntilBite = 0;
+  #isAsleep: boolean;
 
-  constructor({ x, y, kind, speed }: Beginning) {
-    this.state = new ZombieState().assign({ x, y, aim: 0, kind });
+  constructor({ x, y, kind, speed, aim = 0, isAsleep = false }: Beginning) {
+    this.state = new ZombieState().assign({ x, y, aim, kind });
     this.#kind = zombieKinds[kind];
     this.#speed = speed;
+    this.#isAsleep = isAsleep;
     this.#life = new Life(this.state, this.#kind.health);
   }
 
   get hitRadius(): number {
     return tuning.zombies[this.state.kind].hitRadius;
+  }
+
+  get isAsleep(): boolean {
+    return this.#isAsleep;
+  }
+
+  wake(): void {
+    this.#isAsleep = false;
   }
 
   get isAlive(): boolean {
@@ -61,7 +74,7 @@ export class Zombie implements Shootable {
 
   /** Moves one tick towards a person, and bites them or whatever door is in the way if it can. */
   chase(prey: Survivor | undefined, { map, doors, ways }: Surroundings): void {
-    if (!prey) return;
+    if (!prey || this.#isAsleep) return;
     const distance = distanceBetween(this.state, prey.state);
     const canCharge = distance < horde.chargesWithin && ways.isStraight(this.state, prey.state);
     const goal = canCharge ? prey.state : ways.nextStop(this.state);
@@ -80,6 +93,7 @@ export class Zombie implements Shootable {
   }
 
   beShot(damage: number, shotAim: number, map: GameMap): void {
+    this.wake();
     this.#life.lose(damage);
     const { pushedBackByShot } = horde;
     const [across, down] = [Math.cos(shotAim), Math.sin(shotAim)];

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { aimAtZombies, holdTrigger } from "./fight.ts";
 import { createMatch, type Debug, DISAGREEMENT, debug, openGame, playUntil } from "./players.ts";
 import { walkTo } from "./walkTo.ts";
 
@@ -76,10 +77,10 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   await page.context().close();
 });
 
-test("a base that nobody holds is unlocked, and yours once you stay inside", async ({
+test("a base that nobody holds is full of zombies, and yours once they are dead", async ({
   browser,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const player = await openGame(browser);
   await createMatch(player);
   const { page, errors } = player;
@@ -88,13 +89,28 @@ test("a base that nobody holds is unlocked, and yours once you stay inside", asy
     return bases.filter(({ holder }) => holder === squad).length;
   };
   expect(await held()).toBe(1);
-  // Zombies may get them on the way, or while they wait.
+  const base = await page.evaluate(findSpareBase);
+  const zombiesLeft = async (): Promise<number> =>
+    (await debug(page)).bases.find(({ building }) => building === base.building)?.zombies ?? 0;
+  const atFirst = await zombiesLeft();
+  expect(atFirst).toBeGreaterThan(0);
+
+  // They may well die in there, but the zombies that they kill stay dead.
+  await aimAtZombies(page);
+  await holdTrigger(page);
   await expect(async () => {
-    await walkTo(page, await page.evaluate(findSpareBase));
+    await walkTo(page, base);
+    await expect(page.locator("#capture")).toHaveText(/^\s*\d+ zombies? left in the /);
+    await expect(page.locator("#capture-track")).toBeHidden();
+  }).toPass({ timeout: 60_000 });
+  await page.screenshot({ path: "test-results/nest.png" });
+  await expect(async () => {
+    await walkTo(page, base);
+    await expect.poll(zombiesLeft, { timeout: 20_000 }).toBe(0);
     await expect(page.locator("#capture")).toHaveText(/You are taking the /);
     await page.screenshot({ path: "test-results/capturing.png" });
     await expect.poll(held, { timeout: 15_000 }).toBe(2);
-  }).toPass({ timeout: 100_000 });
+  }).toPass({ timeout: 150_000 });
   await expect(page.locator("#news")).toHaveText(/^You have the .+!/);
   await expect(page.locator("#capture")).toBeHidden();
   await expect(page.getByLabel("2 bases")).toBeVisible();
@@ -104,7 +120,7 @@ test("a base that nobody holds is unlocked, and yours once you stay inside", asy
 });
 
 /** Runs in the browser. The nearest bare floor in a base that nobody holds. */
-function findSpareBase(): { x: number; y: number } {
+function findSpareBase(): { building: number; x: number; y: number } {
   interface Map {
     readonly size: number;
     readonly tiles: Record<number, number>;
@@ -116,12 +132,13 @@ function findSpareBase(): { x: number; y: number } {
     const area = map.buildings[building];
     if (holder !== -1 || !area) return [];
     return Array.from({ length: area.width * area.height }, (_, index) => ({
+      building,
       x: area.x + (index % area.width),
       y: area.y + Math.floor(index / area.width),
     })).filter(({ x, y }) => map.tiles[y * map.size + x] === FLOOR);
   });
   const [nearest] = floor
-    .map(({ x, y }) => ({ x: (x + 0.5) * 40, y: (y + 0.5) * 40 }))
+    .map(({ building, x, y }) => ({ building, x: (x + 0.5) * 40, y: (y + 0.5) * 40 }))
     .sort(
       (a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y),
     );

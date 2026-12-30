@@ -12,7 +12,13 @@ test("the menu fits a phone held either way", async ({ browser }) => {
       route.fulfill({
         json: {
           name: "Wwwwwwwwwwwwwwww",
-          stats: { matches: 140, kills: 35_200, deaths: 1290, secondsAlive: 442_100 },
+          stats: {
+            matches: 140,
+            kills: 35_200,
+            deaths: 1290,
+            secondsAlive: 442_100,
+            bestScore: 1764,
+          },
         },
       }),
     );

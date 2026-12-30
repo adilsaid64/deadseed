@@ -13,7 +13,7 @@ function startContest(secondsLong: number, ...held: number[]) {
   };
   const contest = new Contest(state, bases, secondsLong);
   const run = (seconds: number): boolean[] =>
-    Array.from({ length: seconds * TICKS_PER_SECOND }, () => contest.step());
+    Array.from({ length: seconds * TICKS_PER_SECOND }, () => contest.step(2));
   const points = (): number[] => state.squads.map((squad) => squad.points);
   return { contest, held, points, run, state };
 }
@@ -29,8 +29,21 @@ test("whoever has every base wins at once, whatever the points", () => {
   const { contest, held, run, state } = startContest(600, 0, 3, 1, 0);
   run(60);
   held.splice(0, 4, 4, 0, 0, 0);
-  expect(contest.step()).toBe(true);
+  expect(contest.step(2)).toBe(true);
   expect(state.winner).toBe(0);
+});
+
+test("with nobody to beat, holding every base isn't the end, unless there was someone", () => {
+  const { contest, points, state } = startContest(600, 4);
+  for (let tick = 0; tick < TICKS_PER_SECOND; tick++) expect(contest.step(1)).toBe(false);
+  expect(points()[0]).toBe(3);
+  expect(state.winner).toBe(NOBODY);
+  // They leave as soon as they have lost.
+  expect(contest.step(2)).toBe(true);
+  const quit = startContest(600, 3, 1);
+  quit.contest.step(2);
+  quit.held.splice(0, 2, 4, 0);
+  expect(quit.contest.step(1)).toBe(true);
 });
 
 test("when time runs out the most points wins, then the most bases, or else nobody", () => {

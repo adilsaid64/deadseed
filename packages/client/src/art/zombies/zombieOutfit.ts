@@ -5,18 +5,21 @@ import type { Outfit } from "../characters/Outfit.ts";
 import { brighten, css, type Rgb } from "../colour.ts";
 
 interface Colours {
+  readonly eyes: string;
   readonly skin: readonly Rgb[];
   readonly clothes: readonly Rgb[];
 }
 
 const COLOURS: Readonly<Record<ZombieKind, Colours>> = {
   [ZombieKind.Walker]: palette.zombie.walker,
+  [ZombieKind.Runner]: palette.zombie.runner,
 };
 /** Zombies of one kind share this many looks, so that a crowd doesn't need a picture for each one. */
 const LOOKS = 16;
 const ARM_WIDTH = 5.5;
 
 interface ZombieLook {
+  readonly eyes: string;
   readonly skin: Rgb;
   readonly clothes: Rgb;
   readonly hair: Rgb | undefined;
@@ -45,6 +48,7 @@ export function zombieOutfit(id: string, kind: ZombieKind, artSeed: number): Out
 
 function zombieLook(colours: Colours, random: Random): ZombieLook {
   return {
+    eyes: colours.eyes,
     skin: pickFrom(colours.skin, random()),
     clothes: pickFrom(colours.clothes, random()),
     hair: random() < 0.55 ? pickFrom(palette.person.hair, random()) : undefined,
@@ -102,7 +106,7 @@ function drawTorso(pen: CanvasRenderingContext2D, { skin, clothes, seed }: Zombi
   pen.restore();
 }
 
-function drawHead(pen: CanvasRenderingContext2D, { skin, hair, seed }: ZombieLook): void {
+function drawHead(pen: CanvasRenderingContext2D, { eyes, skin, hair, seed }: ZombieLook): void {
   const random = createRandom(seed + 1);
   fillOval(pen, css(brighten(skin, 0.7)), 2.5, 0, 7.6);
   fillOval(pen, css(skin), 3, 0, 6.8);
@@ -113,5 +117,5 @@ function drawHead(pen: CanvasRenderingContext2D, { skin, hair, seed }: ZombieLoo
     }
   }
   fillBlob(pen, random, css(palette.zombie.wound), random() * 3, random() * 7 - 3.5, 1.5);
-  for (const side of [-2.8, 2.8]) fillOval(pen, palette.zombie.eyes, 7.4, side, 1.7);
+  for (const side of [-2.8, 2.8]) fillOval(pen, eyes, 7.4, side, 1.7);
 }

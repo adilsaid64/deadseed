@@ -24,6 +24,8 @@ const STILL: Point = { x: 0, y: 0 };
 interface Beginning extends Point {
   /** Settled for good once they are out in the world. */
   readonly squad: number;
+  /** What their squad had before they came, which they can't take credit for. */
+  readonly pointsBefore: number;
   /** Called the moment they die. */
   readonly onDeath: (survivor: Survivor) => void;
 }
@@ -35,6 +37,7 @@ const STARTING_ITEM = Item.Pistol;
 export class Survivor implements Shootable {
   readonly state = new PlayerState();
   readonly squad: number;
+  readonly pointsBefore: number;
   readonly hitRadius = tuning.player.hitRadius;
   readonly bag: Bag;
   readonly pouch = new Pouch(this.state);
@@ -48,8 +51,9 @@ export class Survivor implements Shootable {
   #ticksUntilNextBite = 0;
   #tally = newTally();
 
-  constructor({ x, y, squad, onDeath }: Beginning) {
+  constructor({ x, y, squad, pointsBefore, onDeath }: Beginning) {
     this.squad = squad;
+    this.pointsBefore = pointsBefore;
     this.#onDeath = onDeath;
     this.state.assign({
       x,

@@ -46,7 +46,7 @@ export function createMatchServer(players: PlayersTable) {
         {
           test: "ForAllValues:StringEquals",
           variable: "dynamodb:Attributes",
-          values: ["id", "matches", "kills", "deaths", "secondsAlive"],
+          values: ["id", "matches", "kills", "deaths", "secondsAlive", "bestScore"],
         },
         // Otherwise an update could ask for the rest of the item back.
         { test: "StringEqualsIfExists", variable: "dynamodb:ReturnValues", values: ["NONE"] },
