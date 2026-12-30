@@ -107,6 +107,16 @@ export const palette = {
     [96, 90, 52],
   ],
   wallOnMinimap: "#e0cbb4",
+  door: {
+    top: [92, 98, 104],
+    edge: [138, 146, 152],
+    face: [54, 58, 64],
+    line: [36, 40, 46],
+    /** Lit on the doors that open for you, and on those that don't. */
+    yours: [150, 214, 92],
+    locked: [226, 66, 48],
+  },
+  doorHealth: { full: 0xefe8d4, empty: 0x0b110f },
   floorOnMinimap: [116, 104, 90],
   furnitureOnMinimap: [138, 118, 94],
   items: {
@@ -191,7 +201,13 @@ export const palette = {
   },
   title: { bone: [239, 232, 212], blood: [196, 44, 34], leaf: [140, 178, 74] },
   icon: { ground: [16, 26, 24], glow: [74, 112, 72], withered: [186, 134, 62] },
-  minimap: { selfOutline: "#ffffff", otherOutline: "#000000" },
+  minimap: {
+    home: "#7f9a3e",
+    door: "#d8a94a",
+    alarm: "#ff644b",
+    selfOutline: "#ffffff",
+    otherOutline: "#000000",
+  },
 } as const;
 
 export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {

@@ -29,16 +29,16 @@ test("in the waiting room you can change squad, and only the host can start", as
     await match.wait("cat"),
   ];
   const squads = (): number[] => [host, friend, third].map((each) => match.member(each).squad);
-  expect(squads()).toEqual([0, 0, 1]);
-  third.send(Ask.ChangeSquad, 0);
-  for (const nonsense of [-1, 1.5, 99, "2", null, undefined])
+  expect(squads()).toEqual([0, 0, 0]);
+  third.send(Ask.ChangeSquad, 1);
+  for (const nonsense of [-1, 4, 1.5, 99, "2", null, undefined])
     friend.send(Ask.ChangeSquad, nonsense);
   await wait(50);
   expect(squads()).toEqual([0, 0, 1]);
-  friend.send(Ask.ChangeSquad, 4);
+  friend.send(Ask.ChangeSquad, 3);
   friend.send(Ask.Start);
   await wait(100);
-  expect(squads()).toEqual([0, 4, 1]);
+  expect(squads()).toEqual([0, 3, 1]);
   expect(match.room.state.players.size).toBe(0);
   expect(host.state.roster.size).toBe(3);
 
@@ -51,9 +51,9 @@ test("in the waiting room you can change squad, and only the host can start", as
   expect(match.room.state.players.size).toBe(2);
   expect(friend.state.phase).toBe(Phase.Playing);
   expect(friend.state.players.get(match.idOf(friend))?.health).toBe(100);
-  friend.send(Ask.ChangeSquad, 5);
+  friend.send(Ask.ChangeSquad, 2);
   await wait(50);
-  expect(match.member(friend).squad).toBe(4);
+  expect(match.member(friend).squad).toBe(3);
   // Leaving before the start isn't a match played.
   expect(saved.filter(({ account }) => account === "ann")).toHaveLength(0);
 }, 10_000);

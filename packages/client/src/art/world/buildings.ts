@@ -61,10 +61,6 @@ export function styleBuildings(map: GameMap): (BuildingStyle | undefined)[] {
   return styles;
 }
 
-export function isBuilding(tile: Tile): boolean {
-  return tile === Tile.Floor || tile === Tile.Wall || tile === Tile.Furniture;
-}
-
 function makeStyle({ artSeed, size }: GameMap, { kind, x, y }: Building): BuildingStyle {
   const random = (which: number): number =>
     pointNoise(y * size + x, which, artSeed + Seed.Building);

@@ -2,16 +2,20 @@ import {
   Condition,
   canSee,
   createRandom,
+  doorId,
+  type GameMap,
   Item,
   isBlocked,
   packTiles,
   stanceAt,
+  tuning,
   ZombieKind,
 } from "@deadseed/shared";
-import { GroundItemState, ZombieState } from "@deadseed/shared/messages";
+import { GroundItemState, type PlayerState, ZombieState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
+import { townSquare } from "../game/testing.ts";
 import { fairness } from "../game/tuning.ts";
-import { townSquare } from "../game/world/starts.ts";
+import { generateMap } from "../game/world/generateMap.ts";
 import { asBytes, framesFor, hostMatches, startMatch, TICK_MS, wait } from "./testing.ts";
 
 hostMatches();
@@ -20,6 +24,13 @@ function asSmallBytes(value: number): Buffer {
   const bytes = Buffer.alloc(4);
   bytes.writeFloatLE(value);
   return bytes;
+}
+
+/** Puts someone in the open, looking left at someone else. */
+function faceToFace(map: GameMap, watcher: PlayerState, other: PlayerState): void {
+  const { x, y } = townSquare(map);
+  watcher.assign({ x, y, aim: Math.PI });
+  other.assign({ x: x - 100, y });
 }
 
 test("a hidden player never appears in the messages sent to someone else's browser", async () => {
@@ -51,6 +62,7 @@ test("a hidden player never appears in the messages sent to someone else's brows
     const since = performance.now();
     viewer.assign({ ...from, aim });
     target.assign(to);
+    const couldSee = canSee({ ...from, aim }, to, match.map, fairness.earlySend);
     await wait(TICK_MS * 3);
 
     const received = framesFor(watcher, since);
@@ -59,6 +71,8 @@ test("a hidden player never appears in the messages sent to someone else's brows
         bytes.includes(asBytes(to.x)) || bytes.includes(asBytes(to.y)) || bytes.includes(otherId),
     );
     const isVisible = canSee({ ...from, aim }, to, match.map, fairness.earlySend);
+    // Their doors have just opened or shut, so there was a moment of each.
+    if (isVisible !== couldSee) continue;
     expect(wasSent, `scene ${scene}`).toBe(isVisible);
     expect(watcher.state.players.has(match.idOf(other)), `scene ${scene}`).toBe(isVisible);
 
@@ -84,7 +98,8 @@ test("browsers are sent the finished map once, and never the code that made it",
   await wait(100);
   match.player(first).x += 5;
   await wait(100);
-  const tiles = packTiles(match.map.tiles);
+  // Every door is shut on it, whoever has opened one since.
+  const tiles = packTiles(generateMap("a-secret-map-code").tiles);
   for (const client of [first, second]) {
     expect(client.state.map.tiles).toBe(tiles);
     const { buildings, furniture } = client.state.map;
@@ -100,15 +115,18 @@ test("browsers are sent the finished map once, and never the code that made it",
 
 test("everyone is told who is in the match, but nothing about where they are", async () => {
   const match = await startMatch("map-3");
-  const [watcher, other] = [await match.joinAs("ann", "Ann"), await match.joinAs("bob", "Bob")];
+  const watcher = await match.joinAs("ann", "Ann");
+  // Enough to fill the first squad, so that Bob is in another base.
+  const friends = [await match.join(), await match.join()];
+  const other = await match.joinAs("bob", "Bob");
   await wait(100);
   expect(watcher.state.players.has(match.idOf(other))).toBe(false);
   const { x } = match.player(other);
-  expect(watcher.state.roster.get(match.idOf(other))).toMatchObject({ name: "Bob", squad: 0 });
+  expect(watcher.state.roster.get(match.idOf(other))).toMatchObject({ name: "Bob", squad: 1 });
   expect(watcher.state.roster.get(match.idOf(other))?.sessionId).toBeUndefined();
   await other.leave();
   await wait(100);
-  expect(watcher.state.roster.size).toBe(1);
+  expect(watcher.state.roster.size).toBe(1 + friends.length);
   const received = framesFor(watcher, 0);
   expect(received.some((bytes) => bytes.includes(asBytes(match.player(watcher).x)))).toBe(true);
   expect(received.some((bytes) => bytes.includes(asBytes(x)))).toBe(false);
@@ -118,7 +136,7 @@ test("nobody is told another player's dash is ready", async () => {
   const match = await startMatch("map-3");
   const [watcher, other] = [await match.join(), await match.join()];
   await wait(100);
-  match.player(watcher).aim = Math.PI;
+  faceToFace(match.map, match.player(watcher), match.player(other));
   await wait(100);
   const seen = watcher.state.players.get(match.idOf(other));
   expect(seen?.x).toBe(match.player(other).x);
@@ -132,7 +150,7 @@ test("rejoining doesn't reveal where someone went in the meantime", async () => 
   watcher.reconnection.minUptime = 0;
   await wait(100);
   const target = match.player(other);
-  match.player(watcher).aim = Math.PI;
+  faceToFace(match.map, match.player(watcher), match.player(other));
   await wait(100);
   expect(watcher.state.players.has(match.idOf(other))).toBe(true);
 
@@ -225,7 +243,7 @@ test("only you are told your health", async () => {
   const match = await startMatch("map-3");
   const [watcher, other] = [await match.join(), await match.join()];
   await wait(100);
-  match.player(watcher).aim = Math.PI;
+  faceToFace(match.map, match.player(watcher), match.player(other));
   await wait(100);
   expect(watcher.state.players.get(match.idOf(watcher))?.health).toBe(100);
   expect(watcher.state.players.get(match.idOf(other))?.condition).toBe(Condition.Up);
@@ -239,7 +257,7 @@ test("only you are told what is in your bag, and others only what you are holdin
   const target = match.player(other);
   target.bag[1] = Item.Medkit;
   target.heavyGained = 40;
-  match.player(watcher).aim = Math.PI;
+  faceToFace(match.map, match.player(watcher), match.player(other));
   await wait(150);
   const seen = watcher.state.players.get(match.idOf(other));
   expect(seen?.holding).toBe(Item.Pistol);
@@ -248,4 +266,47 @@ test("only you are told what is in your bag, and others only what you are holdin
   const own = other.state.players.get(match.idOf(other));
   expect([...(own?.bag ?? [])].slice(0, 2)).toEqual([Item.Pistol, Item.Medkit]);
   expect(own?.heavyGained).toBe(40);
+});
+
+test("you are told about your own base's doors, and others' only while you see them", async () => {
+  const match = await startMatch("map-3");
+  const watcher = await match.join();
+  await wait(100);
+  const player = match.player(watcher);
+  const { x, y, aim: startAim } = player;
+  const start = { x, y, aim: startAim };
+  const { doors } = match.map;
+  const doorsOf = (base: number): string[] =>
+    doors.flatMap(({ building }, index) => (building === base ? [doorId(index)] : []));
+  const known = (): string[] => [...watcher.state.doors.keys()].sort();
+  expect(known()).toEqual(doorsOf(player.home));
+  expect(known()).toHaveLength(2);
+  expect(player.home).toBe(watcher.state.players.get(match.idOf(watcher))?.home);
+
+  const theirs = doors.findIndex(({ building }) => building !== player.home);
+  const [door, state] = [doors[theirs], match.room.state.doors.get(doorId(theirs))];
+  if (!door || !state) throw new Error("There is no other base");
+  state.health = 50;
+  await wait(100);
+  expect(watcher.state.doors.has(doorId(theirs))).toBe(false);
+
+  const { tileSize } = tuning.world;
+  const isAcross = door.width > door.height;
+  const middle = {
+    x: (door.x + door.width / 2) * tileSize,
+    y: (door.y + door.height / 2) * tileSize,
+  };
+  const outside = [-80, 80]
+    .map((away) =>
+      isAcross ? { x: middle.x, y: middle.y + away } : { x: middle.x + away, y: middle.y },
+    )
+    .find(({ x, y }) => !isBlocked(match.map, x, y));
+  if (!outside) throw new Error("There is nowhere to stand by the door");
+  const aim = Math.atan2(middle.y - outside.y, middle.x - outside.x);
+  player.assign({ ...outside, aim });
+  await wait(100);
+  expect(watcher.state.doors.get(doorId(theirs))?.health).toBe(50);
+  player.assign(start);
+  await wait(100);
+  expect(known()).toEqual(doorsOf(player.home));
 });

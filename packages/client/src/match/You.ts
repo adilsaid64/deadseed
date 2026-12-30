@@ -1,4 +1,12 @@
-import { canDash, type GameMap, nextPickUp, tuning, turnTowards } from "@deadseed/shared";
+import {
+  canDash,
+  doorId,
+  type GameMap,
+  nextPickUp,
+  nextRepair,
+  tuning,
+  turnTowards,
+} from "@deadseed/shared";
 import type { MatchState, PlayerState } from "@deadseed/shared/messages";
 import type { Character } from "../art/characters/Character.ts";
 import { postureAt } from "../art/characters/posture.ts";
@@ -13,6 +21,7 @@ import type { Fight } from "./Fight.ts";
 import { HealingBar } from "./HealingBar.ts";
 import { PickUpButton } from "./PickUpButton.ts";
 import type { Prediction } from "./prediction.ts";
+import { RepairButton } from "./RepairButton.ts";
 
 interface Settings {
   readonly self: PlayingSelf;
@@ -21,6 +30,7 @@ interface Settings {
   readonly controls: Controls;
   readonly character: Character;
   readonly groundItems: MatchState["groundItems"];
+  readonly doors: MatchState["doors"];
 }
 
 /** Your own player: moved by your controls straight away, without waiting for the server. */
@@ -29,6 +39,7 @@ export class You {
   readonly #bagBar = new BagBar();
   readonly #ammoBar = new AmmoBar();
   readonly #pickUpButton = new PickUpButton();
+  readonly #repairButton = new RepairButton();
   readonly #healingBar = new HealingBar();
   readonly #shots: Counter;
   readonly #hits: Counter;
@@ -63,6 +74,7 @@ export class You {
     character.place({ x, y, aim, posture, holding: body.holding }, elapsedMs);
     controls.showDash(canDash(body, map));
     this.#showHands();
+    this.#showRepair();
   }
 
   /** Any shot you have fired, and any injury, since last time. */
@@ -85,6 +97,12 @@ export class You {
     const { x, y, aim } = this.seen;
     const next = nextPickUp(map, { bag, holding, condition, x, y, aim }, groundItems);
     this.#pickUpButton.show(next, holding);
+  }
+
+  #showRepair(): void {
+    const { doors, map, prediction, self } = this.#settings;
+    const next = nextRepair(prediction.selfNow(), self.player.home, map.doors, doors);
+    this.#repairButton.show(next === undefined ? undefined : doors.get(doorId(next))?.health);
   }
 
   /** Turns at the same limited speed as the server allows, so the torch shows the truth. */

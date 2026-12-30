@@ -6,7 +6,7 @@ import "./recordFrames.ts";
 import { matchMaker, Server } from "@colyseus/core";
 import { Client, type Room as ClientRoom } from "@colyseus/sdk";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { type GameMap, Phase, TICKS_PER_SECOND } from "@deadseed/shared";
+import { doorId, type GameMap, Phase, setDoor, TICKS_PER_SECOND } from "@deadseed/shared";
 import type { PlayerStats } from "@deadseed/shared/lobby";
 import {
   Ask,
@@ -59,6 +59,7 @@ const players: StatsSaver = {
 
 interface Match {
   readonly room: MatchRoom;
+  /** As it is now, with every door open or shut. */
   readonly map: GameMap;
   join(ticket?: string): Promise<ClientRoom<unknown, MatchState>>;
   joinAs(account: string, name?: string): Promise<ClientRoom<unknown, MatchState>>;
@@ -87,9 +88,15 @@ export async function startMatch(mapCode: string, mostZombies = 0): Promise<Matc
     await vi.waitUntil(() => room.state.players.has(entryOf(client)[0]));
     return client;
   };
+  const map = generateMap(mapCode);
   return {
     room,
-    map: generateMap(mapCode),
+    get map() {
+      map.doors.forEach((area, index) => {
+        setDoor(map, area, room.state.doors.get(doorId(index))?.isOpen ?? false);
+      });
+      return map;
+    },
     join,
     joinAs: (account, name) => join(ticketFor(account, name)),
     wait: (account) => enter(ticketFor(account, account)),

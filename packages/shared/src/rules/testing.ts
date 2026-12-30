@@ -1,4 +1,5 @@
 import { Condition, Item } from "../kinds.ts";
+import type { Area } from "../world/map.ts";
 import { Tile, type TileGrid } from "../world/tiles.ts";
 import type { AmmoGained } from "./ammo.ts";
 import type { Gun } from "./items.ts";
@@ -13,6 +14,7 @@ export const still: PlayerInput = {
   aim: 0,
   dash: false,
   use: false,
+  repair: false,
   slot: 0,
   pickUp: false,
   drop: false,
@@ -27,8 +29,9 @@ export function act(
   input: PlayerInput,
   map: TileGrid,
   carried: Carried = justAPistol,
+  home?: Area,
 ): Gun | undefined {
-  return takeTurn(body, input, map, carried);
+  return takeTurn(body, input, map, carried, home);
 }
 
 export function openField(): TileGrid {

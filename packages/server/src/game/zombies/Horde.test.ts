@@ -4,22 +4,31 @@ import {
   createRandom,
   type GameMap,
   isBlocked,
+  isInBuilding,
   Tile,
   tuning,
   ZombieKind,
 } from "@deadseed/shared";
 import { MatchState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
-import { personAt } from "../testing.ts";
+import { Doors } from "../Doors.ts";
+import { personAt, townSquare } from "../testing.ts";
 import { horde, zombieKinds } from "../tuning.ts";
+import { Bases, placeIn } from "../world/Bases.ts";
 import { generateMap } from "../world/generateMap.ts";
-import { townSquare } from "../world/starts.ts";
 import { Horde } from "./Horde.ts";
 
 function startHorde(map: GameMap, seed = 1, mostAlive = 60) {
-  const { zombies } = new MatchState();
-  const theHorde = new Horde({ map, states: zombies, random: createRandom(seed), mostAlive });
-  return { theHorde, zombies };
+  const { doors: doorStates, zombies } = new MatchState();
+  const doors = new Doors(map, doorStates);
+  const theHorde = new Horde({
+    map,
+    doors,
+    states: zombies,
+    random: createRandom(seed),
+    mostAlive,
+  });
+  return { theHorde, zombies, doors, doorStates };
 }
 
 function emptyMap(): GameMap {
@@ -29,6 +38,7 @@ function emptyMap(): GameMap {
     artSeed: 0,
     biome: "town",
     buildings: [],
+    doors: [],
     furniture: [],
   };
 }
@@ -103,4 +113,27 @@ test("a body lies there for a while, then goes, and another zombie takes its pla
   theHorde.step(people);
   expect([...zombies.values()]).not.toContain(first);
   expect(zombies.size).toBe(1);
+});
+
+test("zombies stay out of a base until they have broken a door down", () => {
+  const map = generateMap("map-3");
+  const base = new Bases(map, createRandom(1)).of(0);
+  const { x, y } = placeIn(map, base, { people: [], dangers: [] });
+  const person = personAt(x, y, { base });
+  person.bite = () => {};
+  const { theHorde, doors, doorStates, zombies } = startHorde(map);
+  const isAnyInside = (): boolean =>
+    [...zombies.values()].some((zombie) => isInBuilding(map, base.building, zombie));
+  const isBrokenInto = (): boolean => [...doorStates.values()].some(({ health }) => health === 0);
+  let ticks = 0;
+  while (!isBrokenInto() && ticks < 30 * 600) {
+    expect(isAnyInside()).toBe(false);
+    doors.step([person], []);
+    theHorde.step([person]);
+    ticks++;
+  }
+  expect(ticks).toBeGreaterThan(30 * 60);
+  expect(ticks).toBeLessThan(30 * 400);
+  for (let tick = 0; tick < 30 * 20; tick++) theHorde.step([person]);
+  expect(isAnyInside()).toBe(true);
 });

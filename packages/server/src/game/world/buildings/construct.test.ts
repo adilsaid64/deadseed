@@ -10,7 +10,7 @@ test.each(Object.entries(BuildingKind))(
     for (let seed = 0; seed < 200; seed++) {
       const grid = { size: 40, tiles: new Uint8Array(40 * 40) };
       const building = { kind, x: 10, y: 10, width: width[0], height: height[0] };
-      const rooms = construct(grid, building, createRandom(seed));
+      const { rooms } = construct(grid, building, createRandom(seed));
       expect(rooms.length).toBeGreaterThanOrEqual(mustHave.length);
     }
   },

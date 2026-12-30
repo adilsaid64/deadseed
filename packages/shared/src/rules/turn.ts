@@ -1,6 +1,7 @@
 import { turnTowards } from "../geometry.ts";
 import { Item } from "../kinds.ts";
 import { player, TICKS_PER_SECOND } from "../tuning.ts";
+import type { Area } from "../world/map.ts";
 import type { TileGrid } from "../world/tiles.ts";
 import type { Gun } from "./items.ts";
 import { isDashReady, move } from "./movement.ts";
@@ -11,13 +12,14 @@ import { stanceAt } from "./stance.ts";
 /**
  * Everything one player does in one tick. The server and the browser's prediction both run this.
  * What they can do depends on their condition, then their stance. Returns the gun they fired, if
- * they did.
+ * they did. Home is the base whose doors open for them.
  */
 export function takeTurn(
   body: PlayerBody,
   input: PlayerInput,
   map: TileGrid,
   carried: Carried,
+  home?: Area,
 ): Gun | undefined {
   // Even the dead can choose what they will be holding once they are back.
   body.slot = input.slot;
@@ -25,7 +27,7 @@ export function takeTurn(
   if (!player.conditions[body.condition].canAct) return undefined;
   const stance = player.stances[stanceAt(map, body)];
   body.aim = turnTowards(body.aim, input.aim, player.turnPerSecond / TICKS_PER_SECOND);
-  move(body, input, stance, map);
+  move(body, input, stance, map, home);
   return pullTrigger(body, input, stance, carried);
 }
 

@@ -1,5 +1,6 @@
 import { type GameMap, type Gun, type Point, traceShots, type Viewer } from "@deadseed/shared";
 import type { PlayerState, ZombieState } from "@deadseed/shared/messages";
+import type { Doors } from "./Doors.ts";
 import { gunDamage } from "./tuning.ts";
 
 /** Anyone or anything a bullet can hurt. */
@@ -12,6 +13,7 @@ export interface Shootable {
 
 interface Shot<T> {
   readonly map: GameMap;
+  readonly doors: Doors;
   readonly from: Viewer;
   readonly gun: Gun;
   readonly targets: readonly T[];
@@ -19,8 +21,12 @@ interface Shot<T> {
   readonly whereSeen: (target: T) => Point;
 }
 
-/** Fires a gun once. Returns everyone it hit. */
-export function shoot<T extends Shootable>({ map, from, gun, targets, whereSeen }: Shot<T>): T[] {
+/** From the edge of whatever stopped a shot, far enough in to tell what it was. */
+const JUST_INSIDE = 1;
+
+/** Fires a gun once. Returns everyone it hit. A door in the way is damaged too. */
+export function shoot<T extends Shootable>(shot: Shot<T>): T[] {
+  const { map, doors, from, gun, targets, whereSeen } = shot;
   const places = targets.map((victim) => ({
     victim,
     hitRadius: victim.hitRadius,
@@ -28,9 +34,14 @@ export function shoot<T extends Shootable>({ map, from, gun, targets, whereSeen 
   }));
   // Several pellets hitting the same one count as one bigger hit.
   const damage = new Map<T, number>();
-  for (const { target } of traceShots(map, from, gun, places)) {
+  for (const { aim, distance, target } of traceShots(map, from, gun, places)) {
     if (target) damage.set(target.victim, (damage.get(target.victim) ?? 0) + gunDamage[gun]);
+    else doors.damageAt(pointAlong(from, aim, distance + JUST_INSIDE), gunDamage[gun]);
   }
   for (const [victim, total] of damage) victim.beShot(total, from.aim, map);
   return [...damage.keys()];
+}
+
+function pointAlong({ x, y }: Point, aim: number, distance: number): Point {
+  return { x: x + Math.cos(aim) * distance, y: y + Math.sin(aim) * distance };
 }

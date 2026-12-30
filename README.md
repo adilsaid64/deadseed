@@ -3,7 +3,8 @@
 A top-down online zombie survival game. So far, players can join a match by code, explore a dark,
 random world together, and shoot the zombies that come for them on land and in water. Guns, ammo and
 medkits lie in the buildings. Each player has a bag that holds five things, and collects ammo by walking
-over it.
+over it. Each squad has a base, whose doors only open for them. Anyone else has to break one down
+while the squad repairs it.
 
 ## Run it
 
@@ -27,7 +28,7 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
 
 - `packages/shared`: only the rules both sides need. Browsers download this, so nothing private. No screen, network, clock or `Math.random()`
 - `packages/server`: runs a match and decides everything, in three parts
-  - `game`: the match, squads, map, zombies and health. Knows nothing about the network. Its
+  - `game`: the match, squads, map, doors, zombies and health. Knows nothing about the network. Its
     `tuning.ts` holds the numbers browsers shouldn't see
   - `connection`: lets players in with Colyseus, gives each account one place, and sends each one
     only what they can see

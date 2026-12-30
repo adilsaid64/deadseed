@@ -18,7 +18,8 @@ export function pullTrigger(
   // Counts down whatever they hold, so swapping guns is never a way to shoot sooner.
   if (body.shotCooldownTicks > 0) body.shotCooldownTicks--;
   const gun = body.holding;
-  if (!input.use || !canUseItems || body.shotCooldownTicks > 0 || !isGun(gun)) return undefined;
+  if (!input.use || input.repair || !canUseItems || body.shotCooldownTicks > 0 || !isGun(gun))
+    return undefined;
   const ammo = ammoFor(gun);
   if (ammo) {
     if (ammoLeft(ammo, carried, body) <= 0) return undefined;

@@ -1,6 +1,7 @@
 import {
   ammoLeft,
   BuildingKind,
+  contains,
   createRandom,
   type GameMap,
   Item,
@@ -15,7 +16,6 @@ import { expect, test } from "vitest";
 import { personAt } from "../testing.ts";
 import { finds, loot, stocks } from "../tuning.ts";
 import { generateMap } from "../world/generateMap.ts";
-import { contains } from "../world/grid.ts";
 import { Loot } from "./Loot.ts";
 
 const { tileSize } = tuning.world;
@@ -29,7 +29,7 @@ function lootOn(map: GameMap, seed = 1) {
 /** Bare grass, with nothing on it but what a test drops. */
 function field(): GameMap {
   const tiles = new Uint8Array(40 * 40);
-  return { size: 40, tiles, artSeed: 1, biome: "town", buildings: [], furniture: [] };
+  return { size: 40, tiles, artSeed: 1, biome: "town", buildings: [], doors: [], furniture: [] };
 }
 
 test("every building holds what it should, on bare floor and not on top of each other", () => {

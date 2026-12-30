@@ -9,7 +9,14 @@ type Game = Window & { deadseed: Debug & { map: Map } };
 
 const KEYS = { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS" } as const;
 const TILE_SIZE = 40;
-const [GRASS, ROAD, FLOOR] = [0, 1, 5];
+const [GRASS, ROAD, FLOOR, DOOR] = [0, 1, 5, 7];
+
+/** Goes out to the middle of the map, which is always clear, or as far from it as asked. */
+export async function walkToSquare(page: Page, across = 0): Promise<void> {
+  const size = await page.evaluate(() => (window as unknown as Game).deadseed.map.size);
+  const middle = (size / 2) * TILE_SIZE;
+  await walkTo(page, { x: middle + across, y: middle });
+}
 
 /**
  * Walks to a place by the shortest dry way, like someone at the keyboard. Zombies may kill them on
@@ -18,7 +25,12 @@ const [GRASS, ROAD, FLOOR] = [0, 1, 5];
 export async function walkTo(page: Page, goal: { x: number; y: number }): Promise<void> {
   const giveUpAt = Date.now() + 45_000;
   while (Date.now() < giveUpAt) {
-    const route = await page.evaluate(findRoute, { goal, dry: [GRASS, ROAD, FLOOR], TILE_SIZE });
+    const route = await page.evaluate(findRoute, {
+      goal,
+      dry: [GRASS, ROAD, FLOOR],
+      DOOR,
+      TILE_SIZE,
+    });
     if (!route) throw new Error(`There is no way to ${goal.x}, ${goal.y} on foot`);
     const hasArrived = await page.evaluate(follow, {
       route: [...route, goal],
@@ -35,23 +47,30 @@ export async function walkTo(page: Page, goal: { x: number; y: number }): Promis
 function findRoute({
   goal,
   dry,
+  DOOR,
   TILE_SIZE,
 }: {
   goal: { x: number; y: number };
   dry: number[];
+  DOOR: number;
   TILE_SIZE: number;
 }): { x: number; y: number }[] | undefined {
-  const { map, self } = (window as unknown as Game).deadseed;
+  const { home, map, self } = (window as unknown as Game).deadseed;
   const indexOf = ({ x, y }: { x: number; y: number }): number =>
     Math.floor(y / TILE_SIZE) * map.size + Math.floor(x / TILE_SIZE);
   const [start, end] = [indexOf(self), indexOf(goal)];
+  /** Their own doors open for them. */
+  const isOwnDoor = (index: number): boolean => {
+    const [x, y] = [(index % map.size) - home.x, Math.floor(index / map.size) - home.y];
+    return map.tiles[index] === DOOR && x >= 0 && x < home.width && y >= 0 && y < home.height;
+  };
   // Backwards from the goal, so that following it gives the route in order.
   const next = new Map<number, number>([[end, end]]);
   for (const index of next.keys()) {
     if (index === start) break;
     for (const step of [1, -1, map.size, -map.size]) {
       const beside = index + step;
-      const isOpen = dry.includes(map.tiles[beside] ?? -1) || beside === start;
+      const isOpen = dry.includes(map.tiles[beside] ?? -1) || isOwnDoor(beside) || beside === start;
       if (isOpen && !next.has(beside)) next.set(beside, index);
     }
   }

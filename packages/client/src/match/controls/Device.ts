@@ -1,7 +1,7 @@
 import type { PlayerInput, Point } from "@deadseed/shared";
 
 /** What a device decides by itself. What to do with the bag goes through `Hands`. */
-export type Actions = Pick<PlayerInput, "moveX" | "moveY" | "dash" | "use">;
+export type Actions = Pick<PlayerInput, "moveX" | "moveY" | "dash" | "use" | "repair">;
 
 /** One way of playing: a keyboard and mouse, or a touch screen. */
 export interface Device {

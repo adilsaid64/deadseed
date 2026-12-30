@@ -1,8 +1,13 @@
 import { blocksMoving, Tile, type TileGrid } from "@deadseed/shared";
 
-/** Maps are made so that you never have to swim. */
+/** Maps are made so that you never have to swim. Doors don't count, as someone can open them. */
 export function blocksWalking(tile: Tile): boolean {
-  return blocksMoving(tile) || tile === Tile.Water;
+  return blocksForGood(tile) || tile === Tile.Water;
+}
+
+/** Whether nobody could ever get through, by opening it or by breaking it down. */
+export function blocksForGood(tile: Tile): boolean {
+  return blocksMoving(tile) && tile !== Tile.Door;
 }
 
 /**

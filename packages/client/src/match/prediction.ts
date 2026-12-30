@@ -1,5 +1,6 @@
 import { Predict } from "@colyseus/sdk";
 import {
+  type Area,
   type GameMap,
   type PlayerBody,
   type PlayerInput,
@@ -38,7 +39,7 @@ const PREDICTED = [
 export type Prediction = ReturnType<typeof startPrediction>;
 
 /** Moves you straight away by running the server's own rules, and smooths everyone else. */
-export function startPrediction(room: MatchConnection, own: PlayerState, map: GameMap) {
+export function startPrediction(room: MatchConnection, own: PlayerState, map: GameMap, home: Area) {
   const predict = Predict.get(room, { mode: "lerp", delay: OTHERS_DELAY_MS });
   for (const group of ["players", "zombies"] as const) {
     predict.attachAll(group, { mode: "lerp", fields: ["x", "y"], snap: JUMP });
@@ -48,7 +49,7 @@ export function startPrediction(room: MatchConnection, own: PlayerState, map: Ga
   const self = predict.reconciler(own, {
     input,
     step: (_context, body, command) => {
-      takeTurn(body, command, map, own);
+      takeTurn(body, command, map, own, home);
     },
     fields: PREDICTED,
     snap: JUMP,

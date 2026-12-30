@@ -2,6 +2,7 @@ import {
   type Area,
   BIOME_IDS,
   BuildingKind,
+  contains,
   createRandom,
   Facing,
   FurnitureKind,
@@ -42,14 +43,15 @@ export function growClearing(seed: number): GameMap {
     artSeed: seed,
     biome: pickFrom(BIOME_IDS, createRandom(seed)()),
     buildings: [{ ...GARAGE, kind: BuildingKind.Garage }],
+    doors: [],
     furniture: [{ ...CAR, kind: FurnitureKind.Car, facing: Facing.Down }],
   };
 }
 
 function tileFor(x: number, y: number, seed: number): Tile {
-  if (isIn(CAR, x, y)) return Tile.Furniture;
-  if (isIn(DOORWAY, x, y)) return Tile.Floor;
-  if (isIn(GARAGE, x, y)) return isOnEdge(GARAGE, x, y) ? Tile.Wall : Tile.Floor;
+  if (contains(CAR, x, y)) return Tile.Furniture;
+  if (contains(DOORWAY, x, y)) return Tile.Floor;
+  if (contains(GARAGE, x, y)) return isOnEdge(GARAGE, x, y) ? Tile.Wall : Tile.Floor;
 
   const [across, down] = [x + 0.5 - MIDDLE, y + 0.5 - MIDDLE];
   const roadTop = ROAD.down + (smoothNoise(x / 7, 0, seed) - 0.5) * ROAD.sway;
@@ -59,10 +61,6 @@ function tileFor(x: number, y: number, seed: number): Tile {
   const intoWoods = Math.hypot(across, down) - OPEN_WITHIN;
   const thickness = smoothNoise(x / 2.5, y / 2.5, seed);
   return intoWoods > 0 && thickness > 0.62 - intoWoods * 0.03 ? Tile.Tree : Tile.Grass;
-}
-
-function isIn(area: Area, x: number, y: number): boolean {
-  return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
 }
 
 function isOnEdge({ x: left, y: top, width, height }: Area, x: number, y: number): boolean {

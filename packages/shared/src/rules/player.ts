@@ -41,6 +41,8 @@ export interface PlayerInput {
   readonly dash: boolean;
   /** Use whatever is in their hands. */
   readonly use: boolean;
+  /** Repair a door of their base. Their hands are busy while they ask to, even if there is none. */
+  readonly repair: boolean;
   /** Which place in their bag to hold. */
   readonly slot: number;
   /** Take the nearest thing in reach, other than ammo, which needs no asking. Only the server acts on this and `drop`. */

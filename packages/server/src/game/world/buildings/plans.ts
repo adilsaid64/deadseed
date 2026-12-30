@@ -18,7 +18,7 @@ export interface Plan {
   /** Any other rooms are picked from these. */
   readonly mayHave: readonly RoomKind[];
   readonly doorWidth: number;
-  /** The share of its outer wall that has fallen down. */
+  /** The share of its outer wall that has fallen down. Bases never have any. */
   readonly ruined: number;
   readonly isPaved: boolean;
 }
@@ -33,7 +33,7 @@ export const plans: Readonly<Record<BuildingKind, Plan>> = {
     mustHave: ["ward", "reception"],
     mayHave: ["ward", "surgery", "store", "office"],
     doorWidth: 2,
-    ruined: 0.03,
+    ruined: 0,
     isPaved: true,
   },
   [BuildingKind.Armoury]: {
@@ -55,7 +55,7 @@ export const plans: Readonly<Record<BuildingKind, Plan>> = {
     mustHave: ["car bay", "workshop"],
     mayHave: ["store", "office", "workshop"],
     doorWidth: 4,
-    ruined: 0.03,
+    ruined: 0,
     isPaved: true,
   },
   [BuildingKind.RadioTower]: {
@@ -66,7 +66,7 @@ export const plans: Readonly<Record<BuildingKind, Plan>> = {
     mustHave: ["mast", "control room"],
     mayHave: ["bunks", "store", "office"],
     doorWidth: 2,
-    ruined: 0.08,
+    ruined: 0,
     isPaved: false,
   },
   [BuildingKind.House]: {

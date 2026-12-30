@@ -7,7 +7,7 @@ import { healing, survival, zombieKinds } from "./tuning.ts";
 test("bites wear someone down one at a time, until they die and come back", () => {
   const { mostHealth } = tuning.player;
   let deaths = 0;
-  const person = personAt(400, 400, () => deaths++);
+  const person = personAt(400, 400, { onDeath: () => deaths++ });
   const { biteDamage } = zombieKinds[ZombieKind.Walker];
   person.bite(biteDamage);
   person.bite(biteDamage);

@@ -18,10 +18,13 @@ export class TouchScreen implements Device {
   readonly #aimStick = new Stick(find("aim-stick", HTMLElement));
   readonly #dashButton = find("dash", HTMLButtonElement);
   readonly #pickUpButton = find("pick-up", HTMLButtonElement);
+  readonly #repairButton = find("repair", HTMLButtonElement);
   readonly #hands: Hands;
   /** Kept after letting go, so you stay facing the same way. */
   #facing: number | undefined;
   #wantsDash = false;
+  /** The finger holding the repair button. */
+  #repairing: number | undefined;
   /** The finger holding a place in the bag, which drops what is in it after a while. */
   #holding: { readonly finger: number; readonly timer: number } | undefined;
 
@@ -51,6 +54,7 @@ export class TouchScreen implements Device {
       moveY: angle === undefined ? 0 : Math.round(Math.sin(angle) * finestMove),
       dash,
       use: this.#aimStick.isFull,
+      repair: this.#repairing !== undefined,
     };
   }
 
@@ -70,6 +74,7 @@ export class TouchScreen implements Device {
     this.#moveStick.letGo();
     this.#aimStick.letGo();
     this.#wantsDash = false;
+    this.#repairing = undefined;
     this.#stopHolding();
   }
 
@@ -81,6 +86,10 @@ export class TouchScreen implements Device {
   #press(event: PointerEvent): void {
     if (event.target === this.#dashButton) {
       this.#wantsDash = true;
+      return;
+    }
+    if (event.target instanceof Node && this.#repairButton.contains(event.target)) {
+      this.#repairing = event.pointerId;
       return;
     }
     if (event.target instanceof Element && this.#touchBag(event.target, event.pointerId)) return;
@@ -116,6 +125,7 @@ export class TouchScreen implements Device {
 
   #release(event: PointerEvent): void {
     if (event.pointerId === this.#holding?.finger) this.#stopHolding();
+    if (event.pointerId === this.#repairing) this.#repairing = undefined;
     this.#moveStick.release(event);
     this.#aimStick.release(event);
     this.#face();

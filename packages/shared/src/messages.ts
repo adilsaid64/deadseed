@@ -41,6 +41,7 @@ export const InputState = schema(
     aim: t.float64(),
     dash: t.boolean(),
     use: t.boolean(),
+    repair: t.boolean(),
     slot: t.uint8(),
     pickUp: t.boolean(),
     drop: t.boolean(),
@@ -77,6 +78,8 @@ export const PlayerState = schema(
     shots: t.uint8(),
     /** A count, so browsers know when to show them being hurt. */
     hits: t.uint8(),
+    /** Which of the map's buildings is their base. */
+    home: t.uint8().view(OWNER_ONLY),
     health: t.uint8().view(OWNER_ONLY),
     headingX: t.float64().view(OWNER_ONLY),
     headingY: t.float64().view(OWNER_ONLY),
@@ -127,10 +130,23 @@ export const GroundItemState = schema(
 );
 export type GroundItemState = SchemaType<typeof GroundItemState>;
 
+/** Everything about a door that can change. Where it is comes with the map. */
+export const DoorState = schema(
+  {
+    /** As a percentage, so nobody can work out the real numbers. 0 is broken for good. */
+    health: t.uint8(),
+    isOpen: t.boolean(),
+  },
+  "DoorState",
+);
+export type DoorState = SchemaType<typeof DoorState>;
+
 /** Where something stands, in tiles. A world can be more than 255 across. */
 const area = { x: t.uint16(), y: t.uint16(), width: t.uint8(), height: t.uint8() };
 
 export const BuildingState = schema({ kind: oneOf<BuildingKind>(), ...area }, "BuildingState");
+
+export const DoorwayState = schema({ building: t.uint8(), ...area }, "DoorwayState");
 
 export const FurnitureState = schema(
   { kind: oneOf<FurnitureKind>(), facing: oneOf<Facing>(), ...area },
@@ -147,13 +163,14 @@ export const MapState = schema(
     /** Made by `packTiles`. */
     tiles: t.string(),
     buildings: t.array(BuildingState),
+    doors: t.array(DoorwayState),
     furniture: t.array(FurnitureState),
   },
   "MapState",
 );
 export type MapState = SchemaType<typeof MapState>;
 
-/** Everyone is sent these, except the last three, which only hold what each can see. */
+/** Everyone is sent these, except the last four, which only hold what each can see. */
 export const MatchState = schema(
   {
     map: t.ref(MapState),
@@ -165,6 +182,8 @@ export const MatchState = schema(
     players: t.map(PlayerState).view(),
     zombies: t.map(ZombieState).view(),
     groundItems: t.map(GroundItemState).view(),
+    /** By their `doorId`. Squads are always told about the doors of their own base. */
+    doors: t.map(DoorState).view(),
   },
   "MatchState",
 );

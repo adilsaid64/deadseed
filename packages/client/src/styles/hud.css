@@ -152,6 +152,16 @@
     animation: none;
   }
 }
+#news {
+  position: absolute;
+  inset: 20% 16px auto;
+  /* Narrow enough to stay clear of the health bar on a phone held sideways. */
+  max-width: 420px;
+  margin: 0 auto;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
 #died:not([hidden]) {
   position: absolute;
   inset: 32% 16px auto;

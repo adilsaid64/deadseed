@@ -1,11 +1,13 @@
-import { type Ammo, type BagItem, Condition, Item, ZombieKind } from "./kinds.ts";
+import { type Ammo, type BagItem, Condition, Item, LANDMARKS, ZombieKind } from "./kinds.ts";
 
 /** Numbers that shape how the game plays. Distances are in world pixels, angles in radians. */
 
 /** How often the rules move forward, on the server and in the browser's prediction. */
 export const TICKS_PER_SECOND = 30;
 
-const [squads, squadSize] = [6, 2] as const;
+/** One for each base. */
+const squads = LANDMARKS.length;
+const squadSize = 3;
 export const match = { squads, squadSize, mostPlayers: squads * squadSize } as const;
 
 export const world = {
@@ -74,6 +76,9 @@ export const pouch: Readonly<Record<Ammo, number>> = {
   [Item.HeavyRounds]: 60,
   [Item.Shells]: 24,
 };
+
+/** How close someone has to be to a door of their base to repair it. */
+export const door = { repairsWithin: 70 } as const;
 
 /** What using an item does, and the numbers that needs. */
 type ItemRules =

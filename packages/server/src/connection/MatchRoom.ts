@@ -108,6 +108,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     for (const thing of this.#everythingHidden()) {
       if (thing !== own) client.view?.remove(thing);
     }
+    for (const door of this.state.doors.values()) client.view?.remove(door);
     // This fails when the time runs out, or the match is closing. Colyseus then calls onLeave.
     const reconnection = this.allowReconnection(client, limits.rejoinSeconds);
     reconnection.catch(() => {});
@@ -152,6 +153,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
       if (!viewer || !client.view) continue;
       this.#showThemself(seat, client.view);
       this.#showWhatIsVisible(viewer, client.view);
+      this.#showDoors(seat, client.view);
     }
   }
 
@@ -167,14 +169,16 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
   #showWhatIsVisible(viewer: PlayerState, view: StateView): void {
     for (const other of this.#everythingHidden()) {
       if (other === viewer) continue;
-      const isVisible = canSee(viewer, other, this.#match.map, fairness.earlySend);
-      if (isVisible === view.has(other)) continue;
-      if (isVisible) view.add(other);
-      else view.remove(other);
+      show(view, other, canSee(viewer, other, this.#match.map, fairness.earlySend));
     }
   }
 
-  /** Everything that players are only told about while they can see it. */
+  #showDoors({ playerId }: Seat, view: StateView): void {
+    const known = this.#match.doorsKnownTo(playerId);
+    for (const door of this.state.doors.values()) show(view, door, known.has(door));
+  }
+
+  /** Everything that players are only told about while they can see it. Doors have their own rules. */
   #everythingHidden(): (PlayerState | ZombieState | GroundItemState)[] {
     const { players, zombies, groundItems } = this.state;
     return [...players.values(), ...zombies.values(), ...groundItems.values()];
@@ -189,4 +193,11 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     const seconds = this.#match.hasHadPlayers ? limits.emptySeconds : limits.neverJoinedSeconds;
     return this.#ticksEmpty === seconds * TICKS_PER_SECOND;
   }
+}
+
+/** Starts or stops telling someone about something. */
+function show(view: StateView, thing: Parameters<StateView["add"]>[0], isShown: boolean): void {
+  if (isShown === view.has(thing)) return;
+  if (isShown) view.add(thing);
+  else view.remove(thing);
 }

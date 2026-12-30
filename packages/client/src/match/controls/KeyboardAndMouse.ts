@@ -6,6 +6,7 @@ const LEFT = ["KeyA", "ArrowLeft"];
 const RIGHT = ["KeyD", "ArrowRight"];
 const UP = ["KeyW", "ArrowUp"];
 const DOWN = ["KeyS", "ArrowDown"];
+const REPAIR = "KeyR";
 
 /** How far towards the mouse the camera looks. */
 const LOOK_AHEAD = 0.12;
@@ -41,6 +42,7 @@ export class KeyboardAndMouse implements Device {
       moveY: this.#direction(UP, DOWN),
       dash,
       use,
+      repair: this.#held.has(REPAIR),
     };
   }
 

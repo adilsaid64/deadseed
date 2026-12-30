@@ -1,22 +1,26 @@
 import {
+  blocksMoving,
   Condition,
+  contains,
   createRandom,
   Item,
   isBlocked,
+  isLandmark,
   LANDMARKS,
   type PlayerInput,
   packTiles,
   Tile,
   type Tile as TileType,
   takeTurn,
+  tileAt,
   unpackTiles,
 } from "@deadseed/shared";
 import { expect, test } from "vitest";
+import { townSquare } from "../testing.ts";
 import { landmarkNeeds } from "./buildings/plans.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
 import { generateMap } from "./generateMap.ts";
-import { contains, tilesIn } from "./grid.ts";
-import { townSquare } from "./starts.ts";
+import { tilesIn } from "./grid.ts";
 
 /** 1,000 maps, in blocks so that none of them takes long. */
 const BLOCKS = [0, 200, 400, 600, 800];
@@ -57,6 +61,23 @@ test("every map has one of each landmark, with what it is for inside, and no two
     }
   }
   expect(seen.size).toBeGreaterThan(200 * LANDMARKS.length * 0.95);
+});
+
+test("a landmark is sealed: with its two doors shut, there is no way in", () => {
+  for (let number = 0; number < 200; number++) {
+    const map = generateMap(`map-${number}`);
+    const bases = map.buildings.filter(({ kind }) => isLandmark(kind));
+    expect(map.doors).toHaveLength(bases.length * 2);
+    const start = ((map.size + 1) * map.size) / 2;
+    const reached = distancesFrom(map, [start], blocksMoving);
+    for (const base of bases) {
+      expect(map.doors.filter(({ x, y }) => contains(base, x, y))).toHaveLength(2);
+      const isOpen = [...tilesIn(base)].some(
+        ([x, y]) => tileAt(map, x, y) === Tile.Floor && (reached[y * map.size + x] ?? -1) >= 0,
+      );
+      expect(isOpen, `map-${number}`).toBe(false);
+    }
+  }
 });
 
 test("furniture fills exactly the tiles it says, and nothing overlaps", () => {
@@ -111,7 +132,7 @@ test("nobody ends up inside a wall, whatever they press", () => {
       condition: Condition.Up,
     };
     expect(isBlocked(map, body.x, body.y)).toBe(false);
-    const still = { aim: 0, use: false, slot: 0, pickUp: false, drop: false };
+    const still = { aim: 0, use: false, repair: false, slot: 0, pickUp: false, drop: false };
     let input: PlayerInput = { ...still, moveX: 0, moveY: 0, dash: false };
     for (let tick = 0; tick < 1500; tick++) {
       if (tick % 20 === 0) {

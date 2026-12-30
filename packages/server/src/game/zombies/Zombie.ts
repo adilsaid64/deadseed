@@ -9,6 +9,7 @@ import {
   type ZombieKind,
 } from "@deadseed/shared";
 import { ZombieState } from "@deadseed/shared/messages";
+import type { Doors } from "../Doors.ts";
 import { Life } from "../Life.ts";
 import type { Survivor } from "../Survivor.ts";
 import type { Shootable } from "../shoot.ts";
@@ -19,6 +20,15 @@ interface Beginning extends Point {
   readonly kind: ZombieKind;
   /** 1 is as fast as its kind usually is. */
   readonly speed: number;
+}
+
+/** A door is bitten from its edge, but its middle is what a zombie walks towards. */
+const HALF_TILE = tuning.world.tileSize / 2;
+
+interface Surroundings {
+  readonly map: GameMap;
+  readonly doors: Doors;
+  readonly ways: ChaseMap;
 }
 
 /** One zombie. Browsers are only ever sent its `state`. */
@@ -49,18 +59,24 @@ export class Zombie implements Shootable {
     return this.#life.ticksDead > horde.ticksBodiesLast;
   }
 
-  /** Moves one tick towards a person, and bites them if it can. */
-  chase(prey: Survivor | undefined, ways: ChaseMap, map: GameMap): void {
+  /** Moves one tick towards a person, and bites them or whatever door is in the way if it can. */
+  chase(prey: Survivor | undefined, { map, doors, ways }: Surroundings): void {
     if (!prey) return;
     const distance = distanceBetween(this.state, prey.state);
     const canCharge = distance < horde.chargesWithin && ways.isStraight(this.state, prey.state);
     const goal = canCharge ? prey.state : ways.nextStop(this.state);
     if (goal && distance > horde.stopsAt) this.#walkTowards(goal, map);
     if (goal) this.#face(goal);
-    if (canCharge && distance < horde.bitesWithin && this.#ticksUntilBite === 0) {
-      this.#ticksUntilBite = this.#kind.ticksBetweenBites;
-      prey.bite(this.#kind.biteDamage);
+    if (!goal || this.#ticksUntilBite > 0) return;
+    const { biteDamage, ticksBetweenBites } = this.#kind;
+    if (canCharge) {
+      if (distance >= horde.bitesWithin) return;
+      prey.bite(biteDamage);
+    } else {
+      if (distanceBetween(this.state, goal) >= horde.bitesWithin + HALF_TILE) return;
+      if (!doors.damageAt(goal, biteDamage)) return;
     }
+    this.#ticksUntilBite = ticksBetweenBites;
   }
 
   beShot(damage: number, shotAim: number, map: GameMap): void {

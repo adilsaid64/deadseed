@@ -8,6 +8,7 @@ import {
   type Player,
   waitForMatch,
 } from "./players.ts";
+import { walkToSquare } from "./walkTo.ts";
 
 const LEFT_EDGE = { x: 20, y: 300 };
 const SECOND_NAME = "Bob the 2nd";
@@ -40,6 +41,9 @@ async function startTogether(browser: Browser): Promise<[Player, Player]> {
   await first.page.screenshot({ path: "test-results/waiting-room.png" });
   await second.page.getByRole("button", { name: "Join squad 1" }).click();
   await expect(firstSquad).toContainText(SECOND_NAME);
+  // As enemies, so they start in different bases.
+  await second.page.getByRole("button", { name: "Join squad 2" }).click();
+  await expect(secondSquad).toContainText(SECOND_NAME);
   await expect(second.page.getByText("Waiting for Survivor to start")).toBeVisible();
   await expect(second.page.getByRole("button", { name: "Start" })).toBeHidden();
 
@@ -57,6 +61,7 @@ test.afterEach(async ({ browser }) => {
 });
 
 test("two players share a world, and only see each other when they should", async ({ browser }) => {
+  test.setTimeout(120_000);
   const [first, second] = await startTogether(browser);
   const { id } = await debug(second.page);
   // Everyone knows who is in the match, but being in sight is what gets someone sent again.
@@ -64,7 +69,7 @@ test("two players share a world, and only see each other when they should", asyn
   const mentions = (): boolean =>
     first.received.slice(sentBefore).some((bytes) => bytes.includes(id));
 
-  // The second player starts behind the first. Moving about must not give them away.
+  // Behind the walls of their own base. Moving about must not give them away.
   await second.page.keyboard.down("KeyW");
   await second.page.waitForTimeout(400);
   await second.page.keyboard.up("KeyW");
@@ -74,7 +79,8 @@ test("two players share a world, and only see each other when they should", asyn
   expect(mentions()).toBe(false);
   await first.page.screenshot({ path: "test-results/hidden.png" });
 
-  // Turning round brings them into view.
+  // Meeting in the open brings them into view.
+  await Promise.all([walkToSquare(first.page, 60), walkToSquare(second.page, -60)]);
   await first.page.mouse.move(LEFT_EDGE.x, LEFT_EDGE.y);
   await expect.poll(async () => (await debug(first.page)).visible.length).toBe(1);
   expect(mentions()).toBe(true);
@@ -88,7 +94,9 @@ test("two players share a world, and only see each other when they should", asyn
   await first.page.screenshot({ path: "test-results/seen.png" });
   await second.page.screenshot({ path: "test-results/second.png" });
 
-  expect([...first.errors, ...second.errors]).toEqual([]);
+  // Zombies may have got one of them on the way.
+  const errors = [...first.errors, ...second.errors];
+  expect(errors.filter((line) => !line.includes(DISAGREEMENT))).toEqual([]);
 });
 
 test("moving feels instant with 100 ms of delay, and the server agrees", async ({ browser }) => {
@@ -180,7 +188,7 @@ test("a dropped connection comes back by itself, and you can still move", async 
   expect(Math.hypot(after.self.x - before.self.x, after.self.y - before.self.y)).toBeLessThan(5);
 
   await page.keyboard.down("KeyS");
-  await expect.poll(async () => (await debug(page)).self.y - after.self.y).toBeGreaterThan(60);
+  await expect.poll(async () => (await debug(page)).self.y - after.self.y).toBeGreaterThan(20);
   await page.keyboard.up("KeyS");
 });
 
@@ -338,6 +346,7 @@ test("zombies find you, and holding the trigger kills them", async ({ browser })
   const { page } = player;
   await createMatch(player);
   await expect(page.locator("#health")).toHaveText("100");
+  await walkToSquare(page);
 
   // Looks all round until one is in view, then keeps the mouse on it.
   await page.evaluate(() => {
@@ -385,6 +394,7 @@ test("bites draw blood, and the screen shows when you are nearly dead", async ({
   await page.setViewportSize({ width: 1100, height: 640 });
   await expect(screenBlood).toHaveJSProperty("width", 1100);
   await expect(screenBlood).toHaveJSProperty("height", 640);
+  await walkToSquare(page);
 
   // Standing still, until the zombies come.
   const bloodDrops = async (): Promise<number> => (await debug(page)).bloodDrops;

@@ -10,13 +10,15 @@ import { personOutfit } from "../art/people/personOutfit.ts";
 import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
-import { findPlayingSelf, type PlayingSelf } from "../online/self.ts";
+import { findPlayingSelf, homeOf, type PlayingSelf } from "../online/self.ts";
 import { Depth } from "../scene/Depth.ts";
 import { drawWorld } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
+import { BaseNews } from "./BaseNews.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
 import { Controls } from "./controls/Controls.ts";
 import { Zoom } from "./controls/Zoom.ts";
+import { Doors } from "./Doors.ts";
 import { exposeToTests } from "./exposeToTests.ts";
 import { Fight } from "./Fight.ts";
 import { GroundItems } from "./GroundItems.ts";
@@ -46,6 +48,8 @@ export class MatchScene extends Scene {
   #inView: Seen<PlayerState | ZombieState>[] = [];
   #fight!: Fight;
   #groundItems!: GroundItems;
+  #doors!: Doors;
+  #baseNews!: BaseNews;
   #trees: GameObjects.Image[] = [];
   #camera!: FollowCamera;
   #night!: Night;
@@ -57,7 +61,9 @@ export class MatchScene extends Scene {
     this.#self = self;
     this.#room = room;
     this.#map = readMap(room.state.map);
-    this.#prediction = startPrediction(room, self.player, this.#map);
+    const home = homeOf(self, this.#map);
+    const { doors, groundItems } = room.state;
+    this.#prediction = startPrediction(room, self.player, this.#map, home);
     this.#controls = new Controls();
     const zoom = new Zoom();
     this.events.once("destroy", () => {
@@ -72,14 +78,17 @@ export class MatchScene extends Scene {
       prediction: this.#prediction,
       controls: this.#controls,
       character: this.#newPerson(self.id),
-      groundItems: room.state.groundItems,
+      groundItems,
+      doors,
     });
     this.#fight = new Fight(this, this.#map);
     this.#others = this.#newOthers();
     this.#zombies = this.#newZombies();
-    this.#groundItems = new GroundItems(this, this.#map, room.state.groundItems);
+    this.#groundItems = new GroundItems(this, this.#map, groundItems);
+    this.#doors = new Doors(this, this.#map, doors, home);
+    this.#baseNews = new BaseNews(home, this.#map, doors);
     this.#night = new Night(this, this.#map, Depth.Night);
-    this.#minimap = new Minimap(minimap, this.#map);
+    this.#minimap = new Minimap(minimap, this.#map, home);
 
     const width = this.#map.size * tuning.world.tileSize;
     this.#camera = new FollowCamera(this.cameras.main, width, () => zoom.closeness);
@@ -87,6 +96,8 @@ export class MatchScene extends Scene {
   }
 
   override update(_time: number, elapsedMs: number): void {
+    // First, because what everyone can see depends on it.
+    this.#doors.draw(elapsedMs);
     this.#you.act(this.#camera, elapsedMs);
     const you = this.#you.seen;
     this.#camera.follow(you, this.#controls.lookAhead(), elapsedMs);
@@ -101,7 +112,8 @@ export class MatchScene extends Scene {
     this.#fight.draw(elapsedMs);
     this.#night.draw(you, this.cameras.main.worldView, elapsedMs);
     const [self, others] = [this.#markerFor(you), people.map((each) => this.#markerFor(each))];
-    this.#minimap.draw(self, others);
+    this.#baseNews.update(elapsedMs);
+    this.#minimap.draw(self, others, this.#baseNews.alarms);
 
     if (import.meta.env.DEV) {
       exposeToTests({
@@ -114,6 +126,7 @@ export class MatchScene extends Scene {
         bloodDrops: this.#fight.bloodDrops,
         prediction: this.#prediction,
         map: this.#map,
+        doors: this.#room.state.doors,
         zoom: this.cameras.main.zoom,
         fps: this.game.loop.actualFps,
       });

@@ -10,7 +10,7 @@
     --above-bag: 50px;
   }
   /* Between the thumbs and the middle of the screen. */
-  #hud.touch #pick-up {
+  #hud.touch #offers {
     margin-bottom: 220px;
   }
 }
@@ -22,7 +22,7 @@
     display: contents;
   }
   #bag button,
-  #pick-up {
+  #offers button {
     pointer-events: auto;
     touch-action: none;
   }

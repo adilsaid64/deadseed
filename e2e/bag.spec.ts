@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createMatch, DISAGREEMENT, debug, openGame } from "./players.ts";
+import { createMatch, type Debug, DISAGREEMENT, debug, openGame, playUntil } from "./players.ts";
 import { walkTo } from "./walkTo.ts";
 
 /** Written out, because these tests only know what a player would. */
@@ -11,7 +11,8 @@ const AMMO_FOR: Record<number, number> = {
   [RIFLE]: HEAVY_ROUNDS,
   [SUBMACHINE_GUN]: LIGHT_ROUNDS,
 };
-const ARMOURY = 1;
+/** The only base without a gun in it. */
+const HOSPITAL = 0;
 
 const box = (page: Page, place: number) => page.locator("#bag button").nth(place - 1);
 
@@ -34,7 +35,7 @@ test("what you drop lies on the ground until you take it again", async ({ browse
   await expect(page.locator("#pick-up")).toHaveText("E Take pistol");
   await page.keyboard.press("e");
   await expect(box(page, 3)).toHaveAccessibleName("3: Pistol");
-  await expect(page.locator("#pick-up")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Take pistol" })).toBeHidden();
 
   // The wheel goes round to the other end.
   for (let turn = 0; turn < 3; turn++) await page.mouse.wheel(0, 100);
@@ -43,12 +44,14 @@ test("what you drop lies on the ground until you take it again", async ({ browse
   await page.context().close();
 });
 
-test("you can walk to the armoury, arm yourself and use up ammo", async ({ browser }) => {
+test("you can arm yourself in your base and use up ammo", async ({ browser }) => {
   test.setTimeout(90_000);
-  const player = await openGame(browser);
+  const player = await playUntil(
+    browser,
+    async (page) => (await debug(page)).home.kind !== HOSPITAL,
+  );
   const { page } = player;
-  await createMatch(player);
-  const floor = await floorOf(page, ARMOURY);
+  const floor = await floorOfHome(page);
 
   /** The first gun they have something to fire from. */
   const loadedGun = async (): Promise<number | undefined> => {
@@ -131,23 +134,20 @@ function tapWithAnotherFinger(page: Page): Promise<void> {
   });
 }
 
-/** The middle of every bare bit of floor in the first building of a kind. */
-function floorOf(page: Page, kind: number): Promise<{ x: number; y: number }[]> {
-  return page.evaluate((wanted) => {
-    const { map } = (window as unknown as { deadseed: { map: Map } }).deadseed;
+/** The middle of every bare bit of floor in your base. */
+function floorOfHome(page: Page): Promise<{ x: number; y: number }[]> {
+  return page.evaluate(() => {
+    const { home, map } = (window as unknown as { deadseed: Debug & { map: Map } }).deadseed;
     interface Map {
       readonly size: number;
       readonly tiles: Record<number, number>;
-      readonly buildings: { kind: number; x: number; y: number; width: number; height: number }[];
     }
-    const building = map.buildings.find((each) => each.kind === wanted);
-    if (!building) return [];
     const floor = [];
-    for (let y = building.y; y < building.y + building.height; y++) {
-      for (let x = building.x; x < building.x + building.width; x++) {
+    for (let y = home.y; y < home.y + home.height; y++) {
+      for (let x = home.x; x < home.x + home.width; x++) {
         if (map.tiles[y * map.size + x] === 5) floor.push({ x: x * 40 + 20, y: y * 40 + 20 });
       }
     }
     return floor;
-  }, kind);
+  });
 }
