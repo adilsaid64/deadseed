@@ -1,0 +1,66 @@
+import { randomBytes } from "node:crypto";
+import { matchMaker, Server } from "@colyseus/core";
+import { WebSocketTransport } from "@colyseus/ws-transport";
+import { type MatchOptions, MatchRoom } from "./connection/MatchRoom.ts";
+import { TicketCheck } from "./connection/ticket.ts";
+import { horde } from "./game/tuning.ts";
+import { createLifecycleServer } from "./hosting/lifecycle.ts";
+import { readStartMessage } from "./hosting/startMessage.ts";
+
+interface Settings {
+  readonly gamePort: number;
+  readonly lifecyclePort: number;
+  /** Pretend network delay, for testing. */
+  readonly addedDelayMs?: number;
+  /** Shuts down wherever this is running. Without it, the program just ends. */
+  readonly shutDownHost?: (matchId: string) => Promise<void>;
+}
+
+/** Waits to be told to run its one match, then ends along with it. */
+export async function startServer(settings: Settings): Promise<void> {
+  const { addedDelayMs = 0, gamePort, lifecyclePort, shutDownHost } = settings;
+  const game = new Server({ transport: new WebSocketTransport(), greet: false });
+  game.define("match", MatchRoom);
+  if (addedDelayMs > 0) game.simulateLatency(addedDelayMs);
+
+  // Joining an existing match is the only thing anyone can ask for, and it takes a ticket.
+  matchMaker.controller.exposedMethods = ["join"];
+
+  // Shutting down the host makes AWS ask for this too, and it only works once.
+  let closing: Promise<void> | undefined;
+  const close = (): Promise<void> => {
+    closing ??= game.gracefullyShutdown();
+    return closing;
+  };
+
+  async function end(matchId: string): Promise<void> {
+    try {
+      await shutDownHost?.(matchId);
+    } catch (error) {
+      console.error("Couldn't shut down the host", error);
+    }
+    await close();
+  }
+
+  const lifecycle = createLifecycleServer({
+    // Everything secret or random is made here, not at startup. On AWS, every match starts from the
+    // same saved copy of this program, so anything made earlier would be shared between matches.
+    async onRun(matchId, startMessage) {
+      MatchRoom.tickets = new TicketCheck(readStartMessage(startMessage).ticketSecret);
+      const options: MatchOptions = {
+        mapCode: randomBytes(6).toString("base64url"),
+        secretSeed: randomBytes(4).readUInt32LE(),
+        mostZombies: horde.mostAlive,
+        onOver: () => void end(matchId),
+      };
+      await matchMaker.createRoom("match", options);
+      console.log(`Match started on port ${gamePort}`);
+    },
+    async onTerminate() {
+      setImmediate(() => void close());
+    },
+  });
+
+  await game.listen(gamePort);
+  lifecycle.listen(lifecyclePort);
+}

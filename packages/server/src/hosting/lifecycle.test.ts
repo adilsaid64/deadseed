@@ -10,13 +10,13 @@ test("a match starts once, but a failed start can be tried again", async () => {
   const { port } = server.address() as AddressInfo;
   const run = async (): Promise<number> => {
     const url = `http://localhost:${port}/aws/lambda-microvms/runtime/v1/run`;
-    const body = JSON.stringify({ runHookPayload: "hello" });
+    const body = JSON.stringify({ microvmId: "a-match", runHookPayload: "hello" });
     return (await fetch(url, { method: "POST", body })).status;
   };
 
   expect([await run(), await run(), await run()]).toEqual([500, 200, 409]);
   expect(onRun).toHaveBeenCalledTimes(2);
-  expect(onRun).toHaveBeenLastCalledWith("hello");
+  expect(onRun).toHaveBeenLastCalledWith("a-match", "hello");
   quiet.mockRestore();
   server.close();
 });

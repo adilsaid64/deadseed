@@ -28,6 +28,52 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
   - `hosting`: starts and stops a match when AWS, or the local lobby, says so
 
   None of its code can reach a browser: the build fails if it does
-- `packages/lobby`: creates matches and lets players in. Runs matches as local processes for now;
-  `MatchHost` is where AWS will plug in
+- `packages/lobby`: creates matches and lets players in. `local` runs matches as processes on your
+  machine, and `aws` runs them in MicroVMs. Both use the same `LobbyService`
 - `packages/client`: the browser game, made with Phaser. All art is drawn by code
+- `infra` and `sst.config.ts`: everything the game uses on AWS
+
+## Put it on AWS
+
+Everything runs in London, and costs next to nothing while nobody plays. Only people you add can
+sign in. `infra/limits.ts` caps how many matches can run, and for how long.
+
+1. Log in to the right AWS account, and check which one it is:
+
+   ```sh
+   aws sts get-caller-identity
+   ```
+
+   If you use a named profile, put `AWS_PROFILE=its-name` before every command here.
+2. Say where to email if spending gets high. This is stored in your AWS account, not in the repo:
+
+   ```sh
+   pnpm sst secret set AlertEmail you@example.com --stage dev
+   ```
+
+3. Deploy. It prints two addresses: `game`, and `players`, where you add people:
+
+   ```sh
+   pnpm sst deploy --stage dev
+   ```
+
+4. Invite yourself, and anyone else who should play. They get an email with a temporary password, and
+   choose their own the first time they sign in:
+
+   ```sh
+   pnpm invite someone@example.com
+   ```
+
+   To see or remove players, open the `players` address.
+
+A match shuts down about a minute after everyone has left, or two if nobody ever joined. AWS ends any
+match after 30 minutes, whatever happens. To see which are running:
+
+```sh
+aws lambda-microvms list-microvms --region eu-west-2
+```
+
+To see what a deploy would change, run `pnpm sst diff --stage dev`. To delete all of it, players
+included, run `pnpm sst remove --stage dev`. A stage called `production` can't be deleted by accident.
+
+After changing `infra`, run `pnpm typecheck:aws`. It needs no AWS login.

@@ -1,7 +1,10 @@
 /** What the browser and the lobby service say to each other, locally and on AWS. */
 
 export type CreateReply =
-  { readonly status: "created"; readonly code: string } | { readonly status: "busy" };
+  | { readonly status: "created"; readonly code: string }
+  | { readonly status: "busy" }
+  /** Each player can have one match running. This is the code of theirs. */
+  | { readonly status: "has-one"; readonly code: string };
 
 export type JoinReply =
   /** The match is still starting. Ask again shortly. */

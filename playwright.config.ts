@@ -2,6 +2,9 @@ import { defineConfig } from "@playwright/test";
 
 const LOBBY_PORT = 28_081;
 const GAME_PORT = 25_173;
+/** The same game, set up the way it is on AWS, where players sign in. */
+export const SIGN_IN_PORT = 25_174;
+export const SIGN_IN_PAGE = "https://sign-in.test";
 
 /** Two real browsers against the real lobby and match servers, with a slow connection. */
 export default defineConfig({
@@ -22,6 +25,17 @@ export default defineConfig({
       command: `pnpm --filter @deadseed/client exec vite --port ${GAME_PORT} --strictPort`,
       env: { LOBBY_PORT: String(LOBBY_PORT), VITE_CACHE_DIR: "node_modules/.vite-tests" },
       port: GAME_PORT,
+    },
+    {
+      command: `pnpm --filter @deadseed/client exec vite --port ${SIGN_IN_PORT} --strictPort`,
+      env: {
+        LOBBY_PORT: String(LOBBY_PORT),
+        VITE_CACHE_DIR: "node_modules/.vite-sign-in-tests",
+        VITE_SIGN_IN_ISSUER: SIGN_IN_PAGE,
+        VITE_SIGN_IN_CLIENT: "the-game",
+        VITE_SIGN_IN_PAGE: SIGN_IN_PAGE,
+      },
+      port: SIGN_IN_PORT,
     },
   ],
 });

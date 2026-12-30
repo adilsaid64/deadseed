@@ -8,11 +8,15 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1196.0",
+    "@aws-sdk/client-lambda-microvms": "3.1196.0",
+    "@aws-sdk/lib-dynamodb": "3.1196.0",
     "@deadseed/server": "workspace:*",
     "@deadseed/shared": "workspace:*",
     "tsx": "4.23.16"
   },
   "devDependencies": {
+    "@types/aws-lambda": "^8.10.166",
     "@types/node": "^22.20.8"
   }
 }
