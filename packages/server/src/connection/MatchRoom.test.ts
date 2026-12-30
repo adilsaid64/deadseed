@@ -152,6 +152,11 @@ test("browsers are sent the finished map once, and never the code that made it",
   const tiles = packTiles(match.map.tiles);
   for (const client of [first, second]) {
     expect(client.state.map.tiles).toBe(tiles);
+    const { buildings, furniture } = client.state.map;
+    expect(buildings.map(({ kind, x, y }) => ({ kind, x, y }))).toEqual(
+      match.map.buildings.map(({ kind, x, y }) => ({ kind, x, y })),
+    );
+    expect(furniture).toHaveLength(match.map.furniture.length);
     const received = framesFor(client, 0);
     expect(received.filter((bytes) => bytes.includes(tiles))).toHaveLength(1);
     expect(received.some((bytes) => bytes.includes("a-secret-map-code"))).toBe(false);

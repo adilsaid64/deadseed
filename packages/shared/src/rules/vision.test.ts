@@ -33,11 +33,12 @@ test("notices someone close behind", () => {
   expect(canSee(viewer, pointAt(Math.PI, player.noticesWithin), field())).toBe(true);
 });
 
-test("walls and trees hide people, even up close, but water doesn't", () => {
+test("walls and trees hide people, even up close, but water and furniture don't", () => {
   const behindBlock = { x: 900, y: 820 };
   expect(canSee(viewer, behindBlock, field([21, 20, Tile.Wall]))).toBe(false);
   expect(canSee(viewer, behindBlock, field([21, 20, Tile.Tree]))).toBe(false);
   expect(canSee(viewer, behindBlock, field([21, 20, Tile.Water]))).toBe(true);
+  expect(canSee(viewer, behindBlock, field([21, 20, Tile.Furniture]))).toBe(true);
 });
 
 test("a look never slips between two walls that touch at a corner", () => {

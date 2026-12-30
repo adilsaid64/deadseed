@@ -1,7 +1,12 @@
 import {
+  type Area,
+  type Building,
+  type BuildingKind,
   createRandom,
+  type Furniture,
   type GameMap,
   hashText,
+  LANDMARKS,
   pickFrom,
   type Random,
   Tile,
@@ -9,25 +14,32 @@ import {
   tuning,
 } from "@deadseed/shared";
 import { BIOMES, type Biome } from "./biomes.ts";
+import { construct } from "./buildings/construct.ts";
+import { furnish } from "./buildings/furnish.ts";
+import { landmarkNeeds, ORDINARY, plans } from "./buildings/plans.ts";
+import { between } from "./buildings/random.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
+import { contains, fill, getTile, grown, setTile } from "./grid.ts";
 import { layeredNoise } from "./layeredNoise.ts";
 
 interface GeneratedMap extends GameMap {
   readonly name: string;
 }
 
-interface Building {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly isTownSquare: boolean;
-}
+/** The parts of a map that come from its seed. */
+type Layout = Pick<GameMap, "size" | "tiles" | "buildings" | "furniture">;
 
 type Point = readonly [x: number, y: number];
 
 const MOST_TRIES = 15;
-const MOST_BUILDINGS = 15;
+/** As well as the landmarks. Any there is no room for are left out. */
+const MOST_ORDINARY = 24;
+/** Places to try for each building. */
+const TRIES_EACH = 80;
+/** Nothing is built this close to the edge of the map. */
+const EDGE = 4;
+/** The fewest tiles between two buildings. */
+const GAP = 3;
 const SMALLEST_SHARE_REACHABLE = 0.8;
 /** The smallest walkable area allowed, as a share of the whole map. */
 const SMALLEST_OPEN_SHARE = 1100 / (64 * 64);
@@ -43,24 +55,25 @@ export function generateMap(code: string, size: number = tuning.world.sizeInTile
 
   for (let attempt = 0; ; attempt++) {
     const seed = hashText(attempt === 0 ? code : `${code}#${attempt}`);
-    const grid = growTiles(seed, size, biome);
-    if (attempt === MOST_TRIES - 1 || isWellConnected(grid)) {
-      return { ...grid, artSeed: hashText(`art/${code}`), biome: biome.id, name };
+    const layout = growLayout(seed, size, biome);
+    if (attempt === MOST_TRIES - 1 || (isWellConnected(layout) && hasEveryLandmark(layout))) {
+      return { ...layout, artSeed: hashText(`art/${code}`), biome: biome.id, name };
     }
   }
 }
 
-function growTiles(seed: number, size: number, biome: Biome): TileGrid {
+function growLayout(seed: number, size: number, biome: Biome): Layout {
   const random = createRandom(seed);
   const grid: TileGrid = { size, tiles: new Uint8Array(size * size) };
   growLakesAndWoods(grid, seed, biome, random);
-  const buildings = placeBuildings(grid, random);
-  layRoads(grid, buildings, random);
-  for (const building of buildings) {
-    if (!building.isTownSquare) raiseWalls(grid, building, random);
-  }
+  const townSquare = { x: size / 2 - 4, y: size / 2 - 4, width: 8, height: 8 };
+  const buildings = placeBuildings(grid, townSquare, random);
+  layRoads(grid, [townSquare, ...buildings], random);
+  const furniture: Furniture[] = buildings.flatMap((building) =>
+    furnish(grid, building, construct(grid, building, random), random),
+  );
   growBorder(grid);
-  return grid;
+  return { ...grid, buildings, furniture };
 }
 
 function growLakesAndWoods(grid: TileGrid, seed: number, biome: Biome, random: Random): void {
@@ -76,43 +89,76 @@ function growLakesAndWoods(grid: TileGrid, seed: number, biome: Biome, random: R
   }
 }
 
-function placeBuildings(grid: TileGrid, random: Random): Building[] {
-  const middle = grid.size / 2;
-  const buildings: Building[] = [
-    { x: middle - 4, y: middle - 4, width: 8, height: 8, isTownSquare: true },
-  ];
-  for (let tries = 0; tries < 260 && buildings.length < MOST_BUILDINGS; tries++) {
-    const width = Math.floor(6 + random() * 6);
-    const height = Math.floor(6 + random() * 5);
-    const x = Math.floor(4 + random() * (grid.size - width - 8));
-    const y = Math.floor(4 + random() * (grid.size - height - 8));
-    const building = { x, y, width, height, isTownSquare: false };
-    if (buildings.some((other) => isTooClose(building, other))) continue;
-    if (getTile(grid, ...centreOf(building)) === Tile.Water) continue;
-    buildings.push(building);
+/** Landmarks go first, while there is still room for them, each in its own quarter of the map. */
+function placeBuildings(grid: TileGrid, townSquare: Area, random: Random): Building[] {
+  const buildings: Building[] = [];
+  const place = (kind: BuildingKind, within: Area): void => {
+    const { width, height } = plans[kind];
+    const size = { width: between(width, random), height: between(height, random) };
+    const area = findRoom(grid, size, within, [townSquare, ...buildings], random);
+    if (area) buildings.push({ kind, ...area });
+  };
+
+  const quarters = quartersOf(grid);
+  for (const landmark of LANDMARKS) {
+    const [quarter] = quarters.splice(Math.floor(random() * quarters.length), 1);
+    if (quarter) place(landmark, quarter);
   }
-  for (const { x, y, width, height, isTownSquare } of buildings) {
-    fill(grid, x - 1, y - 1, width + 2, height + 2, isTownSquare ? Tile.Road : Tile.Grass);
+  const everywhere = {
+    x: EDGE,
+    y: EDGE,
+    width: grid.size - EDGE * 2,
+    height: grid.size - EDGE * 2,
+  };
+  for (let count = 0; count < MOST_ORDINARY; count++) {
+    place(pickFrom(ORDINARY, random()), everywhere);
   }
+
+  fill(grid, grown(townSquare, 1), Tile.Road);
+  for (const building of buildings) fill(grid, grown(building, 1), Tile.Grass);
   return buildings;
 }
 
-function isTooClose(a: Building, b: Building): boolean {
-  const gap = 3;
-  return (
-    a.x < b.x + b.width + gap &&
-    b.x < a.x + a.width + gap &&
-    a.y < b.y + b.height + gap &&
-    b.y < a.y + a.height + gap
+function quartersOf({ size }: TileGrid): Area[] {
+  const half = size / 2;
+  const side = half - EDGE;
+  return [EDGE, half].flatMap((y) =>
+    [EDGE, half].map((x) => ({ x, y, width: side, height: side })),
   );
 }
 
-/** Joins each building to the nearest one placed before it. Over water, the road is a bridge. */
-function layRoads(grid: TileGrid, buildings: readonly Building[], random: Random): void {
-  buildings.forEach((building, index) => {
-    const [startX, startY] = centreOf(building);
+function findRoom(
+  grid: TileGrid,
+  { width, height }: Pick<Area, "width" | "height">,
+  within: Area,
+  taken: readonly Area[],
+  random: Random,
+): Area | undefined {
+  for (let tries = 0; tries < TRIES_EACH; tries++) {
+    const x = within.x + Math.floor(random() * (within.width - width + 1));
+    const y = within.y + Math.floor(random() * (within.height - height + 1));
+    const area = { x, y, width, height };
+    if (taken.some((other) => isTooClose(area, other))) continue;
+    if (getTile(grid, ...centreOf(area)) !== Tile.Water) return area;
+  }
+  return undefined;
+}
+
+function isTooClose(a: Area, b: Area): boolean {
+  return (
+    a.x < b.x + b.width + GAP &&
+    b.x < a.x + a.width + GAP &&
+    a.y < b.y + b.height + GAP &&
+    b.y < a.y + a.height + GAP
+  );
+}
+
+/** Joins each place to the nearest one placed before it. Over water, the road is a bridge. */
+function layRoads(grid: TileGrid, places: readonly Area[], random: Random): void {
+  places.forEach((place, index) => {
+    const [startX, startY] = centreOf(place);
     const distanceTo = ([x, y]: Point): number => Math.abs(x - startX) + Math.abs(y - startY);
-    const [nearest] = buildings
+    const [nearest] = places
       .slice(0, index)
       .map(centreOf)
       .sort((a, b) => distanceTo(a) - distanceTo(b));
@@ -121,10 +167,12 @@ function layRoads(grid: TileGrid, buildings: readonly Building[], random: Random
     let [x, y] = [startX, startY];
     const [endX, endY] = nearest;
     const layAcross = (): void => {
-      for (; x !== endX; x += Math.sign(endX - x)) fill(grid, x, y, 2, 2, Tile.Road);
+      for (; x !== endX; x += Math.sign(endX - x))
+        fill(grid, { x, y, width: 2, height: 2 }, Tile.Road);
     };
     const layDown = (): void => {
-      for (; y !== endY; y += Math.sign(endY - y)) fill(grid, x, y, 2, 2, Tile.Road);
+      for (; y !== endY; y += Math.sign(endY - y))
+        fill(grid, { x, y, width: 2, height: 2 }, Tile.Road);
     };
     if (random() < 0.5) {
       layAcross();
@@ -133,39 +181,16 @@ function layRoads(grid: TileGrid, buildings: readonly Building[], random: Random
       layDown();
       layAcross();
     }
-    fill(grid, x, y, 2, 2, Tile.Road);
+    fill(grid, { x, y, width: 2, height: 2 }, Tile.Road);
   });
-}
-
-/** Wherever a road crosses a wall it leaves a doorway, and a few bricks are missing. */
-function raiseWalls(grid: TileGrid, building: Building, random: Random): void {
-  const { x: left, y: top, width, height } = building;
-  const right = left + width - 1;
-  const bottom = top + height - 1;
-  const doorX = left + 1 + Math.floor(random() * (width - 3));
-  const doorY = random() < 0.5 ? top : bottom;
-  for (let y = top; y <= bottom; y++) {
-    for (let x = left; x <= right; x++) {
-      const isEdge = x === left || y === top || x === right || y === bottom;
-      const isDoor = y === doorY && (x === doorX || x === doorX + 1);
-      const isWall = isEdge && getTile(grid, x, y) !== Tile.Road && !isDoor && random() > 0.06;
-      setTile(grid, x, y, isWall ? Tile.Wall : Tile.Floor);
-    }
-  }
-  if (width > 8) {
-    const dividerX = left + Math.floor(width / 2) - 1;
-    for (let y = top + 1; y < top + Math.floor(height / 2) - 1; y++) {
-      setTile(grid, dividerX, y, Tile.Wall);
-    }
-  }
 }
 
 function growBorder(grid: TileGrid): void {
   const { size } = grid;
-  fill(grid, 0, 0, size, 2, Tile.Tree);
-  fill(grid, 0, size - 2, size, 2, Tile.Tree);
-  fill(grid, 0, 0, 2, size, Tile.Tree);
-  fill(grid, size - 2, 0, 2, size, Tile.Tree);
+  fill(grid, { x: 0, y: 0, width: size, height: 2 }, Tile.Tree);
+  fill(grid, { x: 0, y: size - 2, width: size, height: 2 }, Tile.Tree);
+  fill(grid, { x: 0, y: 0, width: 2, height: size }, Tile.Tree);
+  fill(grid, { x: size - 2, y: 0, width: 2, height: size }, Tile.Tree);
 }
 
 function isWellConnected(grid: TileGrid): boolean {
@@ -184,20 +209,18 @@ function isWellConnected(grid: TileGrid): boolean {
   );
 }
 
-function centreOf(building: Building): Point {
-  return [building.x + (building.width >> 1), building.y + (building.height >> 1)];
+function hasEveryLandmark({ buildings, furniture }: Layout): boolean {
+  return LANDMARKS.every((landmark) => {
+    const building = buildings.find(({ kind }) => kind === landmark);
+    return (
+      building &&
+      furniture.some(
+        ({ kind, x, y }) => kind === landmarkNeeds[landmark] && contains(building, x, y),
+      )
+    );
+  });
 }
 
-function getTile(grid: TileGrid, x: number, y: number): Tile {
-  return grid.tiles[y * grid.size + x] as Tile;
-}
-
-function setTile(grid: TileGrid, x: number, y: number, tile: Tile): void {
-  grid.tiles[y * grid.size + x] = tile;
-}
-
-function fill(grid: TileGrid, x: number, y: number, w: number, h: number, tile: Tile): void {
-  for (let row = y; row < y + h; row++) {
-    for (let column = x; column < x + w; column++) setTile(grid, column, row, tile);
-  }
+function centreOf({ x, y, width, height }: Area): Point {
+  return [x + (width >> 1), y + (height >> 1)];
 }

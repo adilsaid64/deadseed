@@ -1,5 +1,5 @@
 import { type FieldBuilder, type SchemaType, schema, t } from "@colyseus/schema";
-import type { Condition, Gun, ZombieKind } from "./kinds.ts";
+import type { BuildingKind, Condition, Facing, FurnitureKind, Gun, ZombieKind } from "./kinds.ts";
 
 /** Marks fields that only the player they belong to is sent. */
 export const OWNER_ONLY = 1;
@@ -60,6 +60,16 @@ export const ZombieState = schema(
 );
 export type ZombieState = SchemaType<typeof ZombieState>;
 
+/** Where something stands, in tiles. A world can be more than 255 across. */
+const area = { x: t.uint16(), y: t.uint16(), width: t.uint8(), height: t.uint8() };
+
+export const BuildingState = schema({ kind: oneOf<BuildingKind>(), ...area }, "BuildingState");
+
+export const FurnitureState = schema(
+  { kind: oneOf<FurnitureKind>(), facing: oneOf<Facing>(), ...area },
+  "FurnitureState",
+);
+
 /** The finished map. Sent once, when someone joins. */
 export const MapState = schema(
   {
@@ -69,6 +79,8 @@ export const MapState = schema(
     biome: t.uint8(),
     /** Made by `packTiles`. */
     tiles: t.string(),
+    buildings: t.array(BuildingState),
+    furniture: t.array(FurnitureState),
   },
   "MapState",
 );

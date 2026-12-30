@@ -1,6 +1,14 @@
 import { world } from "../tuning.ts";
 
-export const Tile = { Grass: 0, Road: 1, Water: 2, Tree: 3, Wall: 4, Floor: 5 } as const;
+export const Tile = {
+  Grass: 0,
+  Road: 1,
+  Water: 2,
+  Tree: 3,
+  Wall: 4,
+  Floor: 5,
+  Furniture: 6,
+} as const;
 export type Tile = (typeof Tile)[keyof typeof Tile];
 
 export interface TileGrid {
@@ -21,10 +29,10 @@ export function tileAtPoint(grid: TileGrid, x: number, y: number): Tile {
 
 /** Water doesn't, because you can swim. */
 export function blocksMoving(tile: Tile): boolean {
-  return tile === Tile.Tree || tile === Tile.Wall;
+  return tile === Tile.Tree || tile === Tile.Wall || tile === Tile.Furniture;
 }
 
-/** You can see across water, but not through trees or walls. */
+/** You can see across water and over furniture, but not through trees or walls. */
 export function blocksSight(tile: Tile): boolean {
   return tile === Tile.Tree || tile === Tile.Wall;
 }

@@ -18,6 +18,7 @@ export const Seed = {
   Building: 31,
   Furnishing: 41,
   WallWear: 51,
+  FurnitureLook: 55,
   Rubble: 61,
   Tufts: 71,
   Flowers: 72,

@@ -57,6 +57,7 @@ function drawTerrain(map: GameMap): HTMLCanvasElement {
     [Tile.Tree]: css(colours.leaves[0]),
     [Tile.Wall]: palette.wallOnMinimap,
     [Tile.Floor]: dim(palette.floorOnMinimap),
+    [Tile.Furniture]: dim(palette.furnitureOnMinimap),
   };
   forEachTile(map, ({ tile, x, y }) => {
     pen.fillStyle = tileColours[tile];

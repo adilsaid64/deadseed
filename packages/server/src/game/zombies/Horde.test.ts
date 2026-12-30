@@ -25,7 +25,14 @@ function startHorde(map: GameMap, seed = 1, mostAlive = 60) {
 }
 
 function emptyMap(): GameMap {
-  return { size: 40, tiles: new Uint8Array(40 * 40), artSeed: 0, biome: "town" };
+  return {
+    size: 40,
+    tiles: new Uint8Array(40 * 40),
+    artSeed: 0,
+    biome: "town",
+    buildings: [],
+    furniture: [],
+  };
 }
 
 test("zombies arrive out of sight, up to the limit, and all reach a player who stands still", () => {
