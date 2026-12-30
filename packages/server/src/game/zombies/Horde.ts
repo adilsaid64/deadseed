@@ -1,6 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { canSee, type GameMap, type Random, slide, ZombieKind } from "@deadseed/shared";
+import {
+  canSee,
+  type GameMap,
+  isInBuilding,
+  isLandmark,
+  type Random,
+  slide,
+  ZombieKind,
+} from "@deadseed/shared";
 import type { MatchState } from "@deadseed/shared/messages";
+import type { Doors } from "../Doors.ts";
 import type { Survivor } from "../Survivor.ts";
 import { fairness, horde } from "../tuning.ts";
 import { ChaseMap, middleOf } from "./ChaseMap.ts";
@@ -11,6 +20,7 @@ const TRIES = 20;
 
 interface Settings {
   readonly map: GameMap;
+  readonly doors: Doors;
   /** Where to put what browsers may be sent. */
   readonly states: MatchState["zombies"];
   /** Must be secret, or someone could work out where zombies will come from. */
@@ -40,9 +50,11 @@ export class Horde {
     for (const zombie of this.#zombies.values()) zombie.countTick();
     this.#clearBodies();
     this.#welcomeMore(people);
+    const { doors, map } = this.#settings;
+    const surroundings = { map, doors, ways: this.#ways };
     const walking = this.living;
     for (const zombie of walking) {
-      zombie.chase(nearest(zombie, alive), this.#ways, this.#settings.map);
+      zombie.chase(nearest(zombie, alive), surroundings);
     }
     this.#spreadOut(walking);
   }
@@ -81,7 +93,7 @@ export class Horde {
     }
   }
 
-  /** Never where someone would see it appear. */
+  /** Never where someone would see it appear, or inside a base. */
   #tryArriving(people: readonly Survivor[]): boolean {
     const { map, random } = this.#settings;
     const index = Math.floor(random() * map.tiles.length);
@@ -89,6 +101,8 @@ export class Horde {
     const { nearest, furthest } = horde.arriveBetween;
     if (steps < nearest || steps > furthest) return false;
     const place = middleOf(index % map.size, Math.floor(index / map.size));
+    if (map.buildings.some((each) => isLandmark(each.kind) && isInBuilding(map, each, place)))
+      return false;
     if (people.some(({ state }) => canSee(state, place, map, fairness.earlySend))) return false;
 
     const speed = 1 + (random() * 2 - 1) * horde.speedVaries;

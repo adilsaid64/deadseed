@@ -1,6 +1,7 @@
 import {
   type Area,
   type Building,
+  contains,
   type Furniture,
   pickFrom,
   type Random,
@@ -8,7 +9,7 @@ import {
   type TileGrid,
 } from "@deadseed/shared";
 import { blocksWalking, isAllConnected } from "../distances.ts";
-import { contains, fill, getTile, tilesIn } from "../grid.ts";
+import { fill, getTile, tilesIn } from "../grid.ts";
 import { biggestFirst } from "./construct.ts";
 import { attemptsFor, placesNearMiddle } from "./places.ts";
 import { plans } from "./plans.ts";

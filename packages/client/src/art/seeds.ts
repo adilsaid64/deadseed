@@ -27,4 +27,5 @@ export const Seed = {
   StrayTree: 82,
   TreeLight: 83,
   TreeSize: 84,
+  DoorWreck: 91,
 } as const;

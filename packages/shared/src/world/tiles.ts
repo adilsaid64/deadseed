@@ -8,6 +8,8 @@ export const Tile = {
   Wall: 4,
   Floor: 5,
   Furniture: 6,
+  /** A closed one. While it is open or broken, there is floor instead. */
+  Door: 7,
 } as const;
 export type Tile = (typeof Tile)[keyof typeof Tile];
 
@@ -27,12 +29,17 @@ export function tileAtPoint(grid: TileGrid, x: number, y: number): Tile {
   return tileAt(grid, Math.floor(x / world.tileSize), Math.floor(y / world.tileSize));
 }
 
-/** Water doesn't, because you can swim. */
-export function blocksMoving(tile: Tile): boolean {
-  return tile === Tile.Tree || tile === Tile.Wall || tile === Tile.Furniture;
+/** Whether it is part of a building, inside or out. */
+export function isBuilt(tile: Tile): boolean {
+  return [Tile.Wall, Tile.Floor, Tile.Furniture, Tile.Door].some((each) => each === tile);
 }
 
-/** You can see across water and over furniture, but not through trees or walls. */
+/** Water doesn't, because you can swim. */
+export function blocksMoving(tile: Tile): boolean {
+  return blocksSight(tile) || tile === Tile.Furniture;
+}
+
+/** You can see across water and over furniture, but not through trees, walls or closed doors. */
 export function blocksSight(tile: Tile): boolean {
-  return tile === Tile.Tree || tile === Tile.Wall;
+  return tile === Tile.Tree || tile === Tile.Wall || tile === Tile.Door;
 }

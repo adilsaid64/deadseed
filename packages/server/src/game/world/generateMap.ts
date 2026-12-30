@@ -2,7 +2,9 @@ import {
   type Area,
   type Building,
   type BuildingKind,
+  contains,
   createRandom,
+  type Doorway,
   type Furniture,
   type GameMap,
   hashText,
@@ -19,7 +21,7 @@ import { construct } from "./buildings/construct.ts";
 import { furnish } from "./buildings/furnish.ts";
 import { landmarkNeeds, ORDINARY, plans } from "./buildings/plans.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
-import { contains, fill, getTile, grown, setTile } from "./grid.ts";
+import { fill, getTile, grown, setTile } from "./grid.ts";
 import { layeredNoise } from "./layeredNoise.ts";
 
 interface GeneratedMap extends GameMap {
@@ -27,7 +29,7 @@ interface GeneratedMap extends GameMap {
 }
 
 /** The parts of a map that come from its seed. */
-type Layout = Pick<GameMap, "size" | "tiles" | "buildings" | "furniture">;
+type Layout = Pick<GameMap, "size" | "tiles" | "buildings" | "doors" | "furniture">;
 
 type Point = readonly [x: number, y: number];
 
@@ -69,11 +71,14 @@ function growLayout(seed: number, size: number, biome: Biome): Layout {
   const townSquare = { x: size / 2 - 4, y: size / 2 - 4, width: 8, height: 8 };
   const buildings = placeBuildings(grid, townSquare, random);
   layRoads(grid, [townSquare, ...buildings], random);
-  const furniture: Furniture[] = buildings.flatMap((building) =>
-    furnish(grid, building, construct(grid, building, random), random),
-  );
+  const doors: Doorway[] = [];
+  const furniture: Furniture[] = buildings.flatMap((building, index) => {
+    const inside = construct(grid, building, random);
+    doors.push(...inside.doors.map((area) => ({ ...area, building: index })));
+    return furnish(grid, building, inside.rooms, random);
+  });
   growBorder(grid);
-  return { ...grid, buildings, furniture };
+  return { ...grid, buildings, doors, furniture };
 }
 
 function growLakesAndWoods(grid: TileGrid, seed: number, biome: Biome, random: Random): void {

@@ -17,10 +17,14 @@ import { Life } from "./Life.ts";
 import type { Shootable } from "./shoot.ts";
 import { newTally, type Tally } from "./Tally.ts";
 import { damageShareToPeople, healing, survival } from "./tuning.ts";
+import type { Base } from "./world/Bases.ts";
+
+const STILL: Point = { x: 0, y: 0 };
 
 interface Beginning extends Point {
-  /** Settled for good once they are out in the world. */
+  /** Settled for good once they are out in the world, and so is their base. */
   readonly squad: number;
+  readonly base: Base;
   /** Called the moment they die. */
   readonly onDeath: (survivor: Survivor) => void;
 }
@@ -32,10 +36,13 @@ const STARTING_ITEM = Item.Pistol;
 export class Survivor implements Shootable {
   readonly state = new PlayerState();
   readonly squad: number;
+  readonly base: Base;
   readonly hitRadius = tuning.player.hitRadius;
   readonly bag: Bag;
   readonly pouch = new Pouch(this.state);
   readonly #life = new Life(this.state, tuning.player.mostHealth);
+  /** Which way they are walking, one long. 0, 0 while they aren't. */
+  walking: Point = STILL;
   /** Steps they have earned but not used yet. */
   ticksOwed = 0;
   readonly #onDeath: Beginning["onDeath"];
@@ -43,13 +50,15 @@ export class Survivor implements Shootable {
   #ticksUntilNextBite = 0;
   #tally = newTally();
 
-  constructor({ x, y, squad, onDeath }: Beginning) {
+  constructor({ x, y, squad, base, onDeath }: Beginning) {
     this.squad = squad;
+    this.base = base;
     this.#onDeath = onDeath;
     this.state.assign({
       x,
       y,
       aim: 0,
+      home: base.index,
       health: this.#life.health,
       headingX: 1,
       headingY: 0,
@@ -80,6 +89,7 @@ export class Survivor implements Shootable {
   }
 
   countTick(): void {
+    this.walking = STILL;
     if (this.#safeTicks > 0) this.#safeTicks--;
     if (this.#ticksUntilNextBite > 0) this.#ticksUntilNextBite--;
     this.#life.countTick();
@@ -110,14 +120,15 @@ export class Survivor implements Shootable {
 
   /** Everything they do in one tick by themselves. Returns the gun they fired, if they did. */
   act(input: PlayerInput, map: TileGrid): Gun | undefined {
-    const fired = takeTurn(this.state, input, map, this.state);
+    this.walking = this.isAlive ? directionOf(input) : STILL;
+    const fired = takeTurn(this.state, input, map, this.state, this.base.building);
     this.#heal(input, map);
     return fired;
   }
 
   /**
-   * Empties their bag and pouch, for when they die or leave. Not what everyone starts with, or dying over and
-   * over would cover the ground in it.
+   * Empties their bag and pouch, for when they die or leave. Not what everyone starts with, or
+   * dying over and over would cover the ground in it.
    */
   loseEverything(): Stack[] {
     const items = this.bag.empty().filter((item) => item !== STARTING_ITEM);
@@ -143,11 +154,15 @@ export class Survivor implements Shootable {
   }
 
   /** Heals for one tick, if what they hold can. Stopping means starting again. */
-  #heal({ use }: PlayerInput, map: TileGrid): void {
+  #heal({ use, repair }: PlayerInput, map: TileGrid): void {
     const { holding } = this.state;
     const { stances } = tuning.player;
     const canHeal =
-      use && this.isAlive && !this.#life.isFull && stances[stanceAt(map, this.state)].canUseItems;
+      use &&
+      !repair &&
+      this.isAlive &&
+      !this.#life.isFull &&
+      stances[stanceAt(map, this.state)].canUseItems;
     if (!canHeal || !isHealer(holding)) {
       this.state.healingTicks = 0;
       return;
@@ -159,4 +174,9 @@ export class Survivor implements Shootable {
     this.#life.gain(healing[holding]);
     this.state.health = this.#life.health;
   }
+}
+
+function directionOf({ moveX, moveY }: PlayerInput): Point {
+  const length = Math.hypot(moveX, moveY);
+  return length === 0 ? STILL : { x: moveX / length, y: moveY / length };
 }

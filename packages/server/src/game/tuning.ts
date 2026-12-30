@@ -127,6 +127,17 @@ export const zombieKinds = {
   },
 } as const satisfies Record<ZombieKind, object>;
 
+export const doors = {
+  /** A pistol needs over a minute. Other guns are faster, but nobody can carry enough rounds. */
+  health: 6000,
+  /** However many are at it. About as fast as one and a half pistols can undo. */
+  repairedPerTick: 4,
+  /** How far ahead of someone a door of their base opens, while they walk towards it. */
+  opensAhead: 24,
+  /** Stops one flickering when someone's messages arrive unevenly. */
+  staysOpenForTicks: 8,
+} as const;
+
 export const horde = {
   mostAlive: 60,
   perPlayer: 5,

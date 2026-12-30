@@ -1,8 +1,10 @@
-import { type GameMap, type Point, Tile, tuning } from "@deadseed/shared";
+import { type Area, contains, type GameMap, type Point, Tile, tuning } from "@deadseed/shared";
 import { palette } from "../palette.ts";
 import { coloursOf, css } from "./colour.ts";
 import { coatColour } from "./people/look.ts";
 import { forEachTile } from "./world/forEachTile.ts";
+
+const FLASH_MS = 500;
 
 /** Someone to show, in the colour of their coat. */
 export interface Marker extends Point {
@@ -15,18 +17,22 @@ export class Minimap {
   readonly #terrain: HTMLCanvasElement;
   readonly #map: GameMap;
 
-  constructor(canvas: HTMLCanvasElement, map: GameMap) {
+  constructor(canvas: HTMLCanvasElement, map: GameMap, home: Area) {
     const pen = canvas.getContext("2d");
     if (!pen) throw new Error("This browser can't draw");
     this.#pen = pen;
     this.#map = map;
-    this.#terrain = drawTerrain(map);
+    this.#terrain = drawTerrain(map, home);
   }
 
-  draw(self: Marker, others: readonly Marker[]): void {
+  /** Alarms flash. */
+  draw(self: Marker, others: readonly Marker[], alarms: readonly Point[]): void {
     const { width, height } = this.#pen.canvas;
     this.#pen.imageSmoothingEnabled = false;
     this.#pen.drawImage(this.#terrain, 0, 0, width, height);
+    if (performance.now() % FLASH_MS < FLASH_MS / 2) {
+      for (const alarm of alarms) this.#dot(alarm, 10, palette.minimap.alarm);
+    }
     for (const other of others) this.#mark(other, palette.minimap.otherOutline);
     this.#mark(self, palette.minimap.selfOutline);
   }
@@ -43,7 +49,7 @@ export class Minimap {
   }
 }
 
-function drawTerrain(map: GameMap): HTMLCanvasElement {
+function drawTerrain(map: GameMap, home: Area): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = map.size;
   const pen = canvas.getContext("2d");
@@ -58,9 +64,11 @@ function drawTerrain(map: GameMap): HTMLCanvasElement {
     [Tile.Wall]: palette.wallOnMinimap,
     [Tile.Floor]: dim(palette.floorOnMinimap),
     [Tile.Furniture]: dim(palette.furnitureOnMinimap),
+    [Tile.Door]: palette.minimap.door,
   };
   forEachTile(map, ({ tile, x, y }) => {
-    pen.fillStyle = tileColours[tile];
+    const isYourFloor = tile === Tile.Floor && contains(home, x, y);
+    pen.fillStyle = isYourFloor ? palette.minimap.home : tileColours[tile];
     pen.fillRect(x, y, 1, 1);
   });
   return canvas;

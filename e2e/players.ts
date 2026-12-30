@@ -8,6 +8,10 @@ export interface Debug {
   zombies: { x: number; y: number; isDead: boolean; hits: number }[];
   bloodDrops: number;
   items: { item: number; count: number; x: number; y: number }[];
+  /** Your squad's base, in tiles. */
+  home: { kind: number; x: number; y: number; width: number; height: number };
+  /** The doors you know about, by their place in the map's list. */
+  doors: Record<string, { health: number; isOpen: boolean }>;
   bag: number[];
   holding: number;
   ammo: Record<number, number>;
@@ -52,6 +56,20 @@ export const debug = (page: Page): Promise<Debug> =>
 
 export async function waitForMatch({ page }: Player): Promise<void> {
   await page.waitForFunction(() => "deadseed" in window, undefined, { timeout: 20_000 });
+}
+
+/** Starts matches until one suits the test. Each needs someone new, as people get one at a time. */
+export async function playUntil(
+  browser: Browser,
+  suits: (page: Page) => Promise<boolean>,
+  options: BrowserContextOptions = {},
+): Promise<Player> {
+  while (true) {
+    const player = await openGame(browser, options);
+    await createMatch(player);
+    if (await suits(player.page)) return player;
+    await player.page.context().close();
+  }
 }
 
 export async function createMatch(player: Player): Promise<void> {

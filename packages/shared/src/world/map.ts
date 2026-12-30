@@ -1,5 +1,7 @@
+import type { Point } from "../geometry.ts";
 import type { BuildingKind, Facing, FurnitureKind } from "../kinds.ts";
-import { Tile, type TileGrid } from "./tiles.ts";
+import { world } from "../tuning.ts";
+import { isBuilt, Tile, type TileGrid, tileAt } from "./tiles.ts";
 
 export const BIOME_IDS = ["town", "frozen", "dust", "marsh"] as const;
 export type BiomeId = (typeof BIOME_IDS)[number];
@@ -12,9 +14,30 @@ export interface Area {
   readonly height: number;
 }
 
-/** Its walls are the outermost tiles of its area. */
+export function contains(area: Area, tileX: number, tileY: number): boolean {
+  return (
+    tileX >= area.x &&
+    tileY >= area.y &&
+    tileX < area.x + area.width &&
+    tileY < area.y + area.height
+  );
+}
+
+/** It may not fill its area: some are missing a corner. See `isInBuilding`. */
 export interface Building extends Area {
   readonly kind: BuildingKind;
+}
+
+/** Whether a point is really in a building, and not in a corner that it is missing. */
+export function isInBuilding(grid: TileGrid, building: Building, { x, y }: Point): boolean {
+  const [tileX, tileY] = [Math.floor(x / world.tileSize), Math.floor(y / world.tileSize)];
+  return contains(building, tileX, tileY) && isBuilt(tileAt(grid, tileX, tileY));
+}
+
+/** Where a door is, in the outer wall of a base. */
+export interface Doorway extends Area {
+  /** Its building's place in the map's list. */
+  readonly building: number;
 }
 
 /** Its area is how it lies on the map, after turning. */
@@ -29,6 +52,8 @@ export interface GameMap extends TileGrid {
   readonly artSeed: number;
   readonly biome: BiomeId;
   readonly buildings: readonly Building[];
+  /** All closed to begin with. */
+  readonly doors: readonly Doorway[];
   readonly furniture: readonly Furniture[];
 }
 

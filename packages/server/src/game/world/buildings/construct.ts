@@ -1,14 +1,22 @@
 import {
   type Area,
   type Building,
+  contains,
+  isLandmark,
   pickFrom,
   type Random,
   Tile,
   type TileGrid,
 } from "@deadseed/shared";
 import { between } from "../../random.ts";
-import { contains, fill, getTile, grown, setTile, tilesIn } from "../grid.ts";
+import { fill, getTile, grown, setTile, tilesIn } from "../grid.ts";
 import { type Plan, plans } from "./plans.ts";
+
+interface Constructed {
+  /** The floor of each. */
+  readonly rooms: readonly Area[];
+  readonly doors: readonly Area[];
+}
 
 /** Along its shorter side. */
 const SMALLEST_ROOM = 3;
@@ -17,13 +25,16 @@ const INNER_DOOR_WIDTH = 2;
 const SMALLEST_CORNER = { width: SMALLEST_ROOM + 1, height: 3 };
 
 /**
- * Puts up the walls of a building, and splits it into rooms with ways between them. Wherever a road
- * crosses an outer wall it leaves a doorway. Returns the floor of each room.
+ * Puts up the walls of a building, and splits it into rooms with ways between them. Bases are sound,
+ * with doors that shut. Anywhere else has a gap instead, and more wherever a road crosses its walls.
  */
-export function construct(grid: TileGrid, building: Building, random: Random): Area[] {
+export function construct(grid: TileGrid, building: Building, random: Random): Constructed {
   const plan = plans[building.kind];
   const corner = random() < plan.cornerless ? pickCorner(building, random) : undefined;
+  const doorways = pickDoorways(building, corner, plan, random);
   raiseOuterWalls(grid, building, corner, plan, random);
+  const isBase = isLandmark(building.kind);
+  for (const doorway of doorways) fill(grid, doorway, isBase ? Tile.Door : Tile.Floor);
   if (plan.isPaved) pave(grid, building);
 
   const rooms = corner ? joinWing(grid, building, corner, random) : [grown(building, -1)];
@@ -33,7 +44,7 @@ export function construct(grid: TileGrid, building: Building, random: Random): A
     if (!biggest) break;
     rooms.splice(rooms.indexOf(biggest), 1, ...split(grid, biggest, random));
   }
-  return rooms;
+  return { rooms, doors: isBase ? doorways : [] };
 }
 
 export function biggestFirst(rooms: readonly Area[]): Area[] {
@@ -63,7 +74,7 @@ function raiseOuterWalls(
   grid: TileGrid,
   building: Building,
   corner: Area | undefined,
-  { ruined, doorWidth }: Plan,
+  { ruined }: Plan,
   random: Random,
 ): void {
   const isInside = (x: number, y: number): boolean =>
@@ -75,20 +86,38 @@ function raiseOuterWalls(
   // Corners that point inwards don't, so a gap in one would lead nowhere.
   const facesOutside = (x: number, y: number): boolean =>
     !isInside(x - 1, y) || !isInside(x + 1, y) || !isInside(x, y - 1) || !isInside(x, y + 1);
-  const doors = doorways(building, doorWidth).filter(
-    (door) => !corner || ![...tilesIn(door)].some(([x, y]) => contains(corner, x, y)),
-  );
-  const door = pickFrom(doors, random());
+  const isSound = isLandmark(building.kind);
   for (const [x, y] of tilesIn(building)) {
     if (!isInside(x, y)) continue;
-    const isGap = getTile(grid, x, y) === Tile.Road || contains(door, x, y) || random() < ruined;
+    const isGap = !isSound && (getTile(grid, x, y) === Tile.Road || random() < ruined);
     const isWall = isEdge(x, y) && !(isGap && facesOutside(x, y));
     setTile(grid, x, y, isWall ? Tile.Wall : Tile.Floor);
   }
 }
 
+/** One for most buildings. Bases have two, on different sides, so there is always another way out. */
+function pickDoorways(
+  building: Building,
+  corner: Area | undefined,
+  { doorWidth }: Plan,
+  random: Random,
+): Area[] {
+  const possible = allDoorways(building, doorWidth).filter(
+    (door) => !corner || ![...tilesIn(door)].some(([x, y]) => contains(corner, x, y)),
+  );
+  const first = pickFrom(possible, random());
+  if (!isLandmark(building.kind)) return [first];
+  const elsewhere = possible.filter((door) => sideOf(building, door) !== sideOf(building, first));
+  return [first, pickFrom(elsewhere, random())];
+}
+
+function sideOf(building: Area, { x, y, width, height }: Area): string {
+  if (width > height) return y === building.y ? "top" : "bottom";
+  return x === building.x ? "left" : "right";
+}
+
 /** Everywhere a door could go, without touching the end of a wall. */
-function doorways({ x, y, width, height }: Area, doorWidth: number): Area[] {
+function allDoorways({ x, y, width, height }: Area, doorWidth: number): Area[] {
   const doors: Area[] = [];
   for (let along = 1; along + doorWidth < width; along++) {
     for (const edge of [y, y + height - 1]) {

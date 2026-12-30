@@ -1,8 +1,16 @@
-import { Condition, createRandom, Item, type PlayerInput, tuning } from "@deadseed/shared";
+import {
+  Condition,
+  contains,
+  createRandom,
+  doorId,
+  Item,
+  type PlayerInput,
+  tuning,
+} from "@deadseed/shared";
 import type { PlayerState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
 import { Match } from "./Match.ts";
-import { still } from "./testing.ts";
+import { still, townSquare } from "./testing.ts";
 import { damageShareToPeople, gunDamage, zombieKinds } from "./tuning.ts";
 
 /** A match with no network. Everyone sees zombies exactly where they are. */
@@ -32,6 +40,11 @@ function play(match: Match, id: string): PlayerState {
   return player;
 }
 
+/** Out in the open, where no door keeps the zombies away. */
+function playOutside(match: Match, id: string): PlayerState {
+  return play(match, id).assign(townSquare(match.map));
+}
+
 /** Stands still, and shoots at the nearest zombie. */
 function defend(match: Match, id: string): PlayerInput {
   const self = match.state.players.get(id);
@@ -48,7 +61,7 @@ function defend(match: Match, id: string): PlayerInput {
 test("someone who shoots back outlives someone who doesn't", () => {
   const secondsAlive = (nextInput: (match: Match, id: string) => PlayerInput): number => {
     const match = startMatch(nextInput);
-    const player = play(match, "someone");
+    const player = playOutside(match, "someone");
     let ticks = 0;
     while (player.condition === Condition.Up && ticks < 30 * 60) {
       match.step();
@@ -62,7 +75,7 @@ test("someone who shoots back outlives someone who doesn't", () => {
 
 test("a zombie takes as many shots as its health needs", () => {
   const match = startMatch(defend);
-  const player = play(match, "someone");
+  const player = playOutside(match, "someone");
   const isAnyDead = (): boolean =>
     [...match.state.zombies.values()].some(({ condition }) => condition === Condition.Dead);
   while (!isAnyDead()) match.step();
@@ -120,19 +133,25 @@ test("people come and go", () => {
   expect([match.isEmpty, match.hasHadPlayers, match.state.players.size]).toEqual([true, true, 0]);
 });
 
-test("squadmates start together, and enemies far away, even when they join late", () => {
+test("each squad starts together in a base of its own, even those who join late", () => {
   const match = startMatch(() => still);
-  const [ann, bob, cat] = ["ann", "bob", "cat"].map((id) => play(match, id));
-  if (!ann || !bob || !cat) throw new Error("Someone is missing");
-  expect(match.state.roster.get("cat")?.squad).toBe(1);
-  expect(Math.hypot(ann.x - bob.x, ann.y - bob.y)).toBeLessThan(130);
-  expect(Math.hypot(ann.x - cat.x, ann.y - cat.y)).toBeGreaterThan(400);
+  const everyone = ["ann", "bob", "cat", "dan"].map((id) => play(match, id));
+  expect([...match.state.roster.values()].map(({ squad }) => squad)).toEqual([0, 0, 0, 1]);
+  const homes = everyone.map(({ home }) => home);
+  expect(new Set(homes.slice(0, 3)).size).toBe(1);
+  expect(homes[3]).not.toBe(homes[0]);
+  for (const { home, x, y } of everyone) {
+    const { tileSize } = tuning.world;
+    const base = match.map.buildings[home];
+    if (!base) throw new Error("They have no base");
+    expect(contains(base, Math.floor(x / tileSize), Math.floor(y / tileSize))).toBe(true);
+  }
 });
 
 test("bullets hurt enemies and friends alike, but not the moment they arrive", () => {
   const match = startMatch((_match, id) => ({ ...still, aim: Math.PI, use: id === "ann" }));
-  // Bob starts to the left of Ann, in the same squad.
-  const [ann, bob] = [play(match, "ann"), play(match, "bob")];
+  const [ann, bob] = [playOutside(match, "ann"), playOutside(match, "bob")];
+  bob.x -= 40;
   match.step();
   expect(ann.shots).toBe(1);
   expect(bob.health).toBe(tuning.player.mostHealth);
@@ -162,7 +181,7 @@ test("what someone carried stays behind when they leave", () => {
 
 test("someone's bag lands where they die, once", () => {
   const match = startMatch(() => still);
-  const player = play(match, "one");
+  const player = playOutside(match, "one");
   const rifles = (): number =>
     [...match.state.groundItems.values()].filter(({ item }) => item === Item.Rifle).length;
   const before = rifles();
@@ -176,7 +195,7 @@ test("someone's bag lands where they die, once", () => {
 
 test("kills, deaths and time alive are counted, and handed over once", () => {
   const match = startMatch(defend);
-  const player = play(match, "one");
+  const player = playOutside(match, "one");
   let deadZombies = 0;
   while (deadZombies === 0) {
     match.step();
@@ -189,4 +208,36 @@ test("kills, deaths and time alive are counted, and handed over once", () => {
   expect(tally?.ticksAlive).toBeGreaterThan(30);
   expect(match.takeTally("one")).toEqual({ kills: 0, deaths: 0, ticksAlive: 0 });
   expect(player.condition).toBe(Condition.Up);
+});
+
+test("a shot door is damaged, and whoever repairs it can't fight", () => {
+  const inputs = { shooter: still, friend: still };
+  const match = startMatch((_match, id) => (id === "ann" ? inputs.friend : inputs.shooter));
+  const ann = play(match, "ann");
+  const { tileSize } = tuning.world;
+  const base = match.map.buildings[ann.home];
+  const area = match.map.doors.find(
+    ({ building, y }) => building === ann.home && base && y === base.y + base.height - 1,
+  );
+  // Every base has two doors, but not always one at the bottom. This one does.
+  if (!area) throw new Error("There is no door at the bottom");
+  const door = match.state.doors.get(doorId(match.map.doors.indexOf(area)));
+  if (!door) throw new Error("Nobody knows about the door");
+  const x = (area.x + area.width / 2) * tileSize;
+  const bottom = (area.y + 1) * tileSize;
+  for (const id of ["bob", "cat"]) play(match, id);
+  const enemy = play(match, "dan").assign({ x, y: bottom + 60 });
+  ann.assign({ x, y: bottom - tileSize - 50 });
+  // Too far away for the door to open.
+  inputs.shooter = { ...still, aim: -Math.PI / 2, use: true };
+  while (enemy.shots < 12) match.step();
+  expect(door.isOpen).toBe(false);
+  const damaged = door.health;
+  expect(damaged).toBeLessThan(100);
+
+  inputs.shooter = still;
+  inputs.friend = { ...still, repair: true, use: true };
+  for (let tick = 0; tick < 60; tick++) match.step();
+  expect(door.health).toBeGreaterThan(damaged);
+  expect(ann.shots).toBe(0);
 });

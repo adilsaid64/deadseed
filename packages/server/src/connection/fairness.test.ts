@@ -2,8 +2,8 @@ import { Predict } from "@colyseus/sdk";
 import { Condition, Item, TICKS_PER_SECOND, tuning, ZombieKind } from "@deadseed/shared";
 import { InputState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
+import { townSquare } from "../game/testing.ts";
 import { fairness, survival } from "../game/tuning.ts";
-import { townSquare } from "../game/world/starts.ts";
 import { hostMatches, startMatch, TICK_MS, wait } from "./testing.ts";
 
 hostMatches();

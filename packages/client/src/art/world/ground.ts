@@ -1,4 +1,12 @@
-import { type GameMap, pointNoise, smoothNoise, Tile, tileAt, tuning } from "@deadseed/shared";
+import {
+  type GameMap,
+  isBuilt,
+  pointNoise,
+  smoothNoise,
+  Tile,
+  tileAt,
+  tuning,
+} from "@deadseed/shared";
 import type { GameObjects, Scene } from "phaser";
 import { type BiomeColours, palette } from "../../palette.ts";
 import { newCanvas } from "../canvas.ts";
@@ -7,7 +15,6 @@ import { Seed } from "../seeds.ts";
 import {
   type BuildingStyle,
   floorColour,
-  isBuilding,
   paintFurnishings,
   paintWalls,
   styleBuildings,
@@ -79,9 +86,9 @@ function squareColour(
   const nudgeX = smoothNoise(tileX * 1.7, tileY * 1.7, seed + Seed.ShoreAcross) - 0.5;
   const nudgeY = smoothNoise(tileX * 1.7 + 40, tileY * 1.7, seed + Seed.ShoreDown) - 0.5;
   let tile = tileNear(tileX, tileY);
-  if (!isBuilding(tile)) {
+  if (!isBuilt(tile)) {
     const nudged = tileNear(tileX + nudgeX, tileY + nudgeY);
-    if (!isBuilding(nudged)) tile = nudged;
+    if (!isBuilt(nudged)) tile = nudged;
   }
 
   const brightness =
@@ -115,6 +122,7 @@ function squareColour(
       case Tile.Wall:
         return palette.underWall;
       case Tile.Floor:
+      case Tile.Door:
       case Tile.Furniture: {
         const style = styles[Math.floor(tileY) * map.size + Math.floor(tileX)];
         return style ? floorColour(style, x, y, SQUARES_PER_TILE) : palette.floors.tiles;

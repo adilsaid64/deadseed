@@ -21,6 +21,7 @@ export {
 } from "./kinds.ts";
 export { createRandom, hashText, pickFrom, type Random } from "./random.ts";
 export { type AmmoFired, ammoLeft, countGained } from "./rules/ammo.ts";
+export { distanceToArea, doorId, nextRepair, setDoor } from "./rules/doors.ts";
 export { ammoFor, type Gun, type Healer, isGun, isHealer } from "./rules/items.ts";
 export {
   isBlocked,
@@ -39,8 +40,11 @@ export {
   BIOME_IDS,
   type BiomeId,
   type Building,
+  contains,
+  type Doorway,
   type Furniture,
   type GameMap,
+  isInBuilding,
   packTiles,
   unpackTiles,
 } from "./world/map.ts";
@@ -48,6 +52,7 @@ export { pointNoise, smoothNoise } from "./world/noise.ts";
 export {
   blocksMoving,
   blocksSight,
+  isBuilt,
   Tile,
   type TileGrid,
   tileAt,

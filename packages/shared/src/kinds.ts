@@ -51,7 +51,10 @@ export const BuildingKind = {
 } as const;
 export type BuildingKind = (typeof BuildingKind)[keyof typeof BuildingKind];
 
-/** Every map has one of each of these. Adding one without a sign and a purpose is an error. */
+/**
+ * Every map has one of each of these, and each is a squad's base. Adding one without a sign and a
+ * purpose is an error.
+ */
 export const LANDMARKS = [
   BuildingKind.Hospital,
   BuildingKind.Armoury,

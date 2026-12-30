@@ -24,7 +24,3 @@ export function* tilesIn({ x, y, width, height }: Area): Generator<[x: number, y
 export function grown({ x, y, width, height }: Area, by: number): Area {
   return { x: x - by, y: y - by, width: width + by * 2, height: height + by * 2 };
 }
-
-export function contains(area: Area, x: number, y: number): boolean {
-  return x >= area.x && y >= area.y && x < area.x + area.width && y < area.y + area.height;
-}
