@@ -8,7 +8,7 @@ import type { StanceRules } from "./stance.ts";
 export function move(
   body: PlayerBody,
   input: PlayerInput,
-  { speedPerSecond, canDash }: StanceRules,
+  stance: StanceRules,
   map: TileGrid,
 ): void {
   const length = Math.hypot(input.moveX, input.moveY);
@@ -19,8 +19,8 @@ export function move(
   }
 
   if (body.dashCooldownTicks > 0) body.dashCooldownTicks--;
-  if (!canDash) body.dashTicksLeft = 0;
-  else if (input.dash && body.dashCooldownTicks === 0) {
+  if (!stance.canDash) body.dashTicksLeft = 0;
+  else if (input.dash && isDashReady(body, stance)) {
     body.dashTicksLeft = dash.lengthInTicks;
     body.dashCooldownTicks = dash.cooldownInTicks;
   }
@@ -29,8 +29,15 @@ export function move(
     body.dashTicksLeft--;
     moveBody(body, dash.speedPerSecond / TICKS_PER_SECOND, map);
   } else if (isMoving) {
-    moveBody(body, speedPerSecond / TICKS_PER_SECOND, map);
+    moveBody(body, stance.speedPerSecond / TICKS_PER_SECOND, map);
   }
+}
+
+export function isDashReady(
+  body: Pick<PlayerBody, "dashCooldownTicks">,
+  stance: StanceRules,
+): boolean {
+  return stance.canDash && body.dashCooldownTicks === 0;
 }
 
 function moveBody(body: PlayerBody, distance: number, map: TileGrid): void {

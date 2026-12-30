@@ -54,6 +54,8 @@ export class KeyboardAndMouse implements Device {
   letGo(): void {
     this.#held.clear();
     this.#isTriggerHeld = false;
+    this.#wantsDash = false;
+    this.#wantsShot = false;
   }
 
   #press(event: KeyboardEvent): void {

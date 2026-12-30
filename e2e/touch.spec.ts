@@ -54,7 +54,9 @@ for (const [held, viewport] of [
     expect(rested.self.aim).toBeCloseTo(-Math.PI / 2, 1);
 
     // Before walking anywhere, because you can't dash in water.
+    await expect(dash).toHaveAttribute("aria-disabled", "false");
     await dash.tap();
+    await expect(dash).toHaveAttribute("aria-disabled", "true");
     await expect.poll(async () => (await debug(page)).dashCooldownTicks).toBeGreaterThan(0);
 
     // The left thumb moves you, and you look where you are going, unless the right one aims.

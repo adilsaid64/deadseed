@@ -1,14 +1,20 @@
 import { type Browser, expect, test } from "@playwright/test";
-import { type Debug, debug, openGame, type Player, waitForMatch } from "./players.ts";
+import {
+  createMatch,
+  type Debug,
+  DISAGREEMENT,
+  debug,
+  openGame,
+  type Player,
+  waitForMatch,
+} from "./players.ts";
 
 const LEFT_EDGE = { x: 20, y: 300 };
 const RIGHT_EDGE = { x: 940, y: 300 };
 
 async function startTogether(browser: Browser): Promise<[Player, Player]> {
   const [first, second] = [await openGame(browser), await openGame(browser)];
-  await first.page.goto("/");
-  await first.page.getByRole("button", { name: "Create a match" }).click();
-  await waitForMatch(first);
+  await createMatch(first);
   await first.page.mouse.move(RIGHT_EDGE.x, RIGHT_EDGE.y);
 
   const code = await first.page.locator("#shown-code").innerText();
@@ -60,9 +66,7 @@ test("two players share a world, and only see each other when they should", asyn
 test("moving feels instant with 100 ms of delay, and the server agrees", async ({ browser }) => {
   const player = await openGame(browser);
   const { page } = player;
-  await page.goto("/");
-  await page.getByRole("button", { name: "Create a match" }).click();
-  await waitForMatch(player);
+  await createMatch(player);
   await page.waitForTimeout(1000);
 
   const reactedInMs = await page.evaluate(
@@ -94,9 +98,7 @@ test("moving feels instant with 100 ms of delay, and the server agrees", async (
 test("a slow computer turns you just as fast", async ({ browser }) => {
   const player = await openGame(browser);
   const { page } = player;
-  await page.goto("/");
-  await page.getByRole("button", { name: "Create a match" }).click();
-  await waitForMatch(player);
+  await createMatch(player);
   await page.mouse.move(RIGHT_EDGE.x, RIGHT_EDGE.y);
   await expect.poll(async () => Math.abs((await debug(page)).self.aim)).toBeLessThan(0.3);
 
@@ -137,9 +139,7 @@ test("a dropped connection comes back by itself, and you can still move", async 
       void socket.close({ code: 4010 });
     };
   });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Create a match" }).click();
-  await waitForMatch(player);
+  await createMatch(player);
   // Colyseus only reconnects if the connection had lasted 5 seconds.
   await page.waitForTimeout(5500);
   const before = await debug(page);
@@ -177,9 +177,7 @@ test("a match that can't be reached at first is tried again", async ({ browser }
       }
     };
   });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Create a match" }).click();
-  await waitForMatch(player);
+  await createMatch(player);
   await expect(page.locator("#player-count")).toHaveText("Just you so far");
   expect(
     await page.evaluate(() => (window as unknown as { failedTries: number }).failedTries),
@@ -212,9 +210,7 @@ test("a match that refuses you, or goes quiet, says so instead of hanging", asyn
 test("zombies find you, and holding the trigger kills them", async ({ browser }) => {
   const player = await openGame(browser);
   const { page } = player;
-  await page.goto("/");
-  await page.getByRole("button", { name: "Create a match" }).click();
-  await waitForMatch(player);
+  await createMatch(player);
   await expect(page.locator("#health")).toHaveText("100");
 
   // Looks all round until one is in view, then keeps the mouse on it.
@@ -257,9 +253,7 @@ test("bites draw blood, and the screen shows when you are nearly dead", async ({
   test.setTimeout(90_000);
   const player = await openGame(browser);
   const { page } = player;
-  await page.goto("/");
-  await page.getByRole("button", { name: "Create a match" }).click();
-  await waitForMatch(player);
+  await createMatch(player);
   const [screenBlood, lowHealth] = [page.locator("#screen-blood"), page.locator("#low-health")];
   await expect(screenBlood).toHaveCSS("opacity", "0");
   await page.setViewportSize({ width: 1100, height: 640 });
@@ -274,8 +268,10 @@ test("bites draw blood, and the screen shows when you are nearly dead", async ({
   await page.screenshot({ path: "test-results/nearly-dead.png" });
 
   await expect(page.locator("#died")).toBeVisible({ timeout: 30_000 });
+  expect(player.errors).toEqual([]);
   await expect(page.locator("#died")).toBeHidden({ timeout: 10_000 });
   await expect(lowHealth).not.toHaveClass("beating");
   await expect(screenBlood).toHaveCSS("opacity", "0");
-  expect(player.errors).toEqual([]);
+  // No browser can know where the server will bring it back.
+  expect(player.errors.filter((line) => !line.includes(DISAGREEMENT))).toEqual([]);
 });

@@ -1,5 +1,6 @@
 import {
   Condition,
+  canDash,
   type GameMap,
   type Gun,
   type Point,
@@ -136,7 +137,9 @@ export class MatchScene extends Scene {
     this.#prediction.advance(() => this.#controls.read(this.#aim));
 
     const position = this.#prediction.self();
-    const { shots, gun, condition } = this.#prediction.selfNow();
+    const body = this.#prediction.selfNow();
+    const { shots, gun, condition } = body;
+    this.#controls.showDash(canDash(body, this.#map));
     const { sessionId } = this.#room;
     const self = { ...position, aim: this.#aim, coat: this.#own.coat, id: sessionId };
     const posture = postureAt(this.#map, position, condition);

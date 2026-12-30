@@ -281,10 +281,10 @@ dd {
 #aim-stick:not(.held) {
   right: calc(var(--right) + 12px);
 }
-#aim-stick.shooting {
+#aim-stick.full {
   border-color: var(--danger-bright);
 }
-#aim-stick.shooting .knob {
+#aim-stick.full .knob {
   background: var(--danger-bright);
 }
 #dash {
@@ -300,6 +300,9 @@ dd {
   opacity: 0.75;
   pointer-events: auto;
   touch-action: none;
+}
+#dash[aria-disabled="true"] {
+  opacity: 0.25;
 }
 #dash:active {
   background: var(--button-bright);

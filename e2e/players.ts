@@ -21,6 +21,9 @@ export interface Player {
   readonly errors: string[];
 }
 
+/** Part of what Colyseus warns when a browser and the server disagree about where you are. */
+export const DISAGREEMENT = "prediction is diverging";
+
 export async function openGame(
   browser: Browser,
   options: BrowserContextOptions = {},
@@ -30,7 +33,7 @@ export async function openGame(
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (line) => {
-    if (line.type() === "error" || line.text().includes("diverge")) errors.push(line.text());
+    if (line.type() === "error" || line.text().includes(DISAGREEMENT)) errors.push(line.text());
   });
   page.on("websocket", (socket) => {
     if (!socket.url().includes("sessionId")) return;
@@ -44,4 +47,10 @@ export const debug = (page: Page): Promise<Debug> =>
 
 export async function waitForMatch({ page }: Player): Promise<void> {
   await page.waitForFunction(() => "deadseed" in window, undefined, { timeout: 20_000 });
+}
+
+export async function createMatch(player: Player): Promise<void> {
+  await player.page.goto("/");
+  await player.page.getByRole("button", { name: "Create a match" }).click();
+  await waitForMatch(player);
 }

@@ -8,7 +8,7 @@ import { TouchScreen } from "./TouchScreen.ts";
 export class Controls {
   readonly #listening = new AbortController();
   readonly #keyboardAndMouse: Device;
-  readonly #touchScreen: Device;
+  readonly #touchScreen: TouchScreen;
   readonly #hud = find("hud", HTMLElement);
   #inUse: Device;
 
@@ -39,6 +39,10 @@ export class Controls {
 
   lookAhead(): Point {
     return this.#inUse.lookAhead();
+  }
+
+  showDash(isReady: boolean): void {
+    this.#touchScreen.showDash(isReady);
   }
 
   stop(): void {

@@ -1,7 +1,7 @@
 import { turnTowards } from "../geometry.ts";
 import { player, TICKS_PER_SECOND } from "../tuning.ts";
 import type { TileGrid } from "../world/tiles.ts";
-import { move } from "./movement.ts";
+import { isDashReady, move } from "./movement.ts";
 import type { PlayerBody, PlayerInput } from "./player.ts";
 import { pullTrigger } from "./shooting.ts";
 import { stanceAt } from "./stance.ts";
@@ -16,4 +16,10 @@ export function takeTurn(body: PlayerBody, input: PlayerInput, map: TileGrid): b
   body.aim = turnTowards(body.aim, input.aim, player.turnPerSecond / TICKS_PER_SECOND);
   move(body, input, stance, map);
   return pullTrigger(body, input, stance);
+}
+
+/** Whether asking to dash now would do anything. */
+export function canDash(body: Readonly<PlayerBody>, map: TileGrid): boolean {
+  const { conditions, stances } = player;
+  return conditions[body.condition].canAct && isDashReady(body, stances[stanceAt(map, body)]);
 }
