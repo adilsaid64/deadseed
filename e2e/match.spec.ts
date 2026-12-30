@@ -21,7 +21,7 @@ async function startTogether(browser: Browser): Promise<[Player, Player]> {
   const code = await first.page.locator("#shown-code").innerText();
   await second.page.goto("/");
   await second.page.getByRole("button", { name: "Choose a name" }).click();
-  const nameBox = second.page.getByLabel("What should other players call you?");
+  const nameBox = second.page.getByRole("textbox", { name: "What should other players call you?" });
   await nameBox.fill("<Bob>");
   await nameBox.press("Enter");
   await expect(second.page.getByText("Use 2 to 16 letters")).toBeVisible();

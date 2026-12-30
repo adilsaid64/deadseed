@@ -23,6 +23,9 @@ test("the menu fits a phone held either way", async ({ browser }) => {
     await expect(page.locator("#stats")).toBeInViewport({ ratio: 1 });
     await expect(page.locator("#stats div").last()).toBeInViewport({ ratio: 1 });
     const nameButton = page.getByRole("button", { name: "Name: " });
+    // Only there on AWS, where it needs room too.
+    await page.locator("#sign-out").evaluate((button) => button.removeAttribute("hidden"));
+    await expect(page.locator("#sign-out")).toBeInViewport({ ratio: 1 });
     await expect(nameButton).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `test-results/menu-${viewport.width}.png` });
     await nameButton.tap();

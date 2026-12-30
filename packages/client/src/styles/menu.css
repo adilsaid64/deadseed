@@ -83,9 +83,18 @@ header p {
   right: var(--right);
   display: flex;
   gap: 8px;
+  max-width: calc(100% - var(--left) - var(--right));
 }
 #corner button {
   background: rgb(var(--shade) / 75%);
+}
+#corner #sign-out {
+  flex-shrink: 0;
+}
+#corner #name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #corner button:hover {
   background: var(--button-bright);

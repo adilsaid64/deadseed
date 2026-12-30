@@ -88,7 +88,7 @@ test("on AWS you sign in first, and still have the code you were sent", async ({
 
   // Newcomers are asked for a name, once.
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("What should other players call you?").fill("Ann");
+  await dialog.getByRole("textbox").fill("Ann");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Name: Ann" })).toBeVisible();
