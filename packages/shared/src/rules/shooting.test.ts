@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 import { Item } from "../kinds.ts";
 import { items } from "../tuning.ts";
 import { Tile, type TileGrid } from "../world/tiles.ts";
+import { ammoLeft } from "./ammo.ts";
 import type { Gun } from "./items.ts";
-import { ammoLeft } from "./player.ts";
 import { traceShots } from "./shooting.ts";
-import { act, bodyAt, lakeside, openField, still } from "./testing.ts";
+import { act, bodyAt, lakeside, noAmmo, openField, still } from "./testing.ts";
 
 const hitRadius = 15;
 const shooter = { x: 420, y: 420, aim: 0 };
@@ -84,23 +84,30 @@ test("a shotgun hits a crowd up close, but doesn't reach far", () => {
 
 test("a gun that needs ammo stops when it runs out, and only a gun can be fired", () => {
   const body = bodyAt(400, 400);
-  const carried = { bag: [Item.Rifle, Item.Medkit, Item.Nothing], ammoGained: 3 };
+  const carried = {
+    bag: [Item.Rifle, Item.Medkit, Item.Nothing],
+    ...noAmmo,
+    heavyGained: 3,
+    shellsGained: 9,
+  };
   const fire = (slot: number): void => {
     for (let tick = 0; tick < 60; tick++)
       act(body, { ...still, slot, use: true }, openField(), carried);
   };
   fire(0);
   expect(body.shots).toBe(3);
-  expect(ammoLeft({ ...carried, ...body })).toBe(0);
+  expect(ammoLeft(Item.HeavyRounds, carried, body)).toBe(0);
   fire(1);
   fire(2);
   fire(9);
   expect(body.shots).toBe(3);
+  // Other guns' ammo is no use to it, and wasn't touched.
+  expect(ammoLeft(Item.Shells, carried, body)).toBe(9);
 });
 
 test("swapping guns is never a way to shoot sooner", () => {
   const body = bodyAt(400, 400);
-  const carried = { bag: [Item.Shotgun, Item.Pistol], ammoGained: 10 };
+  const carried = { bag: [Item.Shotgun, Item.Pistol], ...noAmmo, shellsGained: 10 };
   const using = { ...still, use: true };
   act(body, using, openField(), carried);
   for (let tick = 1; tick < items[Item.Shotgun].ticksBetweenShots; tick++) {

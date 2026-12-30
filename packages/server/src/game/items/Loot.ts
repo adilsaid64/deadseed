@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import {
   canSee,
   type GameMap,
+  isAmmo,
   isBlocked,
   nextPickUp,
   type Point,
@@ -9,7 +10,9 @@ import {
 } from "@deadseed/shared";
 import { GroundItemState, type MatchState, type PlayerState } from "@deadseed/shared/messages";
 import { fairness, finds, loot } from "../tuning.ts";
-import type { Bag, Stack } from "./Bag.ts";
+import type { Bag } from "./Bag.ts";
+import type { Pouch } from "./Pouch.ts";
+import type { Stack } from "./Stack.ts";
 import { type Find, stockBuildings } from "./stockBuildings.ts";
 
 interface Settings {
@@ -50,21 +53,27 @@ export class Loot {
     }
   }
 
-  /** Moves what is next into their bag. Anything there is no room for takes its place. */
+  /** Moves what is next into their bag. If that means a swap, what they were holding is left there. */
   pickUp(person: PlayerState, bag: Bag): void {
     const { map, states } = this.#settings;
     const next = nextPickUp(map, person, states);
     if (!next) return;
-    const { id, thing } = next;
-    const { item, count, x, y } = thing;
-    const left = bag.add({ item, count });
-    // The rest of a pile is still the same pile.
-    if (left?.item === item) {
-      thing.count = left.count;
-      return;
+    const { x, y } = next.thing;
+    states.delete(next.id);
+    const swapped = bag.add(next.item);
+    if (swapped) this.#place({ item: swapped, count: 1 }, { x, y });
+  }
+
+  /** Moves any ammo they are walking over into their pouch. What doesn't fit stays there. */
+  collectAmmo({ x, y }: Point, pouch: Pouch): void {
+    const { states } = this.#settings;
+    for (const [id, pile] of states) {
+      const { item } = pile;
+      if (!isAmmo(item) || Math.hypot(pile.x - x, pile.y - y) > loot.collectsWithin) continue;
+      const taken = pouch.add(item, pile.count);
+      if (taken === pile.count) states.delete(id);
+      else if (taken > 0) pile.count -= taken;
     }
-    states.delete(id);
-    if (left) this.#place(left, { x, y });
   }
 
   /** Lands by their feet, spread out so that each can be seen. */

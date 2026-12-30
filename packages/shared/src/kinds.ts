@@ -4,9 +4,30 @@
  */
 
 /** Everything that can be carried or lie on the ground. Nothing is an empty place in a bag. */
-export const Item = { Nothing: 0, Pistol: 1, Shotgun: 2, Rifle: 3, Medkit: 4, Ammo: 5 } as const;
+export const Item = {
+  Nothing: 0,
+  Pistol: 1,
+  Shotgun: 2,
+  Rifle: 3,
+  SubmachineGun: 4,
+  Medkit: 5,
+  LightRounds: 6,
+  HeavyRounds: 7,
+  Shells: 8,
+} as const;
 export type Item = (typeof Item)[keyof typeof Item];
 export type RealItem = Exclude<Item, typeof Item.Nothing>;
+
+/** These go in a pouch, never in a bag. In the order they are shown. */
+export const AMMO = [Item.LightRounds, Item.HeavyRounds, Item.Shells] as const;
+export type Ammo = (typeof AMMO)[number];
+export type BagItem = Exclude<RealItem, Ammo>;
+/** What can be in someone's hands, or in one place in their bag. */
+export type Holdable = BagItem | typeof Item.Nothing;
+
+export function isAmmo(item: Item): item is Ammo {
+  return (AMMO as readonly Item[]).includes(item);
+}
 
 export const ZombieKind = { Walker: 0 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];

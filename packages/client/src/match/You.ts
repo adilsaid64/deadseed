@@ -4,6 +4,7 @@ import type { Character } from "../art/characters/Character.ts";
 import { postureAt } from "../art/characters/posture.ts";
 import type { PlayingSelf } from "../online/self.ts";
 import type { FollowCamera } from "../scene/FollowCamera.ts";
+import { AmmoBar } from "./AmmoBar.ts";
 import { BagBar } from "./BagBar.ts";
 import { Counter } from "./Counter.ts";
 import type { Seen } from "./Crowd.ts";
@@ -26,6 +27,7 @@ interface Settings {
 export class You {
   readonly #settings: Settings;
   readonly #bagBar = new BagBar();
+  readonly #ammoBar = new AmmoBar();
   readonly #pickUpButton = new PickUpButton();
   readonly #healingBar = new HealingBar();
   readonly #shots: Counter;
@@ -74,13 +76,14 @@ export class You {
   /** What you carry, and what you can do with it. */
   #showHands(): void {
     const { groundItems, map, prediction, self } = this.#settings;
-    const { condition, slot, holding, ammoFired } = prediction.selfNow();
-    const { bag, ammoGained, healingTicks } = self.player;
-    const carrier = { bag, slot, holding, ammoGained, ammoFired };
-    this.#bagBar.show(carrier);
+    const body = prediction.selfNow();
+    const { condition, holding } = body;
+    const { bag, healingTicks } = self.player;
+    this.#bagBar.show(self.player, body);
+    this.#ammoBar.show(self.player, body);
     this.#healingBar.show(healingTicks, holding);
     const { x, y, aim } = this.seen;
-    const next = nextPickUp(map, { ...carrier, condition, x, y, aim }, groundItems);
+    const next = nextPickUp(map, { bag, holding, condition, x, y, aim }, groundItems);
     this.#pickUpButton.show(next, holding);
   }
 

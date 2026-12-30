@@ -49,7 +49,8 @@
   border: 3px solid var(--light);
   border-radius: 4px;
 }
-#health-box {
+/* Your health, and your ammo below it. */
+#vitals {
   position: absolute;
   left: var(--left);
   bottom: var(--bottom);
@@ -66,6 +67,38 @@
   height: 100%;
   background: var(--danger);
   transition: width 0.15s;
+}
+#ammo {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#ammo li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-bottom: 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+#ammo canvas {
+  width: 22px;
+  height: 22px;
+}
+#ammo .none {
+  opacity: 0.45;
+}
+/* What the gun in your hands fires. */
+#ammo .in-use {
+  border-color: var(--light);
+  opacity: 1;
+}
+#ammo .in-use.none {
+  color: var(--danger-bright);
 }
 #hurt {
   position: absolute;

@@ -3,7 +3,14 @@ import { createMatch, DISAGREEMENT, debug, openGame } from "./players.ts";
 import { walkTo } from "./walkTo.ts";
 
 /** Written out, because these tests only know what a player would. */
-const [NOTHING, PISTOL, SHOTGUN, RIFLE, AMMO] = [0, 1, 2, 3, 5];
+const [NOTHING, PISTOL, SHOTGUN, RIFLE, SUBMACHINE_GUN] = [0, 1, 2, 3, 4];
+const AMMO = [6, 7, 8];
+const [LIGHT_ROUNDS, HEAVY_ROUNDS, SHELLS] = AMMO as [number, number, number];
+const AMMO_FOR: Record<number, number> = {
+  [SHOTGUN]: SHELLS,
+  [RIFLE]: HEAVY_ROUNDS,
+  [SUBMACHINE_GUN]: LIGHT_ROUNDS,
+};
 const ARMOURY = 1;
 
 const box = (page: Page, place: number) => page.locator("#bag button").nth(place - 1);
@@ -43,31 +50,37 @@ test("you can walk to the armoury, arm yourself and use up ammo", async ({ brows
   await createMatch(player);
   const floor = await floorOf(page, ARMOURY);
 
-  const isArmed = async (): Promise<boolean> => {
-    const { bag } = await debug(page);
-    return bag.includes(AMMO) && (bag.includes(SHOTGUN) || bag.includes(RIFLE));
+  /** The first gun they have something to fire from. */
+  const loadedGun = async (): Promise<number | undefined> => {
+    const { bag, ammo } = await debug(page);
+    return bag.find((item) => (ammo[AMMO_FOR[item] ?? NOTHING] ?? 0) > 0);
   };
   // Looks in each part of the building, and takes whatever is there.
-  for (let stop = 0; stop < floor.length && !(await isArmed()); stop += 4) {
+  for (let stop = 0; stop < floor.length && !(await loadedGun()); stop += 4) {
     const place = floor[stop];
     if (place) await walkTo(page, place);
     for (const x of [100, 860]) {
       await page.mouse.move(x, 300);
       await page.waitForTimeout(250);
       const { bag, items } = await debug(page);
-      const wanted = items.find(({ item }) => item === AMMO || !bag.includes(item));
+      const wanted = items.find(({ item }) => !bag.includes(item));
       if (!wanted) continue;
       await walkTo(page, wanted);
-      await page.keyboard.press("e");
+      // Ammo needs no asking.
+      if (!AMMO.includes(wanted.item)) await page.keyboard.press("e");
       await page.waitForTimeout(300);
     }
   }
+  const gun = await loadedGun();
+  if (!gun) throw new Error("There was nothing to fire");
   const { bag, ammo } = await debug(page);
-  expect(ammo).toBeGreaterThan(0);
-  const gun = bag.findIndex((item) => item === SHOTGUN || item === RIFLE);
-  await page.keyboard.press(String(gun + 1));
+  expect(bag.filter((item) => AMMO.includes(item))).toEqual([]);
+  const used = AMMO_FOR[gun] ?? NOTHING;
+  const left = async (): Promise<number> => (await debug(page)).ammo[used] ?? 0;
+  await page.keyboard.press(String(bag.indexOf(gun) + 1));
+  await expect(page.locator("#ammo .in-use")).toHaveText(String(ammo[used]));
   await page.mouse.down();
-  await expect.poll(async () => (await debug(page)).ammo).toBeLessThan(ammo);
+  await expect.poll(left).toBeLessThan(ammo[used] ?? 0);
   await page.mouse.up();
   await page.screenshot({ path: "test-results/armed.png" });
   expect(bag).toContain(PISTOL);

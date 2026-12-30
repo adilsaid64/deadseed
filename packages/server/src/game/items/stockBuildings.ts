@@ -2,7 +2,7 @@ import { type GameMap, type Point, pickFrom, type Random, Tile, tuning } from "@
 import { between } from "../random.ts";
 import { finds, stocks } from "../tuning.ts";
 import { getTile, tilesIn } from "../world/grid.ts";
-import type { Stack } from "./Bag.ts";
+import type { Stack } from "./Stack.ts";
 
 /** Somewhere that something can be found. */
 export interface Find extends Point {

@@ -1,4 +1,4 @@
-import { Condition, Item, type RealItem, ZombieKind } from "./kinds.ts";
+import { type Ammo, type BagItem, Condition, Item, ZombieKind } from "./kinds.ts";
 
 /** Numbers that shape how the game plays. Distances are in world pixels, angles in radians. */
 
@@ -62,12 +62,18 @@ export const dash = {
 } as const;
 
 export const bag = {
-  /** Everything takes up one place, however much ammo it is. */
+  /** Everything takes up one. Ammo isn't kept in here. */
   places: 5,
-  mostAmmo: 60,
   /** How close something on the ground has to be to pick it up. */
   reach: 52,
 } as const;
+
+/** The most of each that someone can carry. */
+export const pouch: Readonly<Record<Ammo, number>> = {
+  [Item.LightRounds]: 120,
+  [Item.HeavyRounds]: 60,
+  [Item.Shells]: 24,
+};
 
 /** What using an item does, and the numbers that needs. */
 type ItemRules =
@@ -75,7 +81,8 @@ type ItemRules =
       readonly use: "shoot";
       readonly ticksBetweenShots: number;
       readonly range: number;
-      readonly needsAmmo: boolean;
+      /** What it fires. With none, it never runs out. */
+      readonly ammo: Ammo | undefined;
       /** Each one flies separately, spread evenly across this angle. */
       readonly pellets: number;
       readonly spread: number;
@@ -84,11 +91,10 @@ type ItemRules =
       readonly use: "heal";
       /** How long it takes, if nothing bites you. */
       readonly ticksToUse: number;
-    }
-  | { readonly use: "nothing" };
+    };
 
 /**
- * Every item must be here and say what it does. How much each one hurts or heals is a secret, kept
+ * Everything that goes in a bag must be here and say what it does. How much each one hurts or heals is a secret, kept
  * in the server's tuning.
  */
 export const items = {
@@ -98,7 +104,7 @@ export const items = {
     /** About 0.23 seconds. */
     ticksBetweenShots: 7,
     range: 700,
-    needsAmmo: false,
+    ammo: undefined,
     pellets: 1,
     spread: 0,
   },
@@ -107,7 +113,7 @@ export const items = {
     use: "shoot",
     ticksBetweenShots: 24,
     range: 300,
-    needsAmmo: true,
+    ammo: Item.Shells,
     pellets: 7,
     spread: (24 * Math.PI) / 180,
   },
@@ -115,14 +121,21 @@ export const items = {
     use: "shoot",
     ticksBetweenShots: 4,
     range: 900,
-    needsAmmo: true,
+    ammo: Item.HeavyRounds,
+    pellets: 1,
+    spread: 0,
+  },
+  /** Faster than the rifle, but weaker and shorter. */
+  [Item.SubmachineGun]: {
+    use: "shoot",
+    ticksBetweenShots: 3,
+    range: 480,
+    ammo: Item.LightRounds,
     pellets: 1,
     spread: 0,
   },
   [Item.Medkit]: { use: "heal", ticksToUse: 2 * TICKS_PER_SECOND },
-  /** The guns that need it take it straight from your bag. */
-  [Item.Ammo]: { use: "nothing" },
-} as const satisfies Record<RealItem, ItemRules>;
+} as const satisfies Record<BagItem, ItemRules>;
 
 /** Only what browsers need for drawing. How they behave is a secret, kept in the server's tuning. */
 export const zombies = {

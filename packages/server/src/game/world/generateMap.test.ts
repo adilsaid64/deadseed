@@ -84,6 +84,12 @@ test("a map survives being sent to a browser", () => {
 
 test("nobody ends up inside a wall, whatever they press", () => {
   const random = createRandom(1);
+  const justAPistol = {
+    bag: [Item.Pistol],
+    lightGained: 0,
+    heavyGained: 0,
+    shellsGained: 0,
+  };
   const choose = (): number => Math.floor(random() * 3) - 1;
   for (let number = 0; number < 40; number++) {
     const map = generateMap(`walk-${number}`);
@@ -98,7 +104,9 @@ test("nobody ends up inside a wall, whatever they press", () => {
       shotCooldownTicks: 0,
       slot: 0,
       holding: Item.Pistol,
-      ammoFired: 0,
+      lightFired: 0,
+      heavyFired: 0,
+      shellsFired: 0,
       shots: 0,
       condition: Condition.Up,
     };
@@ -109,7 +117,7 @@ test("nobody ends up inside a wall, whatever they press", () => {
       if (tick % 20 === 0) {
         input = { ...still, moveX: choose(), moveY: choose(), dash: true };
       }
-      takeTurn(body, input, map, { bag: [Item.Pistol], ammoGained: 0 });
+      takeTurn(body, input, map, justAPistol);
       expect(isBlocked(map, body.x, body.y)).toBe(false);
     }
   }

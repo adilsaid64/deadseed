@@ -1,4 +1,4 @@
-import { ammoLeft, Condition, type GameMap } from "@deadseed/shared";
+import { AMMO, ammoLeft, Condition, type GameMap } from "@deadseed/shared";
 import type { GroundItemState, PlayerState, ZombieState } from "@deadseed/shared/messages";
 import type { Marker } from "../art/Minimap.ts";
 import type { Seen } from "./Crowd.ts";
@@ -33,10 +33,7 @@ export function exposeToTests({ own, people, zombies, items, prediction, ...rest
     items: items.map(({ item, count, x, y }) => ({ item, count, x, y })),
     bag: [...own.bag],
     holding: prediction.selfNow().holding,
-    ammo: ammoLeft({
-      ammoGained: own.ammoGained,
-      ammoFired: prediction.selfNow().ammoFired,
-    }),
+    ammo: Object.fromEntries(AMMO.map((ammo) => [ammo, ammoLeft(ammo, own, prediction.selfNow())])),
     shots: prediction.selfNow().shots,
     health: own.health,
     dashCooldownTicks: own.dashCooldownTicks,

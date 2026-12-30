@@ -1,5 +1,6 @@
 import { Condition, Item } from "../kinds.ts";
 import { Tile, type TileGrid } from "../world/tiles.ts";
+import type { AmmoGained } from "./ammo.ts";
 import type { Gun } from "./items.ts";
 import type { Carried, PlayerBody, PlayerInput } from "./player.ts";
 import { takeTurn } from "./turn.ts";
@@ -17,7 +18,8 @@ export const still: PlayerInput = {
   drop: false,
 };
 
-const justAPistol: Carried = { bag: [Item.Pistol], ammoGained: 0 };
+export const noAmmo: AmmoGained = { lightGained: 0, heavyGained: 0, shellsGained: 0 };
+const justAPistol: Carried = { bag: [Item.Pistol], ...noAmmo };
 
 /** One turn for someone who carries what everyone starts with. */
 export function act(
@@ -46,7 +48,9 @@ export function bodyAt(x: number, y: number): PlayerBody {
     slot: 0,
     holding: Item.Pistol,
     shots: 0,
-    ammoFired: 0,
+    lightFired: 0,
+    heavyFired: 0,
+    shellsFired: 0,
     condition: Condition.Up,
   };
 }

@@ -43,7 +43,7 @@ const field = { size: 40, tiles: new Uint8Array(40 * 40) };
 /** Hurt, with a medkit in their hands. */
 function patient(): Survivor {
   const person = personAt(400, 400);
-  person.bag.add({ item: Item.Medkit, count: 1 });
+  person.bag.add(Item.Medkit);
   person.state.slot = 1;
   person.state.holding = Item.Medkit;
   person.bite(80);
@@ -83,12 +83,13 @@ test("nobody can waste a medkit when they aren't hurt", () => {
 
 test("dying costs everything but a pistol", () => {
   const person = patient();
-  person.bag.add({ item: Item.Ammo, count: 20 });
+  person.pouch.add(Item.Shells, 20);
   expect(person.loseEverything()).toEqual([
     { item: Item.Medkit, count: 1 },
-    { item: Item.Ammo, count: 20 },
+    { item: Item.Shells, count: 20 },
   ]);
   person.returnAt({ x: 400, y: 400 });
   expect(person.state.holding).toBe(Item.Pistol);
   expect([...person.state.bag].filter((item) => item !== Item.Nothing)).toEqual([Item.Pistol]);
+  expect(person.pouch.empty()).toEqual([]);
 });

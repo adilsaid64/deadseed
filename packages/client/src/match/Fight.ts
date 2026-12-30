@@ -1,4 +1,4 @@
-import { Condition, type GameMap, type Item, isGun, traceShots } from "@deadseed/shared";
+import { Condition, type GameMap, type Holdable, isGun, traceShots } from "@deadseed/shared";
 import type { PlayerState, ZombieState } from "@deadseed/shared/messages";
 import type { Scene } from "phaser";
 import { Blood, type BloodOwner } from "../art/Blood.ts";
@@ -27,7 +27,7 @@ export class Fight {
   }
 
   /** Anyone in view can be in the way, whoever they are. */
-  showShot(shooter: Fighter, held: Item, inView: readonly Fighter[]): void {
+  showShot(shooter: Fighter, held: Holdable, inView: readonly Fighter[]): void {
     // They may have swapped the gun for something else already.
     if (!isGun(held)) return;
     const targets = inView.filter(

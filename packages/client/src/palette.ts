@@ -118,6 +118,8 @@ export const palette = {
     medkit: [236, 232, 218],
     cross: [204, 44, 40],
     brass: [222, 178, 74],
+    shell: [206, 54, 44],
+    lightBox: [74, 112, 148],
   },
   person: {
     boots: "#2b2f3a",

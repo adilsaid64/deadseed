@@ -238,14 +238,14 @@ test("only you are told what is in your bag, and others only what you are holdin
   await wait(100);
   const target = match.player(other);
   target.bag[1] = Item.Medkit;
-  target.ammoGained = 40;
+  target.heavyGained = 40;
   match.player(watcher).aim = Math.PI;
   await wait(150);
   const seen = watcher.state.players.get(match.idOf(other));
   expect(seen?.holding).toBe(Item.Pistol);
   expect(seen?.bag?.length ?? 0).toBe(0);
-  expect(seen?.ammoGained).toBeUndefined();
+  expect(seen?.heavyGained).toBeUndefined();
   const own = other.state.players.get(match.idOf(other));
   expect([...(own?.bag ?? [])].slice(0, 2)).toEqual([Item.Pistol, Item.Medkit]);
-  expect(own?.ammoGained).toBe(40);
+  expect(own?.heavyGained).toBe(40);
 });

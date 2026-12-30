@@ -1,7 +1,8 @@
-import type { Condition, Item } from "../kinds.ts";
+import type { Condition, Holdable } from "../kinds.ts";
+import type { AmmoFired, AmmoGained } from "./ammo.ts";
 
 /** Everything about a player that the rules can change. */
-export interface PlayerBody {
+export interface PlayerBody extends AmmoFired {
   x: number;
   y: number;
   /** Which way the player faces. */
@@ -15,30 +16,19 @@ export interface PlayerBody {
   /** Which place in their bag they have chosen, from 0. */
   slot: number;
   /** What is in that place, so also in their hands. */
-  holding: Item;
+  holding: Holdable;
   shotCooldownTicks: number;
   /** A count, made with `countUp`. */
   shots: number;
-  /** All the rounds they have ever fired from guns that need ammo. */
-  ammoFired: number;
 }
 
 /**
  * What a player carries. The rules read this but never change it, because only the server decides
  * who picked up what.
  */
-export interface Carried {
+export interface Carried extends Readonly<AmmoGained> {
   /** One for each place. */
-  readonly bag: ArrayLike<Item>;
-  /**
-   * All the rounds they have ever gained, less any they lost. Kept apart from `ammoFired` so that
-   * the server and the browser's prediction never change the same number.
-   */
-  readonly ammoGained: number;
-}
-
-export function ammoLeft(player: Pick<Carried & PlayerBody, "ammoGained" | "ammoFired">): number {
-  return player.ammoGained - player.ammoFired;
+  readonly bag: ArrayLike<Holdable>;
 }
 
 /** What a player wants to do in one tick. */
@@ -53,7 +43,7 @@ export interface PlayerInput {
   readonly use: boolean;
   /** Which place in their bag to hold. */
   readonly slot: number;
-  /** Take the nearest thing in reach. Only the server acts on this and `drop`. */
+  /** Take the nearest thing in reach, other than ammo, which needs no asking. Only the server acts on this and `drop`. */
   readonly pickUp: boolean;
   readonly drop: boolean;
 }

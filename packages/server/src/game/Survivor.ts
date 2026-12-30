@@ -10,7 +10,9 @@ import {
   tuning,
 } from "@deadseed/shared";
 import { PlayerState } from "@deadseed/shared/messages";
-import { Bag, type Stack } from "./items/Bag.ts";
+import { Bag } from "./items/Bag.ts";
+import { Pouch } from "./items/Pouch.ts";
+import type { Stack } from "./items/Stack.ts";
 import { Life } from "./Life.ts";
 import type { Shootable } from "./shoot.ts";
 import { newTally, type Tally } from "./Tally.ts";
@@ -32,6 +34,7 @@ export class Survivor implements Shootable {
   readonly squad: number;
   readonly hitRadius = tuning.player.hitRadius;
   readonly bag: Bag;
+  readonly pouch = new Pouch(this.state);
   readonly #life = new Life(this.state, tuning.player.mostHealth);
   /** Steps they have earned but not used yet. */
   ticksOwed = 0;
@@ -56,12 +59,16 @@ export class Survivor implements Shootable {
       shots: 0,
       slot: 0,
       holding: Item.Nothing,
-      ammoGained: 0,
-      ammoFired: 0,
+      lightGained: 0,
+      heavyGained: 0,
+      shellsGained: 0,
+      lightFired: 0,
+      heavyFired: 0,
+      shellsFired: 0,
       healingTicks: 0,
     });
     this.bag = new Bag(this.state);
-    this.bag.add({ item: STARTING_ITEM, count: 1 });
+    this.bag.add(STARTING_ITEM);
   }
 
   get isAlive(): boolean {
@@ -104,23 +111,23 @@ export class Survivor implements Shootable {
   /** Everything they do in one tick by themselves. Returns the gun they fired, if they did. */
   act(input: PlayerInput, map: TileGrid): Gun | undefined {
     const fired = takeTurn(this.state, input, map, this.state);
-    if (fired) this.bag.clearSpentAmmo();
     this.#heal(input, map);
     return fired;
   }
 
   /**
-   * Empties their bag, for when they die or leave. Not what everyone starts with, or dying over and
+   * Empties their bag and pouch, for when they die or leave. Not what everyone starts with, or dying over and
    * over would cover the ground in it.
    */
   loseEverything(): Stack[] {
-    return this.bag.empty().filter(({ item }) => item !== STARTING_ITEM);
+    const items = this.bag.empty().filter((item) => item !== STARTING_ITEM);
+    return [...items.map((item) => ({ item, count: 1 })), ...this.pouch.empty()];
   }
 
   returnAt({ x, y }: Point): void {
     this.#life.startAgain();
     this.state.assign({ x, y, health: this.#life.health });
-    this.bag.add({ item: STARTING_ITEM, count: 1 });
+    this.bag.add(STARTING_ITEM);
     this.#safeTicks = survival.safeTicksAfterArriving;
   }
 

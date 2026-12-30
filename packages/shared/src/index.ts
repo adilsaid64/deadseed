@@ -1,11 +1,16 @@
 export { countUp } from "./counter.ts";
 export { angleBetween, type Point, turnTowards } from "./geometry.ts";
 export {
+  AMMO,
+  type Ammo,
+  type BagItem,
   BuildingKind,
   Condition,
   Facing,
   FurnitureKind,
+  type Holdable,
   Item,
+  isAmmo,
   isLandmark,
   isSideways,
   LANDMARKS,
@@ -15,13 +20,14 @@ export {
   ZombieKind,
 } from "./kinds.ts";
 export { createRandom, hashText, pickFrom, type Random } from "./random.ts";
-export { type Gun, type Healer, isGun, isHealer } from "./rules/items.ts";
+export { type AmmoFired, ammoLeft, countGained } from "./rules/ammo.ts";
+export { ammoFor, type Gun, type Healer, isGun, isHealer } from "./rules/items.ts";
 export {
   isBlocked,
   slide,
 } from "./rules/movement.ts";
 export { fitInBag, nextPickUp } from "./rules/pickUp.ts";
-export { ammoLeft, type Carried, type PlayerBody, type PlayerInput } from "./rules/player.ts";
+export type { Carried, PlayerBody, PlayerInput } from "./rules/player.ts";
 export { traceShots } from "./rules/shooting.ts";
 export { type Stance, stanceAt } from "./rules/stance.ts";
 export { canDash, takeTurn } from "./rules/turn.ts";

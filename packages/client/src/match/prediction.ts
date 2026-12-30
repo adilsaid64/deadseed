@@ -29,7 +29,9 @@ const PREDICTED = [
   "slot",
   "holding",
   "shots",
-  "ammoFired",
+  "lightFired",
+  "heavyFired",
+  "shellsFired",
   "condition",
 ] as const satisfies readonly (keyof PlayerBody)[];
 

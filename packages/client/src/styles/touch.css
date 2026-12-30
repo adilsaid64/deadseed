@@ -34,10 +34,10 @@
   kbd {
     display: none;
   }
-  #health-box {
+  #vitals {
     top: calc(var(--top) + 84px);
     bottom: auto;
-    width: 140px;
+    width: 164px;
   }
   #minimap {
     width: 104px;

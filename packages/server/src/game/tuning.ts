@@ -1,4 +1,5 @@
 import {
+  AMMO,
   BuildingKind,
   type Gun,
   type Healer,
@@ -35,6 +36,7 @@ export const gunDamage: Readonly<Record<Gun, number>> = {
   [Item.Pistol]: 19,
   [Item.Shotgun]: 12,
   [Item.Rifle]: 22,
+  [Item.SubmachineGun]: 14,
 };
 
 /** People take this much of what a zombie would, so a fight lasts long enough to get away. */
@@ -50,6 +52,8 @@ export const loot = {
   ticksToRefill: 90 * TICKS_PER_SECOND,
   /** How far things land from whoever dropped them. */
   dropsWithin: 26,
+  /** How close someone's middle has to come to ammo to collect it: about where they touch. */
+  collectsWithin: 30,
 } as const;
 
 /** How each item lies around in buildings. Things that get used up come back. */
@@ -57,8 +61,11 @@ export const finds: Readonly<Record<RealItem, { count: number; comesBack: boolea
   [Item.Pistol]: { count: 1, comesBack: false },
   [Item.Shotgun]: { count: 1, comesBack: false },
   [Item.Rifle]: { count: 1, comesBack: false },
+  [Item.SubmachineGun]: { count: 1, comesBack: false },
   [Item.Medkit]: { count: 1, comesBack: true },
-  [Item.Ammo]: { count: 20, comesBack: true },
+  [Item.LightRounds]: { count: 30, comesBack: true },
+  [Item.HeavyRounds]: { count: 20, comesBack: true },
+  [Item.Shells]: { count: 8, comesBack: true },
 };
 
 /** What can be found in one kind of building. */
@@ -75,37 +82,37 @@ interface Stock {
 export const stocks: Readonly<Record<BuildingKind, Stock>> = {
   [BuildingKind.Hospital]: {
     mustHave: [Item.Medkit, Item.Medkit, Item.Medkit],
-    mayHave: [Item.Medkit, Item.Ammo],
+    mayHave: [Item.Medkit, Item.LightRounds],
     extra: [0, 2],
   },
   [BuildingKind.Armoury]: {
-    mustHave: [Item.Shotgun, Item.Rifle, Item.Ammo, Item.Ammo],
-    mayHave: [Item.Shotgun, Item.Rifle, Item.Ammo],
+    mustHave: [Item.Shotgun, Item.Rifle, Item.SubmachineGun, ...AMMO],
+    mayHave: [Item.Shotgun, Item.Rifle, Item.SubmachineGun, ...AMMO],
     extra: [0, 2],
   },
   [BuildingKind.Garage]: {
-    mustHave: [Item.Shotgun],
-    mayHave: [Item.Ammo, Item.Medkit],
+    mustHave: [Item.Shotgun, Item.Shells],
+    mayHave: [...AMMO, Item.Medkit],
     extra: [1, 2],
   },
   [BuildingKind.RadioTower]: {
-    mustHave: [Item.Rifle],
-    mayHave: [Item.Ammo, Item.Medkit],
+    mustHave: [Item.Rifle, Item.HeavyRounds],
+    mayHave: [...AMMO, Item.Medkit],
     extra: [0, 2],
   },
   [BuildingKind.House]: {
     mustHave: [],
-    mayHave: [Item.Ammo, Item.Ammo, Item.Medkit, Item.Shotgun],
-    extra: [0, 2],
+    mayHave: [...AMMO, Item.Medkit, Item.Shotgun, Item.SubmachineGun],
+    extra: [1, 3],
   },
   [BuildingKind.Shop]: {
-    mustHave: [Item.Ammo],
-    mayHave: [Item.Ammo, Item.Medkit],
+    mustHave: [Item.LightRounds, Item.Shells],
+    mayHave: [...AMMO, Item.Medkit],
     extra: [0, 2],
   },
   [BuildingKind.Warehouse]: {
-    mustHave: [Item.Ammo],
-    mayHave: [Item.Ammo, Item.Ammo, Item.Rifle, Item.Medkit],
+    mustHave: [Item.LightRounds, Item.HeavyRounds],
+    mayHave: [...AMMO, Item.Rifle, Item.Medkit],
     extra: [0, 2],
   },
 };
