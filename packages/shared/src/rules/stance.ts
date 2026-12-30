@@ -1,9 +1,10 @@
 import type { Point } from "../geometry.ts";
-import { world } from "../tuning.ts";
+import { type player, world } from "../tuning.ts";
 import { Tile, type TileGrid, tileAt } from "../world/tiles.ts";
 
 /** How someone is getting about. What each one allows is in the tuning. */
-export type Stance = "walking" | "swimming";
+export type Stance = keyof typeof player.stances;
+export type StanceRules = (typeof player.stances)[Stance];
 
 /**
  * Decided only by where someone is, so the server and every browser always agree without being told.

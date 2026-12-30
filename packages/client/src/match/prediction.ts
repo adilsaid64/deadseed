@@ -1,9 +1,10 @@
 import { Predict } from "@colyseus/sdk";
 import {
   type GameMap,
+  type PlayerBody,
   type PlayerInput,
   type Point,
-  stepPlayer,
+  takeTurn,
   type Viewer,
 } from "@deadseed/shared";
 import { MoveInput, type PlayerState } from "@deadseed/shared/messages";
@@ -12,17 +13,41 @@ import type { MatchConnection } from "../online/connect.ts";
 /** Other players are drawn this far in the past, so there is always a next place to move to. */
 const OTHERS_DELAY_MS = 100;
 
+/** A jump further than this is someone coming back from the dead, not walking. */
+const JUMP = 200;
+
+/** Everything the rules change. Health isn't here, because only the server ever changes it. */
+const PREDICTED = [
+  "x",
+  "y",
+  "aim",
+  "headingX",
+  "headingY",
+  "dashTicksLeft",
+  "dashCooldownTicks",
+  "shotCooldownTicks",
+  "gun",
+  "shots",
+  "condition",
+] as const satisfies readonly (keyof PlayerBody)[];
+
 export type Prediction = ReturnType<typeof startPrediction>;
 
 /** Moves you straight away by running the server's own rules, and smooths everyone else. */
 export function startPrediction(room: MatchConnection, own: PlayerState, map: GameMap) {
   const predict = Predict.get(room, { mode: "lerp", delay: OTHERS_DELAY_MS });
-  predict.attachAll("players", { mode: "lerp", fields: ["x", "y"] });
-  predict.attachAll("players", { mode: "lerp", fields: ["aim"], angle: true });
+  for (const group of ["players", "zombies"] as const) {
+    predict.attachAll(group, { mode: "lerp", fields: ["x", "y"], snap: JUMP });
+    predict.attachAll(group, { mode: "lerp", fields: ["aim"], angle: true });
+  }
   const input = room.input({ type: MoveInput });
   const self = predict.reconciler(own, {
     input,
-    step: (_context, body, command) => stepPlayer(body, command, map),
+    step: (_context, body, command) => {
+      takeTurn(body, command, map);
+    },
+    fields: PREDICTED,
+    snap: JUMP,
     warnOnDivergence: 1,
   });
 
@@ -34,10 +59,12 @@ export function startPrediction(room: MatchConnection, own: PlayerState, map: Ga
       }
     },
     self: (): Point => ({ x: self.value("x"), y: self.value("y") }),
-    other: (player: PlayerState): Viewer => ({
-      x: predict.value(player, "x"),
-      y: predict.value(player, "y"),
-      aim: predict.value(player, "aim"),
+    /** The latest, without any smoothing. */
+    selfNow: (): Pick<PlayerBody, "shots" | "gun" | "condition"> => self.state,
+    other: (being: Viewer): Viewer => ({
+      x: predict.value(being, "x"),
+      y: predict.value(being, "y"),
+      aim: predict.value(being, "aim"),
     }),
     drift: () => self.drift,
   };

@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { matchMaker, Server } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { createLifecycleServer } from "./lifecycle.ts";
-import { type MatchOptions, MatchRoom } from "./MatchRoom.ts";
-import { readStartMessage } from "./startMessage.ts";
-import { TicketCheck } from "./ticket.ts";
+import { type MatchOptions, MatchRoom } from "./connection/MatchRoom.ts";
+import { TicketCheck } from "./connection/ticket.ts";
+import { horde } from "./game/tuning.ts";
+import { createLifecycleServer } from "./hosting/lifecycle.ts";
+import { readStartMessage } from "./hosting/startMessage.ts";
 
 const gamePort = Number(process.env.PORT ?? 8080);
 const lifecyclePort = Number(process.env.LIFECYCLE_PORT ?? 9000);
@@ -25,6 +26,8 @@ const lifecycle = createLifecycleServer({
     MatchRoom.tickets = new TicketCheck(readStartMessage(startMessage).ticketSecret);
     const options: MatchOptions = {
       mapCode: randomBytes(6).toString("base64url"),
+      secretSeed: randomBytes(4).readUInt32LE(),
+      mostZombies: horde.mostAlive,
       onOver: () => void game.gracefullyShutdown(),
     };
     await matchMaker.createRoom("match", options);

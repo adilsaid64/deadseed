@@ -21,6 +21,10 @@ export const palette = {
   night: "rgba(8, 16, 30, 0.72)",
   shadow: "rgba(10, 15, 18, 0.33)",
   ripple: "rgba(222, 240, 246, 0.8)",
+  blood: { person: [172, 28, 24], zombie: [112, 38, 40] },
+  /** Under the dead. */
+  pool: "rgba(48, 22, 20, 0.55)",
+  gunfire: { streak: 0xfff3c4, flash: 0xf2a33c },
   underWall: [70, 64, 58],
   stone: [128, 126, 118],
   bark: [74, 58, 46],
@@ -94,6 +98,26 @@ export const palette = {
       [176, 168, 148],
       [52, 92, 84],
     ],
+  },
+  /** Clothes are all duller than any player's coat, so nobody shoots at the wrong one. */
+  zombie: {
+    eyes: "#f4e26a",
+    wound: [104, 40, 36],
+    walker: {
+      skin: [
+        [139, 166, 101],
+        [120, 148, 104],
+        [152, 160, 112],
+        [128, 150, 128],
+      ],
+      clothes: [
+        [89, 103, 122],
+        [84, 78, 70],
+        [104, 92, 78],
+        [72, 84, 76],
+        [96, 80, 84],
+      ],
+    },
   },
   minimap: { selfOutline: "#ffffff", otherOutline: "#000000" },
 } as const;

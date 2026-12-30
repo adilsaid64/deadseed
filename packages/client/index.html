@@ -33,18 +33,28 @@
         <dd>move</dd>
         <dt>Mouse</dt>
         <dd>look</dd>
+        <dt>Click</dt>
+        <dd>shoot, or hold to keep shooting</dd>
         <dt>Space</dt>
         <dd>dash</dd>
       </dl>
     </main>
 
     <div id="hud" hidden>
+      <div id="low-health"><div></div></div>
+      <canvas id="screen-blood"></canvas>
+      <div id="hurt"></div>
       <div>
         <div>Code <strong id="shown-code"></strong></div>
         <div id="player-count"></div>
         <div id="connection" role="status"></div>
       </div>
       <canvas id="minimap" width="128" height="128" aria-label="Map"></canvas>
+      <div id="health-box">
+        <div>Health <strong id="health"></strong></div>
+        <div id="health-track"><div id="health-bar"></div></div>
+      </div>
+      <p id="died" role="status" hidden>You died. You'll be back in a few seconds.</p>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

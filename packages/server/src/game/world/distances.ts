@@ -5,18 +5,23 @@ export function blocksWalking(tile: Tile): boolean {
   return blocksMoving(tile) || tile === Tile.Water;
 }
 
-/** Steps from a starting tile to every tile that can be walked to. -1 means it can't be reached. */
-export function walkingDistances(grid: TileGrid, startX: number, startY: number): Int32Array {
-  const { size, tiles } = grid;
+/**
+ * Steps from the nearest starting tile to every tile that can be reached. -1 means it can't be.
+ * Starting tiles are given by their place in the grid.
+ */
+export function distancesFrom(
+  { size, tiles }: TileGrid,
+  starts: Iterable<number>,
+  isBlocking: (tile: Tile) => boolean,
+): Int32Array {
   const distances = new Int32Array(size * size).fill(-1);
-  const start = startY * size + startX;
-  const queue = [start];
-  distances[start] = 0;
+  const queue = [...starts];
+  for (const start of queue) distances[start] = 0;
   for (const current of queue) {
     const x = current % size;
     const next = (distances[current] ?? 0) + 1;
     const visit = (index: number): void => {
-      if (distances[index] !== -1 || blocksWalking(tiles[index] as Tile)) return;
+      if (distances[index] !== -1 || isBlocking(tiles[index] as Tile)) return;
       distances[index] = next;
       queue.push(index);
     };

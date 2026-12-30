@@ -1,27 +1,20 @@
 import "./online/subprotocols.ts";
 
 import { Game, Scale, WEBGL } from "phaser";
+import { Hud } from "./match/Hud.ts";
 import { MatchScene, type MatchSceneData } from "./match/MatchScene.ts";
 import { connectToMatch, type MatchConnection } from "./online/connect.ts";
 import { createLobby, LobbyProblem } from "./online/lobby.ts";
+import { find } from "./page.ts";
 import { palette } from "./palette.ts";
-
-function find<T extends HTMLElement>(id: string, kind: new () => T): T {
-  const element = document.getElementById(id);
-  if (element instanceof kind) return element;
-  throw new Error(`The page has no ${id}`);
-}
 
 const menu = find("menu", HTMLElement);
 const joinForm = find("join", HTMLFormElement);
 const codeBox = find("code", HTMLInputElement);
 const createButton = find("create", HTMLButtonElement);
 const message = find("message", HTMLElement);
-const hud = find("hud", HTMLElement);
-const shownCode = find("shown-code", HTMLElement);
-const playerCount = find("player-count", HTMLElement);
-const connection = find("connection", HTMLElement);
 const minimap = find("minimap", HTMLCanvasElement);
+const hud = new Hud();
 
 let game: Game | undefined;
 
@@ -42,23 +35,10 @@ async function play(getCode: () => Promise<string>): Promise<void> {
 
 function showMatch(code: string, room: MatchConnection): void {
   menu.hidden = true;
-  hud.hidden = false;
   message.textContent = "";
-  shownCode.textContent = code;
   history.replaceState(null, "", `#${code}`);
 
-  const showCount = (): void => {
-    const count = room.state.playerCount;
-    playerCount.textContent = count === 1 ? "Just you so far" : `${count} players here`;
-  };
-  showCount();
-  room.onStateChange(showCount);
-  room.onDrop(() => {
-    connection.textContent = "Connection lost. Reconnecting…";
-  });
-  room.onReconnect(() => {
-    connection.textContent = "";
-  });
+  hud.show(code, room);
   room.onLeave(() => showMenu("You left the match, or it ended."));
 
   game = new Game({
@@ -77,8 +57,7 @@ function showMatch(code: string, room: MatchConnection): void {
 function showMenu(text: string): void {
   game?.destroy(true);
   game = undefined;
-  connection.textContent = "";
-  hud.hidden = true;
+  hud.hide();
   menu.hidden = false;
   message.textContent = text;
 }

@@ -19,7 +19,7 @@
     "@types/node": "^22.20.8"
   },
   "exports": {
-    "./ticket": "./src/ticket.ts",
-    "./start-message": "./src/startMessage.ts"
+    "./ticket": "./src/connection/ticket.ts",
+    "./start-message": "./src/hosting/startMessage.ts"
   }
 }
