@@ -28,6 +28,12 @@ test("the menu still works when what goes behind it can't be drawn", async ({ pa
   await expect(page.getByLabel("Or join with a code")).toBeEditable();
 });
 
+test("a link with a broken code still opens a menu you can use", async ({ page }) => {
+  await page.goto("/#50%");
+  await expect(page.getByRole("button", { name: "Create a match" })).toBeVisible();
+  await expect(page.getByLabel("Or join with a code")).toHaveValue("");
+});
+
 test("when a match ends, the menu comes back and the keyboard is yours again", async ({
   browser,
 }) => {

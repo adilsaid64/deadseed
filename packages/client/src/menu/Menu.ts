@@ -35,8 +35,7 @@ export class Menu {
   async open(): Promise<void> {
     this.show("");
     await this.#account.resume();
-    // A shared link has the code after a #.
-    this.#codeBox.value = decodeURIComponent(location.hash.slice(1));
+    this.#codeBox.value = codeInLink();
     await this.#showWhatTheyCanDo();
   }
 
@@ -75,4 +74,9 @@ export class Menu {
     this.#createButton.hidden = !canPlay;
     this.#joinForm.hidden = !canPlay;
   }
+}
+
+/** A shared link has the code after a #. Anything that can't be a code is ignored. */
+function codeInLink(): string {
+  return /^#([A-Za-z0-9]+)$/.exec(location.hash)?.[1] ?? "";
 }

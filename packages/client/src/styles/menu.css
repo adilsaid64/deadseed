@@ -1,6 +1,5 @@
 /* The menu is laid out round #stage, so moving that moves the survivor drawn behind it. */
 #menu:not([hidden]) {
-  --shade: 10 15 14;
   position: fixed;
   inset: 0;
   display: grid;

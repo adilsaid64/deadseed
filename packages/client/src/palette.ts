@@ -15,7 +15,10 @@ export interface BiomeColours {
   readonly flowers: readonly Rgb[];
 }
 
-/** Every colour drawn in the game. The menu's colours are in styles/base.css. */
+/**
+ * Every colour drawn in the game. The page's own are in styles/base.css, which has the same cream
+ * (`strap` and `bone`) and near-black (`offMap`), so change those together.
+ */
 export const palette = {
   offMap: "#0a0f0e",
   night: "rgba(8, 16, 30, 0.72)",

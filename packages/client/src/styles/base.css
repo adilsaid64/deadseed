@@ -1,7 +1,9 @@
 :root {
   color-scheme: dark;
-  --background: #141d1a;
+  /* The same near-black and cream as in palette.ts, so change them together. */
+  --shade: 10 15 14;
   --light: #efe8d4;
+  --background: #141d1a;
   --dim: #b9bfae;
   --danger: #e8472f;
   --good: #a9c653;
