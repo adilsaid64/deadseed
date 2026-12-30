@@ -1,19 +1,21 @@
 import {
+  Condition,
   createRandom,
+  Gun,
   hashText,
   isBlocked,
   type PlayerInput,
   packTiles,
-  stepPlayer,
   Tile,
   type Tile as TileType,
+  takeTurn,
   unpackTiles,
 } from "@deadseed/shared";
 import { expect, test } from "vitest";
 import { BIOMES } from "./biomes.ts";
+import { blocksWalking, distancesFrom } from "./distances.ts";
 import { generateMap } from "./generateMap.ts";
 import { spawnPoint } from "./spawnPoint.ts";
-import { blocksWalking, walkingDistances } from "./walkingDistances.ts";
 
 /** Fingerprints made by running the prototype's own generator in deadseed.html. */
 const PROTOTYPE_MAPS = [
@@ -80,7 +82,7 @@ test("1,000 maps can each be walked around, and come out the same twice", () => 
     const map = generateMap(`map-${number}`);
     expect(generateMap(`map-${number}`).tiles).toEqual(map.tiles);
 
-    const distances = walkingDistances(map, map.size / 2, map.size / 2);
+    const distances = distancesFrom(map, [((map.size + 1) * map.size) / 2], blocksWalking);
     const open = map.tiles.reduce((n, tile) => n + (blocksWalking(tile as TileType) ? 0 : 1), 0);
     const reachable = distances.reduce((count, distance) => count + (distance >= 0 ? 1 : 0), 0);
     expect(reachable / open, `map-${number}`).toBeGreaterThanOrEqual(0.8);
@@ -113,12 +115,18 @@ test("nobody ends up inside a wall, whatever they press", () => {
       headingY: 0,
       dashTicksLeft: 0,
       dashCooldownTicks: 0,
+      shotCooldownTicks: 0,
+      gun: Gun.Pistol,
+      shots: 0,
+      condition: Condition.Up,
     };
     expect(isBlocked(map, body.x, body.y)).toBe(false);
-    let input: PlayerInput = { moveX: 0, moveY: 0, aim: 0, dash: false };
+    let input: PlayerInput = { moveX: 0, moveY: 0, aim: 0, dash: false, shoot: false };
     for (let tick = 0; tick < 1500; tick++) {
-      if (tick % 20 === 0) input = { moveX: choose(), moveY: choose(), aim: 0, dash: true };
-      stepPlayer(body, input, map);
+      if (tick % 20 === 0) {
+        input = { moveX: choose(), moveY: choose(), aim: 0, dash: true, shoot: false };
+      }
+      takeTurn(body, input, map);
       expect(isBlocked(map, body.x, body.y)).toBe(false);
     }
   }

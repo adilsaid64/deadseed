@@ -133,3 +133,35 @@ dd {
   border: 3px solid var(--light);
   border-radius: 4px;
 }
+#health-box {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  width: min(240px, 50vw);
+}
+#health-track {
+  height: 12px;
+  margin-top: 4px;
+  border: 2px solid var(--light);
+  border-radius: 4px;
+  background: var(--box);
+}
+#health-bar {
+  height: 100%;
+  background: var(--danger);
+  transition: width 0.15s;
+}
+#hurt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse, transparent 45%, rgb(232 71 47 / 55%));
+}
+#died:not([hidden]) {
+  position: absolute;
+  inset: 32% 16px auto;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+}

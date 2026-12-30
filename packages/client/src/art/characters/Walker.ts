@@ -1,10 +1,9 @@
 import type { GameObjects, Scene } from "phaser";
 import { palette } from "../../palette.ts";
 import { fillOval } from "../canvas.ts";
-import { drawBody } from "./body.ts";
 import type { Figure } from "./Figure.ts";
-import type { Look } from "./look.ts";
-import { newOwnPart, newSharedPart } from "./parts.ts";
+import type { Outfit } from "./Outfit.ts";
+import { newPart } from "./parts.ts";
 
 const STRIDES_PER_PIXEL = 0.06;
 
@@ -16,14 +15,14 @@ export class Walker implements Figure {
   readonly #body: GameObjects.Image;
   #stride = 0;
 
-  constructor(scene: Scene, id: string, look: Look) {
-    this.below = newSharedPart(scene, "shadow", (pen) =>
+  constructor(scene: Scene, outfit: Outfit) {
+    this.below = newPart(scene, "everyone/shadow", (pen) =>
       fillOval(pen, palette.shadow, 0, 0, 14),
     ).setPosition(4, 5);
     const boot = (): GameObjects.Image =>
-      newSharedPart(scene, "boot", (pen) => fillOval(pen, palette.person.boots, 0, 0, 6, 4));
+      newPart(scene, "everyone/boot", (pen) => fillOval(pen, palette.person.boots, 0, 0, 6, 4));
     this.#boots = [boot().setY(-6), boot().setY(6)];
-    this.#body = newOwnPart(scene, id, "body", (pen) => drawBody(pen, look));
+    this.#body = newPart(scene, `${outfit.key}/body`, outfit.drawBody);
     this.turning = scene.add.container(0, 0, [...this.#boots, this.#body]);
   }
 

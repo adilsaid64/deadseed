@@ -5,6 +5,8 @@ import type { Cameras } from "phaser";
 const LOOK_AHEAD = 0.12;
 /** Higher catches up with the player sooner. */
 const CATCH_UP_PER_MS = 0.009;
+/** Any further behind than this, and it jumps there instead. */
+const FURTHEST_BEHIND = 700;
 /** Big and small windows show about the same amount of the world, within these limits. */
 const ZOOM = { least: 0.62, most: 1.7, windowSizeForNormal: 800 };
 
@@ -22,7 +24,9 @@ export class FollowCamera {
   }
 
   follow(target: Point, mouse: Point, elapsedMs: number): void {
-    this.#moveTowards(target, mouse, 1 - Math.exp(-elapsedMs * CATCH_UP_PER_MS));
+    const { x, y } = this.#camera.midPoint;
+    const isFar = Math.hypot(target.x - x, target.y - y) > FURTHEST_BEHIND;
+    this.#moveTowards(target, mouse, isFar ? 1 : 1 - Math.exp(-elapsedMs * CATCH_UP_PER_MS));
   }
 
   #moveTowards(target: Point, mouse: Point, share: number): void {

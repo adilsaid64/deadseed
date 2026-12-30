@@ -4,6 +4,9 @@ interface Debug {
   sessionId: string;
   self: { x: number; y: number; aim: number; coat: number };
   visible: { x: number; y: number; coat: number }[];
+  zombies: { x: number; y: number; isDead: boolean; hits: number }[];
+  shots: number;
+  health: number;
   drift: number;
   fps: number;
 }
@@ -243,4 +246,46 @@ test("a match that refuses you, or goes quiet, says so instead of hanging", asyn
       timeout: longestMs,
     });
   }
+});
+
+test("zombies find you, and holding the trigger kills them", async ({ browser }) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create a match" }).click();
+  await waitForMatch(player);
+  await expect(page.locator("#health")).toHaveText("100");
+
+  // Looks all round until one is in view, then keeps the mouse on it.
+  await page.evaluate(() => {
+    const game = window as unknown as { deadseed: Debug };
+    const lookAround = (): void => {
+      const { self, zombies } = game.deadseed;
+      const target = zombies.find(({ isDead }) => !isDead);
+      const aim = target
+        ? Math.atan2(target.y - self.y, target.x - self.x)
+        : performance.now() / 700;
+      const clientX = window.innerWidth / 2 + Math.cos(aim) * 220;
+      const clientY = window.innerHeight / 2 + Math.sin(aim) * 220;
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX, clientY }));
+      requestAnimationFrame(lookAround);
+    };
+    lookAround();
+  });
+  const living = async (): Promise<number> =>
+    (await debug(page)).zombies.filter(({ isDead }) => !isDead).length;
+  const dead = async (): Promise<number> =>
+    (await debug(page)).zombies.filter(({ isDead }) => isDead).length;
+  await expect.poll(living, { timeout: 25_000 }).toBeGreaterThan(0);
+  await page.screenshot({ path: "test-results/zombie.png" });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerdown", { button: 0 })));
+  await expect.poll(dead, { timeout: 10_000, intervals: [50] }).toBeGreaterThan(0);
+  await page.screenshot({ path: "test-results/shot.png" });
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", { button: 0 })));
+
+  const { shots, drift } = await debug(page);
+  console.log({ shots, drift });
+  expect(shots).toBeGreaterThanOrEqual(3);
+  expect(player.errors).toEqual([]);
 });

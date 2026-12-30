@@ -9,8 +9,8 @@ import {
   tuning,
 } from "@deadseed/shared";
 import { BIOMES, type Biome } from "./biomes.ts";
+import { blocksWalking, distancesFrom } from "./distances.ts";
 import { layeredNoise } from "./layeredNoise.ts";
-import { blocksWalking, walkingDistances } from "./walkingDistances.ts";
 
 interface GeneratedMap extends GameMap {
   readonly name: string;
@@ -170,7 +170,7 @@ function growBorder(grid: TileGrid): void {
 
 function isWellConnected(grid: TileGrid): boolean {
   const middle = grid.size / 2;
-  const distances = walkingDistances(grid, middle, middle);
+  const distances = distancesFrom(grid, [middle * grid.size + middle], blocksWalking);
   let open = 0;
   let reachable = 0;
   grid.tiles.forEach((tile, index) => {

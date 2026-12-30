@@ -1,7 +1,11 @@
-import { type SchemaType, schema, t } from "@colyseus/schema";
+import { type FieldBuilder, type SchemaType, schema, t } from "@colyseus/schema";
+import type { Condition, Gun, ZombieKind } from "./kinds.ts";
 
 /** Marks fields that only the player they belong to is sent. */
 export const OWNER_ONLY = 1;
+
+/** A number that can only be one of a few. */
+const oneOf = <T extends number>(): FieldBuilder<T> => t.uint8() as unknown as FieldBuilder<T>;
 
 export const MoveInput = schema(
   {
@@ -9,6 +13,7 @@ export const MoveInput = schema(
     moveY: t.int8(),
     aim: t.float64(),
     dash: t.boolean(),
+    shoot: t.boolean(),
   },
   "MoveInput",
 );
@@ -22,14 +27,36 @@ export const PlayerState = schema(
     aim: t.float64(),
     /** Which coat they wear, from 0. No two people in a match share one. */
     coat: t.uint8(),
+    condition: oneOf<Condition>(),
+    gun: oneOf<Gun>(),
+    /** A count, so browsers know when to draw a new one. */
+    shots: t.uint8(),
+    health: t.uint8().view(OWNER_ONLY),
     headingX: t.float64().view(OWNER_ONLY),
     headingY: t.float64().view(OWNER_ONLY),
     dashTicksLeft: t.uint8().view(OWNER_ONLY),
     dashCooldownTicks: t.uint8().view(OWNER_ONLY),
+    shotCooldownTicks: t.uint8().view(OWNER_ONLY),
   },
   "PlayerState",
 );
 export type PlayerState = SchemaType<typeof PlayerState>;
+
+/** Smaller numbers than a player's, because there are many more of them and nobody predicts them. */
+export const ZombieState = schema(
+  {
+    x: t.float32(),
+    y: t.float32(),
+    aim: t.float32(),
+    kind: oneOf<ZombieKind>(),
+    /** The dead stay where they fell for a while. */
+    condition: oneOf<Condition>(),
+    /** A count, so browsers know when to flash it. */
+    hits: t.uint8(),
+  },
+  "ZombieState",
+);
+export type ZombieState = SchemaType<typeof ZombieState>;
 
 /** The finished map. Sent once, when someone joins. */
 export const MapState = schema(
@@ -45,12 +72,13 @@ export const MapState = schema(
 );
 export type MapState = SchemaType<typeof MapState>;
 
-/** Everyone in the match is sent these, except `players`, which only holds who each can see. */
+/** Everyone is sent these, except `players` and `zombies`, which only hold what each can see. */
 export const MatchState = schema(
   {
     map: t.ref(MapState),
     playerCount: t.uint8(),
     players: t.map(PlayerState).view(),
+    zombies: t.map(ZombieState).view(),
   },
   "MatchState",
 );
