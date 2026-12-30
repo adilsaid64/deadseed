@@ -1,0 +1,81 @@
+#hands {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  translate: -50%;
+}
+#bag {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#bag button {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 2px solid var(--box-edge);
+  background: rgb(var(--shade) / 70%);
+  font-size: 13px;
+}
+#bag button[aria-pressed="true"] {
+  border-color: var(--light);
+  background: rgb(75 97 86 / 70%);
+}
+#bag canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#bag button.out-of-ammo canvas {
+  opacity: 0.4;
+}
+#bag kbd,
+#bag span {
+  position: absolute;
+  font: inherit;
+  line-height: 1;
+}
+#bag kbd {
+  top: 4px;
+  left: 5px;
+  color: var(--dim);
+}
+#bag span {
+  right: 5px;
+  bottom: 4px;
+}
+#bag .out-of-ammo span {
+  color: var(--danger-bright);
+}
+#pick-up {
+  min-height: 36px;
+  background: rgb(var(--shade) / 80%);
+  font-size: 15px;
+  white-space: nowrap;
+}
+#pick-up kbd {
+  margin-right: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--light);
+  border-radius: 4px;
+  font: inherit;
+}
+#healing {
+  width: 160px;
+  height: 10px;
+  border: 2px solid var(--light);
+  border-radius: 4px;
+  background: var(--box);
+}
+#healing div {
+  width: calc(var(--done) * 100%);
+  height: 100%;
+  background: var(--good);
+}

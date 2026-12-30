@@ -12,8 +12,8 @@ interface Arm {
   readonly hand: readonly [x: number, y: number, radius: number];
 }
 
-/** One arm reaches forward along the gun, and the other steadies it. */
-const HOLDING_GUN: readonly Arm[] = [
+/** Both hands are forward, on whatever they are holding. */
+const HOLDING: readonly Arm[] = [
   { shoulder: [1, -11], wrist: [13, 0], hand: [13, 1, 3] },
   { shoulder: [1, 11], wrist: [9, 5], hand: [9, 5, 2.6] },
 ];
@@ -22,12 +22,6 @@ const ARM_WIDTH = 6;
 
 /** Facing right, which is an aim of 0. */
 export function drawBody(pen: CanvasRenderingContext2D, look: Look): void {
-  const colours = palette.person;
-  pen.fillStyle = colours.gun;
-  pen.fillRect(9, 1, 13, 5);
-  pen.fillStyle = colours.gunShine;
-  pen.fillRect(9, 1, 13, 2);
-
   drawBag(pen, look, "under");
   drawCoat(pen, look.coat, look.pattern, look.patternSeed);
   if (look.isPatched) {
@@ -37,7 +31,7 @@ export function drawBody(pen: CanvasRenderingContext2D, look: Look): void {
   drawBag(pen, look, "over");
   drawStraps(pen, look.straps);
 
-  drawArms(pen, look, HOLDING_GUN);
+  drawArms(pen, look, HOLDING);
   if (look.scarf) {
     fillOval(pen, css(look.scarf), 0, 0, 7.4);
     pen.fillStyle = css(brighten(look.scarf, 0.8));

@@ -2,6 +2,7 @@
 export const Depth = {
   Ground: 0,
   Stains: 1,
+  Items: 5,
   People: 10,
   Drops: 15,
   Trees: 20,

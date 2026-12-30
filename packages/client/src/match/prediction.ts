@@ -7,7 +7,7 @@ import {
   takeTurn,
   type Viewer,
 } from "@deadseed/shared";
-import { MoveInput, type PlayerState } from "@deadseed/shared/messages";
+import { InputState, type PlayerState } from "@deadseed/shared/messages";
 import type { MatchConnection } from "../online/connect.ts";
 
 /** Other players are drawn this far in the past, so there is always a next place to move to. */
@@ -26,8 +26,10 @@ const PREDICTED = [
   "dashTicksLeft",
   "dashCooldownTicks",
   "shotCooldownTicks",
-  "gun",
+  "slot",
+  "holding",
   "shots",
+  "ammoFired",
   "condition",
 ] as const satisfies readonly (keyof PlayerBody)[];
 
@@ -40,11 +42,11 @@ export function startPrediction(room: MatchConnection, own: PlayerState, map: Ga
     predict.attachAll(group, { mode: "lerp", fields: ["x", "y"], snap: JUMP });
     predict.attachAll(group, { mode: "lerp", fields: ["aim"], angle: true });
   }
-  const input = room.input({ type: MoveInput });
+  const input = room.input({ type: InputState });
   const self = predict.reconciler(own, {
     input,
     step: (_context, body, command) => {
-      takeTurn(body, command, map);
+      takeTurn(body, command, map, own);
     },
     fields: PREDICTED,
     snap: JUMP,

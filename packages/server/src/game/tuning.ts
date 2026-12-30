@@ -1,4 +1,13 @@
-import { Gun, TICKS_PER_SECOND, ZombieKind } from "@deadseed/shared";
+import {
+  BuildingKind,
+  type Gun,
+  type Healer,
+  Item,
+  type RealItem,
+  TICKS_PER_SECOND,
+  ZombieKind,
+} from "@deadseed/shared";
+import type { Range } from "./random.ts";
 
 /** Numbers that only the server needs. Browsers never see these. Distances are in world pixels. */
 
@@ -20,7 +29,82 @@ export const survival = {
   safeTicksAfterReturning: 2 * TICKS_PER_SECOND,
 } as const;
 
-export const gunDamage: Readonly<Record<Gun, number>> = { [Gun.Pistol]: 19 };
+/** For each pellet. */
+export const gunDamage: Readonly<Record<Gun, number>> = {
+  [Item.Pistol]: 19,
+  [Item.Shotgun]: 12,
+  [Item.Rifle]: 22,
+};
+
+/** How much health each one gives back. */
+export const healing: Readonly<Record<Healer, number>> = {
+  [Item.Medkit]: 60,
+};
+
+export const loot = {
+  /** Things that come back do so after this, once nobody is looking. */
+  ticksToRefill: 90 * TICKS_PER_SECOND,
+  /** How far things land from whoever dropped them. */
+  dropsWithin: 26,
+} as const;
+
+/** How each item lies around in buildings. Things that get used up come back. */
+export const finds: Readonly<Record<RealItem, { count: number; comesBack: boolean }>> = {
+  [Item.Pistol]: { count: 1, comesBack: false },
+  [Item.Shotgun]: { count: 1, comesBack: false },
+  [Item.Rifle]: { count: 1, comesBack: false },
+  [Item.Medkit]: { count: 1, comesBack: true },
+  [Item.Ammo]: { count: 20, comesBack: true },
+};
+
+/** What can be found in one kind of building. */
+interface Stock {
+  /** Always there, so it is worth going to look. */
+  readonly mustHave: readonly RealItem[];
+  /** The rest is picked from these. Being here more than once makes one more common. */
+  readonly mayHave: readonly RealItem[];
+  /** How many more, at least and at most. */
+  readonly extra: Range;
+}
+
+/** Every kind must be here, or it is a type error. */
+export const stocks: Readonly<Record<BuildingKind, Stock>> = {
+  [BuildingKind.Hospital]: {
+    mustHave: [Item.Medkit, Item.Medkit, Item.Medkit],
+    mayHave: [Item.Medkit, Item.Ammo],
+    extra: [0, 2],
+  },
+  [BuildingKind.Armoury]: {
+    mustHave: [Item.Shotgun, Item.Rifle, Item.Ammo, Item.Ammo],
+    mayHave: [Item.Shotgun, Item.Rifle, Item.Ammo],
+    extra: [0, 2],
+  },
+  [BuildingKind.Garage]: {
+    mustHave: [Item.Shotgun],
+    mayHave: [Item.Ammo, Item.Medkit],
+    extra: [1, 2],
+  },
+  [BuildingKind.RadioTower]: {
+    mustHave: [Item.Rifle],
+    mayHave: [Item.Ammo, Item.Medkit],
+    extra: [0, 2],
+  },
+  [BuildingKind.House]: {
+    mustHave: [],
+    mayHave: [Item.Ammo, Item.Ammo, Item.Medkit, Item.Shotgun],
+    extra: [0, 2],
+  },
+  [BuildingKind.Shop]: {
+    mustHave: [Item.Ammo],
+    mayHave: [Item.Ammo, Item.Medkit],
+    extra: [0, 2],
+  },
+  [BuildingKind.Warehouse]: {
+    mustHave: [Item.Ammo],
+    mayHave: [Item.Ammo, Item.Ammo, Item.Rifle, Item.Medkit],
+    extra: [0, 2],
+  },
+};
 
 export const zombieKinds = {
   [ZombieKind.Walker]: {

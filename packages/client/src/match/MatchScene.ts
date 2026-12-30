@@ -2,9 +2,12 @@ import {
   Condition,
   canDash,
   type GameMap,
-  type Gun,
+  type Item,
+  isGun,
+  nextPickUp,
+  type PlayerBody,
   type Point,
-  traceShot,
+  traceShots,
   tuning,
   turnTowards,
   type Viewer,
@@ -15,6 +18,7 @@ import { Blood, type BloodOwner } from "../art/Blood.ts";
 import { Character } from "../art/characters/Character.ts";
 import { postureAt } from "../art/characters/posture.ts";
 import { Gunfire } from "../art/Gunfire.ts";
+import { muzzleAt } from "../art/items/itemArt.ts";
 import { Minimap } from "../art/Minimap.ts";
 import { Night } from "../art/Night.ts";
 import { lookOf } from "../art/people/look.ts";
@@ -25,10 +29,14 @@ import { readMap } from "../online/readMap.ts";
 import { Depth } from "../scene/Depth.ts";
 import { drawWorld } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
+import { BagBar } from "./BagBar.ts";
 import { Counter } from "./Counter.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
 import { Controls } from "./controls/Controls.ts";
 import { exposeToTests } from "./exposeToTests.ts";
+import { GroundItems } from "./GroundItems.ts";
+import { HealingBar } from "./HealingBar.ts";
+import { PickUpButton } from "./PickUpButton.ts";
 import { type Prediction, startPrediction } from "./prediction.ts";
 
 /** Trees this close to you turn see-through, so they never hide you from yourself. */
@@ -55,6 +63,10 @@ export class MatchScene extends Scene {
   #zombiesInView: Seen<ZombieState>[] = [];
   #gunfire!: Gunfire;
   #blood!: Blood;
+  #groundItems!: GroundItems;
+  readonly #bagBar = new BagBar();
+  readonly #pickUpButton = new PickUpButton();
+  readonly #healingBar = new HealingBar();
   /** What the server says about you. */
   #own!: PlayerState;
   #self!: Character;
@@ -86,7 +98,7 @@ export class MatchScene extends Scene {
       watches: [
         {
           count: ({ shots }) => shots,
-          show: (shooter) => this.#showShot(shooter, shooter.being.gun),
+          show: (shooter) => this.#showShot(shooter, shooter.being.holding),
         },
         {
           count: ({ hits }) => hits,
@@ -107,6 +119,7 @@ export class MatchScene extends Scene {
         },
       ],
     });
+    this.#groundItems = new GroundItems(this, map, room.state.groundItems);
     this.#night = new Night(this, this.#map, Depth.Night);
     this.#minimap = new Minimap(minimap, this.#map);
 
@@ -122,19 +135,21 @@ export class MatchScene extends Scene {
 
     const position = this.#prediction.self();
     const body = this.#prediction.selfNow();
-    const { shots, gun, condition } = body;
+    const { shots, holding, condition } = body;
     this.#controls.showDash(canDash(body, this.#map));
     const { sessionId } = this.#room;
     const self = { ...position, aim: this.#aim, coat: this.#own.coat, id: sessionId };
     const posture = postureAt(this.#map, position, condition);
-    this.#self.place({ ...self, posture }, elapsedMs);
+    this.#self.place({ ...self, posture, holding }, elapsedMs);
     this.#camera.follow(self, this.#controls.lookAhead(), elapsedMs);
     this.#thinTreesAbove(self);
+    const items = this.#groundItems.draw(self, elapsedMs);
+    this.#showHands(self, body);
     this.#zombiesInView = this.#zombies.draw(self, elapsedMs);
     const visible = this.#others
       .draw(self, elapsedMs)
       .map(({ x, y, being }) => ({ x, y, coat: being.coat }));
-    if (this.#shots.hasMoved(shots)) this.#showShot(self, gun);
+    if (this.#shots.hasMoved(shots)) this.#showShot(self, holding);
     if (this.#hits.hasMoved(this.#own.hits)) {
       this.#showHurt("person", { ...self, being: this.#own }, this.#self);
     }
@@ -150,6 +165,7 @@ export class MatchScene extends Scene {
         own: this.#own,
         people: visible,
         zombies: this.#zombiesInView,
+        items,
         bloodDrops: this.#blood.dropsInAir,
         prediction: this.#prediction,
         map: this.#map,
@@ -158,12 +174,27 @@ export class MatchScene extends Scene {
     }
   }
 
+  /** What you carry, and what you can do with it. */
+  #showHands(self: Viewer, { condition, slot, holding, ammoFired }: Readonly<PlayerBody>): void {
+    const { bag, ammoGained, healingTicks } = this.#own;
+    const carrier = { bag, slot, holding, ammoGained, ammoFired };
+    this.#bagBar.show(carrier);
+    this.#healingBar.show(healingTicks, holding);
+    const person = { ...carrier, condition, x: self.x, y: self.y, aim: self.aim };
+    const next = nextPickUp(this.#map, person, this.#room.state.groundItems);
+    this.#pickUpButton.show(next, holding);
+  }
+
   /** Only what it looks like. The server decides what was really hit. */
-  #showShot(shooter: Viewer, gun: Gun): void {
+  #showShot(shooter: Viewer, gun: Item): void {
+    // They may have swapped it for something else already.
+    if (!isGun(gun)) return;
     const targets = this.#zombiesInView
       .filter(({ being }) => being.condition === Condition.Up)
       .map(({ x, y, being }) => ({ x, y, hitRadius: tuning.zombies[being.kind].hitRadius }));
-    this.#gunfire.add(shooter, traceShot(this.#map, shooter, gun, targets).distance);
+    for (const { aim, distance } of traceShots(this.#map, shooter, gun, targets)) {
+      this.#gunfire.add({ x: shooter.x, y: shooter.y, aim }, distance, muzzleAt[gun]);
+    }
   }
 
   #showHurt(

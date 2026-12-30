@@ -1,5 +1,6 @@
-import type { PlayerInput, Point } from "@deadseed/shared";
-import type { Device } from "./Device.ts";
+import type { Point } from "@deadseed/shared";
+import type { Actions, Device } from "./Device.ts";
+import type { Hands } from "./Hands.ts";
 
 const LEFT = ["KeyA", "ArrowLeft"];
 const RIGHT = ["KeyD", "ArrowRight"];
@@ -15,28 +16,31 @@ export class KeyboardAndMouse implements Device {
   readonly #held = new Set<string>();
   #wantsDash = false;
   #isTriggerHeld = false;
-  #wantsShot = false;
+  #wantsToUse = false;
+  readonly #hands: Hands;
 
-  constructor(signal: AbortSignal) {
+  constructor(signal: AbortSignal, hands: Hands) {
+    this.#hands = hands;
     window.addEventListener("keydown", (event) => this.#press(event), { signal });
     window.addEventListener("keyup", (event) => this.#held.delete(event.code), { signal });
     window.addEventListener("pointerdown", (event) => this.#pullTrigger(event), { signal });
+    window.addEventListener("wheel", (event) => this.#scroll(event), { signal, passive: true });
     window.addEventListener("pointermove", (event) => this.#moveMouse(event), { signal });
     for (const ending of ["pointerup", "pointercancel"] as const) {
       window.addEventListener(ending, (event) => this.#releaseTrigger(event), { signal });
     }
   }
 
-  read(): Omit<PlayerInput, "aim"> {
+  read(): Actions {
     const dash = this.#wantsDash;
-    const shoot = this.#wantsShot || this.#isTriggerHeld;
+    const use = this.#wantsToUse || this.#isTriggerHeld;
     this.#wantsDash = false;
-    this.#wantsShot = false;
+    this.#wantsToUse = false;
     return {
       moveX: this.#direction(LEFT, RIGHT),
       moveY: this.#direction(UP, DOWN),
       dash,
-      shoot,
+      use,
     };
   }
 
@@ -55,14 +59,26 @@ export class KeyboardAndMouse implements Device {
     this.#held.clear();
     this.#isTriggerHeld = false;
     this.#wantsDash = false;
-    this.#wantsShot = false;
+    this.#wantsToUse = false;
   }
 
   #press(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey) return;
     if (event.code === "Space" || event.code.startsWith("Arrow")) event.preventDefault();
     if (event.code === "Space" && !event.repeat) this.#wantsDash = true;
+    if (!event.repeat) this.#reachForBag(event.code);
     this.#held.add(event.code);
+  }
+
+  #reachForBag(code: string): void {
+    const digit = /^Digit([1-9])$/.exec(code)?.[1];
+    if (digit) this.#hands.choose(Number(digit) - 1);
+    else if (code === "KeyE") this.#hands.pickUp();
+    else if (code === "KeyG") this.#hands.drop();
+  }
+
+  #scroll({ deltaY }: WheelEvent): void {
+    if (deltaY !== 0) this.#hands.chooseNext(deltaY > 0 ? 1 : -1);
   }
 
   #moveMouse({ pointerType, clientX, clientY }: PointerEvent): void {
@@ -73,7 +89,7 @@ export class KeyboardAndMouse implements Device {
   #pullTrigger({ pointerType, button }: PointerEvent): void {
     if (pointerType === "touch" || button !== 0) return;
     this.#isTriggerHeld = true;
-    this.#wantsShot = true;
+    this.#wantsToUse = true;
   }
 
   #releaseTrigger({ pointerType }: PointerEvent): void {

@@ -6,9 +6,9 @@ import {
   Tile,
   type TileGrid,
 } from "@deadseed/shared";
+import { between } from "../../random.ts";
 import { contains, fill, getTile, grown, setTile, tilesIn } from "../grid.ts";
 import { type Plan, plans } from "./plans.ts";
-import { between } from "./random.ts";
 
 /** Along its shorter side. */
 const SMALLEST_ROOM = 3;

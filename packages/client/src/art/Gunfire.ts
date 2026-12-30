@@ -3,12 +3,12 @@ import type { GameObjects, Scene } from "phaser";
 import { palette } from "../palette.ts";
 
 const LASTS_MS = 70;
-/** From the middle of whoever fired to the end of their gun. */
-const TO_MUZZLE = 23;
 
 interface Shot {
   readonly from: Viewer;
   readonly distance: number;
+  /** From the middle of whoever fired to the end of their gun. */
+  readonly toMuzzle: number;
   age: number;
 }
 
@@ -21,8 +21,8 @@ export class Gunfire {
     this.#pen = scene.add.graphics().setDepth(depth);
   }
 
-  add(from: Viewer, distance: number): void {
-    this.#shots.push({ from, distance, age: 0 });
+  add(from: Viewer, distance: number, toMuzzle: number): void {
+    this.#shots.push({ from, distance, toMuzzle, age: 0 });
   }
 
   draw(elapsedMs: number): void {
@@ -35,21 +35,21 @@ export class Gunfire {
     }
   }
 
-  #drawShot({ from, distance, age }: Shot): void {
+  #drawShot({ from, distance, toMuzzle, age }: Shot): void {
     const strength = 1 - age / LASTS_MS;
     const at = (along: number): [number, number] => [
       from.x + Math.cos(from.aim) * along,
       from.y + Math.sin(from.aim) * along,
     ];
-    if (distance > TO_MUZZLE) {
+    if (distance > toMuzzle) {
       this.#pen.lineStyle(2, palette.gunfire.streak, strength * 0.7);
-      this.#pen.lineBetween(...at(TO_MUZZLE), ...at(distance));
+      this.#pen.lineBetween(...at(toMuzzle), ...at(distance));
       this.#pen.fillStyle(palette.gunfire.streak, strength);
       this.#pen.fillCircle(...at(distance), 3);
     }
     this.#pen.fillStyle(palette.gunfire.flash, strength * 0.5);
-    this.#pen.fillCircle(...at(TO_MUZZLE + 4), 9);
+    this.#pen.fillCircle(...at(toMuzzle + 4), 9);
     this.#pen.fillStyle(palette.gunfire.streak, strength);
-    this.#pen.fillCircle(...at(TO_MUZZLE + 2), 4);
+    this.#pen.fillCircle(...at(toMuzzle + 2), 4);
   }
 }

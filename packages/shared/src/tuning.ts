@@ -1,4 +1,4 @@
-import { Condition, Gun, ZombieKind } from "./kinds.ts";
+import { Condition, Item, type RealItem, ZombieKind } from "./kinds.ts";
 
 /** Numbers that shape how the game plays. Distances are in world pixels, angles in radians. */
 
@@ -35,14 +35,15 @@ export const player = {
     walking: {
       speedPerSecond: 182,
       canDash: true,
-      canShoot: true,
+      canUseItems: true,
       /** A torch: 110 degrees in total, so half that each side of where the player faces. */
       sight: { range: 640, halfAngle: (55 * Math.PI) / 180 },
     },
     swimming: {
       speedPerSecond: 95,
       canDash: false,
-      canShoot: false,
+      /** They can still pick up and drop, or whatever sank with someone would be lost. */
+      canUseItems: false,
       /** Torches don't work in water. Only what is close, but all the way round. */
       sight: { range: 150, halfAngle: Math.PI },
     },
@@ -59,14 +60,68 @@ export const dash = {
   cooldownInTicks: 48,
 } as const;
 
-/** How much each one hurts is a secret, kept in the server's tuning. */
-export const guns = {
-  [Gun.Pistol]: {
+export const bag = {
+  /** Everything takes up one place, however much ammo it is. */
+  places: 5,
+  mostAmmo: 60,
+  /** How close something on the ground has to be to pick it up. */
+  reach: 52,
+} as const;
+
+/** What using an item does, and the numbers that needs. */
+type ItemRules =
+  | {
+      readonly use: "shoot";
+      readonly ticksBetweenShots: number;
+      readonly range: number;
+      readonly needsAmmo: boolean;
+      /** Each one flies separately, spread evenly across this angle. */
+      readonly pellets: number;
+      readonly spread: number;
+    }
+  | {
+      readonly use: "heal";
+      /** How long it takes, if nothing bites you. */
+      readonly ticksToUse: number;
+    }
+  | { readonly use: "nothing" };
+
+/**
+ * Every item must be here and say what it does. How much each one hurts or heals is a secret, kept
+ * in the server's tuning.
+ */
+export const items = {
+  /** Weak, but it never runs out, so nobody is ever helpless. */
+  [Item.Pistol]: {
+    use: "shoot",
     /** About 0.23 seconds. */
     ticksBetweenShots: 7,
     range: 700,
+    needsAmmo: false,
+    pellets: 1,
+    spread: 0,
   },
-} as const satisfies Record<Gun, object>;
+  /** Clears whatever is right in front of you, slowly. */
+  [Item.Shotgun]: {
+    use: "shoot",
+    ticksBetweenShots: 24,
+    range: 300,
+    needsAmmo: true,
+    pellets: 7,
+    spread: (24 * Math.PI) / 180,
+  },
+  [Item.Rifle]: {
+    use: "shoot",
+    ticksBetweenShots: 4,
+    range: 900,
+    needsAmmo: true,
+    pellets: 1,
+    spread: 0,
+  },
+  [Item.Medkit]: { use: "heal", ticksToUse: 2 * TICKS_PER_SECOND },
+  /** The guns that need it take it straight from your bag. */
+  [Item.Ammo]: { use: "nothing" },
+} as const satisfies Record<RealItem, ItemRules>;
 
 /** Only what browsers need for drawing. How they behave is a secret, kept in the server's tuning. */
 export const zombies = {

@@ -28,6 +28,10 @@ export class Life {
     return this.#health;
   }
 
+  get isFull(): boolean {
+    return this.#health === this.#mostHealth;
+  }
+
   get isOver(): boolean {
     return this.#state.condition === Condition.Dead;
   }
@@ -39,6 +43,11 @@ export class Life {
 
   countTick(): void {
     if (this.isOver) this.#ticksDead++;
+  }
+
+  gain(health: number): void {
+    if (this.isOver) return;
+    this.#health = Math.min(this.#mostHealth, this.#health + health);
   }
 
   lose(damage: number): void {

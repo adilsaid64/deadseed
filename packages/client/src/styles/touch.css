@@ -1,12 +1,38 @@
 #touch-controls {
   display: none;
 }
+/* Upright there is no room for the bag between the thumbs, so they go above it. */
+#hud {
+  --above-bag: 0px;
+}
+@media (orientation: portrait) {
+  #hud {
+    --above-bag: 50px;
+  }
+  /* Between the thumbs and the middle of the screen. */
+  #hud.touch #pick-up {
+    margin-bottom: 220px;
+  }
+}
 /* The bottom corners are for thumbs, so health moves up out of the way. */
 #hud.touch {
   user-select: none;
   -webkit-touch-callout: none;
   #touch-controls {
     display: contents;
+  }
+  #bag button,
+  #pick-up {
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #bag button {
+    width: 46px;
+    height: 46px;
+  }
+  /* There are no keys to press. */
+  kbd {
+    display: none;
   }
   #health-box {
     top: calc(var(--top) + 84px);
@@ -20,7 +46,7 @@
 }
 .stick {
   position: absolute;
-  bottom: calc(var(--bottom) + 16px);
+  bottom: calc(var(--bottom) + var(--above-bag) + 16px);
   display: grid;
   place-items: center;
   width: 120px;
@@ -55,7 +81,7 @@
 #dash {
   position: absolute;
   right: calc(var(--right) + 38px);
-  bottom: calc(var(--bottom) + 152px);
+  bottom: calc(var(--bottom) + var(--above-bag) + 152px);
   width: 68px;
   height: 68px;
   padding: 0;

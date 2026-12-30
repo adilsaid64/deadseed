@@ -1,5 +1,13 @@
-import { type FieldBuilder, type SchemaType, schema, t } from "@colyseus/schema";
-import type { BuildingKind, Condition, Facing, FurnitureKind, Gun, ZombieKind } from "./kinds.ts";
+import { type ArraySchema, type FieldBuilder, type SchemaType, schema, t } from "@colyseus/schema";
+import type {
+  BuildingKind,
+  Condition,
+  Facing,
+  FurnitureKind,
+  Item,
+  RealItem,
+  ZombieKind,
+} from "./kinds.ts";
 
 /** Marks fields that only the player they belong to is sent. */
 export const OWNER_ONLY = 1;
@@ -7,17 +15,25 @@ export const OWNER_ONLY = 1;
 /** A number that can only be one of a few. */
 const oneOf = <T extends number>(): FieldBuilder<T> => t.uint8() as unknown as FieldBuilder<T>;
 
-export const MoveInput = schema(
+/** A list of them. */
+const listOf = <T extends number>(): FieldBuilder<ArraySchema<T>> =>
+  t.array("uint8") as unknown as FieldBuilder<ArraySchema<T>>;
+
+/** What a player wants to do in one tick. */
+export const InputState = schema(
   {
     moveX: t.int8(),
     moveY: t.int8(),
     aim: t.float64(),
     dash: t.boolean(),
-    shoot: t.boolean(),
+    use: t.boolean(),
+    slot: t.uint8(),
+    pickUp: t.boolean(),
+    drop: t.boolean(),
   },
-  "MoveInput",
+  "InputState",
 );
-export type MoveInput = SchemaType<typeof MoveInput>;
+export type InputState = SchemaType<typeof InputState>;
 
 /** Full-size numbers, so the browser's prediction and the server agree exactly. */
 export const PlayerState = schema(
@@ -28,7 +44,8 @@ export const PlayerState = schema(
     /** Which coat they wear, from 0. No two people in a match share one. */
     coat: t.uint8(),
     condition: oneOf<Condition>(),
-    gun: oneOf<Gun>(),
+    /** All that others are told about what you carry. */
+    holding: oneOf<Item>(),
     /** A count, so browsers know when to draw a new one. */
     shots: t.uint8(),
     /** A count, so browsers know when to show them being hurt. */
@@ -39,6 +56,12 @@ export const PlayerState = schema(
     dashTicksLeft: t.uint8().view(OWNER_ONLY),
     dashCooldownTicks: t.uint8().view(OWNER_ONLY),
     shotCooldownTicks: t.uint8().view(OWNER_ONLY),
+    slot: t.uint8().view(OWNER_ONLY),
+    bag: listOf<Item>().view(OWNER_ONLY),
+    ammoGained: t.uint16().view(OWNER_ONLY),
+    ammoFired: t.uint16().view(OWNER_ONLY),
+    /** How long they have been healing themselves. */
+    healingTicks: t.uint8().view(OWNER_ONLY),
   },
   "PlayerState",
 );
@@ -59,6 +82,19 @@ export const ZombieState = schema(
   "ZombieState",
 );
 export type ZombieState = SchemaType<typeof ZombieState>;
+
+/** Something lying on the ground. */
+export const GroundItemState = schema(
+  {
+    x: t.float32(),
+    y: t.float32(),
+    item: oneOf<RealItem>(),
+    /** How many rounds, for ammo. Otherwise 1. */
+    count: t.uint8(),
+  },
+  "GroundItemState",
+);
+export type GroundItemState = SchemaType<typeof GroundItemState>;
 
 /** Where something stands, in tiles. A world can be more than 255 across. */
 const area = { x: t.uint16(), y: t.uint16(), width: t.uint8(), height: t.uint8() };
@@ -86,13 +122,14 @@ export const MapState = schema(
 );
 export type MapState = SchemaType<typeof MapState>;
 
-/** Everyone is sent these, except `players` and `zombies`, which only hold what each can see. */
+/** Everyone is sent these, except the last three, which only hold what each can see. */
 export const MatchState = schema(
   {
     map: t.ref(MapState),
     playerCount: t.uint8(),
     players: t.map(PlayerState).view(),
     zombies: t.map(ZombieState).view(),
+    groundItems: t.map(GroundItemState).view(),
   },
   "MatchState",
 );

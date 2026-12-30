@@ -10,13 +10,11 @@ import {
 } from "@deadseed/shared";
 import { MatchState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
-import { Survivor } from "../Survivor.ts";
+import { personAt } from "../testing.ts";
 import { horde, zombieKinds } from "../tuning.ts";
 import { generateMap } from "../world/generateMap.ts";
 import { spawnPoint } from "../world/spawnPoint.ts";
 import { Horde } from "./Horde.ts";
-
-const personAt = (x: number, y: number): Survivor => new Survivor({ x, y, coat: 0 });
 
 function startHorde(map: GameMap, seed = 1, mostAlive = 60) {
   const { zombies } = new MatchState();

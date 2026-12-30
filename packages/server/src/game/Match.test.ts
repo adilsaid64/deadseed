@@ -1,9 +1,8 @@
-import { Condition, createRandom, Gun, type PlayerInput, tuning } from "@deadseed/shared";
+import { Condition, createRandom, Item, type PlayerInput, tuning } from "@deadseed/shared";
 import { expect, test } from "vitest";
 import { Match } from "./Match.ts";
+import { still } from "./testing.ts";
 import { gunDamage, zombieKinds } from "./tuning.ts";
-
-const still: PlayerInput = { moveX: 0, moveY: 0, aim: 0, dash: false, shoot: false };
 
 /** A match with no network. Everyone sees zombies exactly where they are. */
 function startMatch(nextInput: (match: Match, id: string) => PlayerInput, secretSeed = 1): Match {
@@ -33,7 +32,7 @@ function defend(match: Match, id: string): PlayerInput {
     .sort((a, b) => a.distance - b.distance);
   if (!nearest) return still;
   const aim = Math.atan2(nearest.y - self.y, nearest.x - self.x);
-  return { ...still, aim, shoot: nearest.distance < 200 };
+  return { ...still, aim, use: nearest.distance < 200 };
 }
 
 test("someone who shoots back outlives someone who doesn't", () => {
@@ -61,7 +60,7 @@ test("a zombie takes as many shots as its health needs", () => {
     ({ condition }) => condition === Condition.Dead,
   );
   if (!dead) throw new Error("No zombie died");
-  expect(dead.hits).toBe(Math.ceil(zombieKinds[dead.kind].health / gunDamage[Gun.Pistol]));
+  expect(dead.hits).toBe(Math.ceil(zombieKinds[dead.kind].health / gunDamage[Item.Pistol]));
   expect(player.shots).toBeGreaterThanOrEqual(dead.hits);
 });
 
@@ -74,7 +73,10 @@ test("the same inputs always play out the same way, including dying and coming b
       moveX: direction(),
       moveY: direction(),
       dash: random() < 0.02,
-      shoot: random() < 0.1,
+      use: random() < 0.1,
+      slot: Math.floor(random() * 5),
+      pickUp: random() < 0.1,
+      drop: random() < 0.02,
     }));
     const players = ["one", "two", "three"].map((id) => match.join(id));
     const history: number[] = [];
@@ -101,4 +103,27 @@ test("people come and go", () => {
   expect([match.isEmpty, match.hasStarted, match.state.playerCount]).toEqual([false, true, 1]);
   match.leave("one");
   expect([match.isEmpty, match.hasStarted, match.state.playerCount]).toEqual([true, true, 0]);
+});
+
+test("what someone carried stays behind when they leave", () => {
+  const match = startMatch(() => still);
+  const player = match.join("one");
+  const before = match.state.groundItems.size;
+  player.bag[1] = Item.Rifle;
+  match.leave("one");
+  expect(match.state.groundItems.size).toBe(before + 1);
+});
+
+test("someone's bag lands where they die, once", () => {
+  const match = startMatch(() => still);
+  const player = match.join("one");
+  const rifles = (): number =>
+    [...match.state.groundItems.values()].filter(({ item }) => item === Item.Rifle).length;
+  const before = rifles();
+  player.bag[1] = Item.Rifle;
+  while (player.condition === Condition.Up) match.step();
+  expect(rifles()).toBe(before + 1);
+  expect([...player.bag].every((item) => item === Item.Nothing)).toBe(true);
+  for (let tick = 0; tick < 60; tick++) match.step();
+  expect(rifles()).toBe(before + 1);
 });

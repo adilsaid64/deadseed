@@ -1,10 +1,33 @@
-import { Condition, Gun } from "../kinds.ts";
+import { Condition, Item } from "../kinds.ts";
 import { Tile, type TileGrid } from "../world/tiles.ts";
-import type { PlayerBody, PlayerInput } from "./player.ts";
+import type { Gun } from "./items.ts";
+import type { Carried, PlayerBody, PlayerInput } from "./player.ts";
+import { takeTurn } from "./turn.ts";
 
 /** Things the rules' tests share. */
 
-export const still: PlayerInput = { moveX: 0, moveY: 0, aim: 0, dash: false, shoot: false };
+export const still: PlayerInput = {
+  moveX: 0,
+  moveY: 0,
+  aim: 0,
+  dash: false,
+  use: false,
+  slot: 0,
+  pickUp: false,
+  drop: false,
+};
+
+const justAPistol: Carried = { bag: [Item.Pistol], ammoGained: 0 };
+
+/** One turn for someone who carries what everyone starts with. */
+export function act(
+  body: PlayerBody,
+  input: PlayerInput,
+  map: TileGrid,
+  carried: Carried = justAPistol,
+): Gun | undefined {
+  return takeTurn(body, input, map, carried);
+}
 
 export function openField(): TileGrid {
   return { size: 40, tiles: new Uint8Array(40 * 40) };
@@ -20,8 +43,10 @@ export function bodyAt(x: number, y: number): PlayerBody {
     dashTicksLeft: 0,
     dashCooldownTicks: 0,
     shotCooldownTicks: 0,
-    gun: Gun.Pistol,
+    slot: 0,
+    holding: Item.Pistol,
     shots: 0,
+    ammoFired: 0,
     condition: Condition.Up,
   };
 }
