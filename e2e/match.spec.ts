@@ -257,6 +257,31 @@ test("a waiting room keeps AWS awake, and doesn't need the first host to start",
   expect(second.errors).toEqual([]);
 });
 
+test("on a computer you can zoom without shooting, and it is remembered", async ({ browser }) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  await createMatch(player);
+  const { zoom } = await debug(page);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.keyboard.press("Equal");
+  await expect.poll(async () => (await debug(page)).zoom / zoom).toBeCloseTo(1.5);
+  // The space bar is still for dashing.
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await debug(page)).dashCooldownTicks).toBeGreaterThan(0);
+  const { shots, zoom: closer } = await debug(page);
+  expect(shots).toBe(0);
+  expect(closer / zoom).toBeCloseTo(1.5);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Join" }).click();
+  await waitForMatch(player);
+  await expect.poll(async () => (await debug(page)).zoom / zoom).toBeCloseTo(1.5);
+  // As far out as it goes.
+  for (let press = 0; press < 6; press++) await page.keyboard.press("Minus");
+  await expect.poll(async () => (await debug(page)).zoom / zoom).toBeCloseTo(0.8);
+  expect(player.errors).toEqual([]);
+});
+
 test("a made-up code gets a clear answer", async ({ page }) => {
   await page.goto("/#ZZZZZ");
   await page.getByRole("button", { name: "Join" }).click();

@@ -16,6 +16,7 @@ import { drawWorld } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
 import { Controls } from "./controls/Controls.ts";
+import { Zoom } from "./controls/Zoom.ts";
 import { exposeToTests } from "./exposeToTests.ts";
 import { Fight } from "./Fight.ts";
 import { GroundItems } from "./GroundItems.ts";
@@ -58,7 +59,11 @@ export class MatchScene extends Scene {
     this.#map = readMap(room.state.map);
     this.#prediction = startPrediction(room, self.player, this.#map);
     this.#controls = new Controls();
-    this.events.once("destroy", () => this.#controls.stop());
+    const zoom = new Zoom();
+    this.events.once("destroy", () => {
+      this.#controls.stop();
+      zoom.stop();
+    });
 
     this.#trees = drawWorld(this, this.#map);
     this.#you = new You({
@@ -77,7 +82,7 @@ export class MatchScene extends Scene {
     this.#minimap = new Minimap(minimap, this.#map);
 
     const width = this.#map.size * tuning.world.tileSize;
-    this.#camera = new FollowCamera(this.cameras.main, width);
+    this.#camera = new FollowCamera(this.cameras.main, width, () => zoom.closeness);
     this.#camera.jumpTo(this.#you.seen, this.#controls.lookAhead());
   }
 
@@ -109,6 +114,7 @@ export class MatchScene extends Scene {
         bloodDrops: this.#fight.bloodDrops,
         prediction: this.#prediction,
         map: this.#map,
+        zoom: this.cameras.main.zoom,
         fps: this.game.loop.actualFps,
       });
     }

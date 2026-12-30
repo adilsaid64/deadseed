@@ -15,6 +15,7 @@ interface Inside {
   readonly bloodDrops: number;
   readonly prediction: Prediction;
   readonly map: GameMap;
+  readonly zoom: number;
   readonly fps: number;
 }
 

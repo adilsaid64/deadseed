@@ -15,6 +15,7 @@ export interface Debug {
   health: number;
   dashCooldownTicks: number;
   drift: number;
+  zoom: number;
   fps: number;
 }
 

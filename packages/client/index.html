@@ -54,6 +54,7 @@
         <div><dt>1–5</dt><dd>choose an item</dd></div>
         <div><dt>E</dt><dd>take</dd></div>
         <div><dt>G</dt><dd>drop</dd></div>
+        <div><dt>− +</dt><dd>zoom</dd></div>
       </dl>
       <dl class="controls for-touch">
         <div><dt>Left thumb</dt><dd>move</dd></div>
@@ -101,7 +102,13 @@
         <div id="player-count"></div>
         <div id="connection" role="status"></div>
       </div>
-      <canvas id="minimap" width="128" height="128" aria-label="Map"></canvas>
+      <div id="map-corner">
+        <fieldset id="zoom" aria-label="Zoom">
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+        </fieldset>
+        <canvas id="minimap" width="128" height="128" aria-label="Map"></canvas>
+      </div>
       <div id="health-box">
         <div>Health <strong id="health"></strong></div>
         <div id="health-track"><div id="health-bar"></div></div>

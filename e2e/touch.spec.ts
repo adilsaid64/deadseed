@@ -35,6 +35,19 @@ for (const [held, viewport] of [
     expect((minimap?.x ?? 0) + (minimap?.width ?? 0)).toBe(viewport.width - 16);
     await page.screenshot({ path: `test-results/phone-${held}.png` });
 
+    // Phones start closer in than a computer would. The buttons do nothing else, and are remembered.
+    const zoomIn = page.getByRole("button", { name: "Zoom in" });
+    const zoomOut = page.getByRole("button", { name: "Zoom out" });
+    for (const button of [zoomIn, zoomOut]) await expect(button).toBeInViewport({ ratio: 1 });
+    const { zoom, shots: shotsBefore } = await debug(page);
+    await zoomIn.tap();
+    await expect.poll(async () => (await debug(page)).zoom / zoom).toBeCloseTo(1.5 / 1.25);
+    expect(await page.evaluate(() => localStorage.getItem("zoom"))).toBe("1.5");
+    await page.screenshot({ path: `test-results/phone-${held}-closer.png` });
+    await zoomOut.tap();
+    await expect.poll(async () => (await debug(page)).zoom).toBeCloseTo(zoom);
+    expect((await debug(page)).shots).toBe(shotsBefore);
+
     const [y, leftX, rightX] = [viewport.height - 120, 90, viewport.width - 90];
     const left: Thumb = { id: 1, x: leftX, y };
     const right: Thumb = { id: 2, x: rightX, y };
