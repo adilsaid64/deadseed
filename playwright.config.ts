@@ -18,7 +18,8 @@ export default defineConfig({
   webServer: [
     {
       command: "pnpm --filter @deadseed/lobby exec tsx src/local/main.ts",
-      env: { LOBBY_PORT: String(LOBBY_PORT), ADDED_DELAY_MS: "100", MOST_MATCHES: "16" },
+      // Finished matches wait a while for their players to come back, so there is room for every test.
+      env: { LOBBY_PORT: String(LOBBY_PORT), ADDED_DELAY_MS: "100", MOST_MATCHES: "32" },
       port: LOBBY_PORT,
     },
     {

@@ -11,9 +11,16 @@ const ZOOM = { least: 0.62, most: 1.7, windowSizeForNormal: 800 };
 /** Glides after the player, looking a little ahead. */
 export class FollowCamera {
   readonly #camera: Cameras.Scene2D.Camera;
+  readonly #closeness: () => number;
 
-  constructor(camera: Cameras.Scene2D.Camera, worldWidth: number) {
+  /** Closeness is how much closer than usual to be, for players who want to choose. */
+  constructor(
+    camera: Cameras.Scene2D.Camera,
+    worldWidth: number,
+    closeness: () => number = () => 1,
+  ) {
     this.#camera = camera;
+    this.#closeness = closeness;
     camera.setBounds(0, 0, worldWidth, worldWidth);
   }
 
@@ -37,7 +44,7 @@ export class FollowCamera {
     const camera = this.#camera;
     const { width, height, midPoint } = camera;
     const zoom = Math.sqrt(width * height) / ZOOM.windowSizeForNormal;
-    camera.setZoom(Math.max(ZOOM.least, Math.min(ZOOM.most, zoom)));
+    camera.setZoom(Math.max(ZOOM.least, Math.min(ZOOM.most, zoom)) * this.#closeness());
     const lookX = lookAhead.x / camera.zoom;
     const lookY = lookAhead.y / camera.zoom;
     camera.centerOn(

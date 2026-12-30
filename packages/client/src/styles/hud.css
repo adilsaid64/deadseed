@@ -19,6 +19,30 @@
   color: var(--danger);
   font-weight: 700;
 }
+#map-corner {
+  display: flex;
+  gap: 8px;
+}
+/* Beside the map, because on a phone held sideways the dash button is just below it. */
+#zoom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#zoom button {
+  width: 44px;
+  padding: 0;
+  background: rgb(var(--shade) / 70%);
+  font-size: 22px;
+  pointer-events: auto;
+  touch-action: none;
+}
+#zoom button[aria-disabled="true"] {
+  opacity: 0.4;
+}
 #minimap {
   width: 132px;
   height: 132px;
