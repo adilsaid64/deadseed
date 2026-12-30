@@ -43,7 +43,10 @@ export async function joinLobby(code: string): Promise<ReadyReply> {
 async function ask<Reply>(path: string): Promise<Reply> {
   const headers = await signIn.headers();
   const response = await fetch(path, { method: "POST", headers }).catch(() => undefined);
-  if (response?.status === 401) throw new LobbyProblem("Sign in again to keep playing.");
+  if (response?.status === 401) {
+    await signIn.forget();
+    throw new LobbyProblem("Sign in again to keep playing.");
+  }
   if (!response?.ok) throw new LobbyProblem("Can't reach the game right now. Try again.");
   return (await response.json()) as Reply;
 }

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type WebSocketRoute } from "@playwright/test";
+import { createMatch, openGame } from "./players.ts";
 
 test("the menu fits a phone held either way", async ({ browser }) => {
   for (const viewport of [
@@ -25,4 +26,29 @@ test("the menu still works when what goes behind it can't be drawn", async ({ pa
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Create a match" })).toBeVisible();
   await expect(page.getByLabel("Or join with a code")).toBeEditable();
+});
+
+test("when a match ends, the menu comes back and the keyboard is yours again", async ({
+  browser,
+}) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  let connection: WebSocketRoute | undefined;
+  await page.routeWebSocket(/sessionId/, (socket) => {
+    connection = socket;
+    socket.connectToServer();
+  });
+  await createMatch(player);
+  // What the server sends when it closes a match.
+  await connection?.close({ code: 4000 });
+
+  const codeBox = page.getByLabel("Or join with a code");
+  await expect(page.getByText("You left the match, or it ended.")).toBeVisible();
+  await expect(page.locator("#game canvas")).toHaveCount(1);
+  await codeBox.fill("AC");
+  await codeBox.press("ArrowLeft");
+  await codeBox.pressSequentially("B");
+  await expect(codeBox).toHaveValue("ABC");
+  expect(player.errors).toEqual([]);
+  await page.context().close();
 });

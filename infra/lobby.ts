@@ -12,7 +12,7 @@ interface Settings {
 
 /** Creates matches and lets signed-in players into them. */
 export function createLobby({ router, signIn, matchServer, limits }: Settings): void {
-  const { executionRole, image, logs } = matchServer;
+  const { connectors, executionRole, image, logs } = matchServer;
 
   const table = new sst.aws.Dynamo("Lobbies", {
     fields: { id: "string" },
@@ -31,6 +31,8 @@ export function createLobby({ router, signIn, matchServer, limits }: Settings): 
       MATCH_IMAGE: image.imageArn,
       MATCH_ROLE: executionRole.arn,
       MATCH_LOG_GROUP: logs.name,
+      MATCH_INGRESS: connectors.ingress,
+      MATCH_EGRESS: connectors.egress,
       MOST_MATCHES: String(limits.mostMatches),
       MOST_MINUTES: String(limits.mostMinutes),
     },
@@ -46,7 +48,12 @@ export function createLobby({ router, signIn, matchServer, limits }: Settings): 
         resources: [table.arn],
       },
       {
-        actions: ["lambda:RunMicrovm", "lambda:GetMicrovm", "lambda:CreateMicrovmAuthToken"],
+        actions: [
+          "lambda:RunMicrovm",
+          "lambda:GetMicrovm",
+          "lambda:CreateMicrovmAuthToken",
+          "lambda:TerminateMicrovm",
+        ],
         resources: [image.imageArn],
       },
       { actions: ["lambda:PassNetworkConnector"], resources: ["*"] },

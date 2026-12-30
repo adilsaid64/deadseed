@@ -23,6 +23,7 @@ const MOST_COVERED = 0.6;
 
 /** The game's name, in the same chunky squares as its ground. Half is bleeding, half is growing. */
 export function paintTitle(canvas: HTMLCanvasElement, seed: number): void {
+  const { blood, leaf } = palette.title;
   const letters = [...DEAD, ...SEED];
   canvas.width = (letters.length * (LETTER.width + LETTER.gap) - LETTER.gap) * BLOCK;
   canvas.height = (ABOVE + LETTER.height + BELOW) * BLOCK;
@@ -35,7 +36,11 @@ export function paintTitle(canvas: HTMLCanvasElement, seed: number): void {
     LETTERS[letter].forEach((row, y) => {
       [...row].forEach((mark, x) => {
         if (mark !== "#") return;
-        const colour = isDead ? bloodied(y, random) : mossy(y, random);
+        const fromTop = y / (LETTER.height - 1);
+        // Soaked from the bottom, or overgrown from the top.
+        const colour = isDead
+          ? coveredBone(blood, fromTop, random)
+          : coveredBone(leaf, 1 - fromTop, random);
         paintBlock(pen, colour, left + x, ABOVE + y);
         if (isDead && y === LETTER.height - 1) drip(pen, random, left + x);
         if (!isDead && y === 0) sprout(pen, random, left + x);
@@ -44,18 +49,10 @@ export function paintTitle(canvas: HTMLCanvasElement, seed: number): void {
   });
 }
 
-/** Soaked at the bottom, clean at the top. */
-function bloodied(y: number, random: Random): Rgb {
-  const isSoaked = random() < MOST_COVERED * (y / (LETTER.height - 1)) ** 3;
-  const { bone, blood } = palette.title;
-  return brighten(isSoaked ? blood : bone, 0.86 + random() * 0.14);
-}
-
-/** Overgrown at the top, clean at the bottom. */
-function mossy(y: number, random: Random): Rgb {
-  const isOvergrown = random() < MOST_COVERED * (1 - y / (LETTER.height - 1)) ** 3;
-  const { bone, leaf } = palette.title;
-  return brighten(isOvergrown ? leaf : bone, 0.86 + random() * 0.14);
+/** A block of bone, more likely to be covered in blood or moss the nearer it is to that end. */
+function coveredBone(cover: Rgb, nearness: number, random: Random): Rgb {
+  const isCovered = random() < MOST_COVERED * nearness ** 3;
+  return brighten(isCovered ? cover : palette.title.bone, 0.86 + random() * 0.14);
 }
 
 function drip(pen: CanvasRenderingContext2D, random: Random, x: number): void {

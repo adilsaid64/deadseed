@@ -14,6 +14,7 @@ function lobbyOn(host: MatchHost, store = new MemoryLobbyStore(2)): LobbyService
 function fakeHost(changes: Partial<MatchHost> = {}): MatchHost {
   return {
     start: async () => "match",
+    stop: async () => {},
     state: async () => "ready",
     reach: async () => ({ address: "http://match.test", headers: { token: "t" }, protocols: [] }),
     ...changes,
@@ -70,6 +71,22 @@ test("a match that fails to start doesn't use up a place", async () => {
   const lobby = lobbyOn(fakeHost({ start }), new MemoryLobbyStore(1));
   await expect(lobby.create("ann")).rejects.toThrow("Not today");
   start.mockResolvedValue("match");
+  expect((await lobby.create("ann")).status).toBe("created");
+});
+
+test("a match whose lobby can't be saved is stopped before its place is given away", async () => {
+  const steps: string[] = [];
+  const store = new MemoryLobbyStore(1);
+  vi.spyOn(store, "setMatch").mockRejectedValueOnce(new Error("Not saved"));
+  const remove = store.remove.bind(store);
+  vi.spyOn(store, "remove").mockImplementation(async (code) => {
+    steps.push("free the place");
+    await remove(code);
+  });
+  const stop = async (matchId: string): Promise<void> => void steps.push(`stop ${matchId}`);
+  const lobby = lobbyOn(fakeHost({ stop }), store);
+  await expect(lobby.create("ann")).rejects.toThrow("Not saved");
+  expect(steps).toEqual(["stop match", "free the place"]);
   expect((await lobby.create("ann")).status).toBe("created");
 });
 

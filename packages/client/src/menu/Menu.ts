@@ -1,8 +1,8 @@
 import { paintTitle } from "../art/title.ts";
 import { connectToMatch, type MatchConnection } from "../online/connect.ts";
 import { createLobby, LobbyProblem } from "../online/lobby.ts";
-import { signIn } from "../online/signIn.ts";
 import { find } from "../page.ts";
+import { Account } from "./Account.ts";
 import { Backdrop } from "./Backdrop.ts";
 
 type OnMatch = (code: string, room: MatchConnection) => void;
@@ -15,10 +15,11 @@ export class Menu {
   readonly #joinForm = find("join", HTMLFormElement);
   readonly #codeBox = find("code", HTMLInputElement);
   readonly #createButton = find("create", HTMLButtonElement);
-  readonly #signInButton = find("sign-in", HTMLButtonElement);
-  readonly #signOutButton = find("sign-out", HTMLButtonElement);
   readonly #message = find("message", HTMLElement);
   readonly #backdrop = new Backdrop();
+  readonly #account = new Account((problem) => {
+    this.#message.textContent = problem;
+  });
 
   /** Calls back once someone has joined a match. */
   constructor(onMatch: OnMatch) {
@@ -28,19 +29,12 @@ export class Menu {
       event.preventDefault();
       void this.#play(async () => this.#codeBox.value.trim().toUpperCase());
     });
-    this.#signInButton.addEventListener("click", () => void this.#goTo(signIn.start));
-    this.#signOutButton.addEventListener("click", () => void this.#goTo(signIn.end));
   }
 
   /** For when the page first loads. */
   async open(): Promise<void> {
     this.show("");
-    try {
-      await signIn.resume();
-    } catch (error) {
-      console.error(error);
-      this.#message.textContent = "Couldn't sign you in. Try again.";
-    }
+    await this.#account.resume();
     // A shared link has the code after a #.
     this.#codeBox.value = decodeURIComponent(location.hash.slice(1));
     await this.#showWhatTheyCanDo();
@@ -77,20 +71,8 @@ export class Menu {
   }
 
   async #showWhatTheyCanDo(): Promise<void> {
-    const isSignedIn = await signIn.isSignedIn();
-    this.#signInButton.hidden = isSignedIn;
-    this.#createButton.hidden = !isSignedIn;
-    this.#joinForm.hidden = !isSignedIn;
-    this.#signOutButton.hidden = !(signIn.isNeeded && isSignedIn);
-  }
-
-  /** Leaves for another page, unless it can't be reached. */
-  async #goTo(leave: () => Promise<void>): Promise<void> {
-    try {
-      await leave();
-    } catch (error) {
-      console.error(error);
-      this.#message.textContent = "Can't reach the sign-in page right now. Try again.";
-    }
+    const canPlay = await this.#account.refresh();
+    this.#createButton.hidden = !canPlay;
+    this.#joinForm.hidden = !canPlay;
   }
 }

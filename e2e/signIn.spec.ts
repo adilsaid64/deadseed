@@ -81,8 +81,10 @@ test("on AWS you sign in first, and still have the code you were sent", async ({
   status = 401;
   await create.click();
   await expect(page.getByText("Sign in again to keep playing.")).toBeVisible();
+  await expect(create).toBeHidden();
 
-  await page.reload();
+  await page.getByRole("button", { name: "Sign in to play" }).click();
+  await page.getByRole("link", { name: "Continue" }).click();
   await expect(create).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText("Signed out")).toBeVisible();

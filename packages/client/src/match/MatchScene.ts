@@ -113,7 +113,7 @@ export class MatchScene extends Scene {
     const width = this.#map.size * tuning.world.tileSize;
     this.#camera = new FollowCamera(this.cameras.main, width);
     this.#camera.jumpTo(this.#prediction.self(), this.#controls.lookAhead());
-    this.events.once("shutdown", () => this.#controls.stop());
+    this.events.once("destroy", () => this.#controls.stop());
   }
 
   override update(_time: number, elapsedMs: number): void {

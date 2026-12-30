@@ -4,22 +4,32 @@ import {
   type LambdaMicrovmsClient,
   ResourceNotFoundException,
   RunMicrovmCommand,
+  TerminateMicrovmCommand,
 } from "@aws-sdk/client-lambda-microvms";
 import { ports } from "@deadseed/server/ports";
 import type { MatchAddress, MatchHost } from "../MatchHost.ts";
 
 interface Settings {
   readonly client: LambdaMicrovmsClient;
-  readonly region: string;
   readonly image: string;
   /** What the match server itself may do on AWS. */
   readonly executionRole: string;
   readonly logGroup: string;
+  /** The ways that requests get into a match, and out of it. */
+  readonly connectors: { readonly ingress: string; readonly egress: string };
   /** AWS shuts a match down after this, whatever it is doing. */
   readonly mostMinutes: number;
 }
 
 const TOKEN_HEADER = "X-aws-proxy-auth";
+/** A match shuts itself down once it is empty. This catches any that couldn't. */
+const IDLE_POLICY = {
+  /** A match hears from its players many times a second, so this long means nobody is there. */
+  maxIdleDurationSeconds: 5 * 60,
+  /** AWS pauses it first. It never comes back, so this is only the wait until it is gone. */
+  suspendedDurationSeconds: 60,
+  autoResumeEnabled: false,
+};
 
 /** Runs each match in its own AWS MicroVM. */
 export class MicrovmMatchHost implements MatchHost {
@@ -30,28 +40,29 @@ export class MicrovmMatchHost implements MatchHost {
   }
 
   async start(startMessage: string): Promise<string> {
-    const { client, executionRole, image, logGroup, mostMinutes, region } = this.#settings;
-    const connector = (name: string): string =>
-      `arn:aws:lambda:${region}:aws:network-connector:aws-network-connector:${name}`;
+    const { client, connectors, executionRole, image, logGroup, mostMinutes } = this.#settings;
     const { microvmId } = await client.send(
       new RunMicrovmCommand({
         imageIdentifier: image,
         executionRoleArn: executionRole,
         runHookPayload: startMessage,
         maximumDurationInSeconds: mostMinutes * 60,
-        // A match shuts itself down once it is empty. This catches any that couldn't.
-        idlePolicy: {
-          maxIdleDurationSeconds: 300,
-          suspendedDurationSeconds: 60,
-          autoResumeEnabled: false,
-        },
-        ingressNetworkConnectors: [connector("HTTP_INGRESS")],
-        egressNetworkConnectors: [connector("INTERNET_EGRESS")],
+        idlePolicy: IDLE_POLICY,
+        ingressNetworkConnectors: [connectors.ingress],
+        egressNetworkConnectors: [connectors.egress],
         logging: { cloudWatch: { logGroup } },
       }),
     );
     if (!microvmId) throw new Error("AWS started a match without saying which");
     return microvmId;
+  }
+
+  async stop(matchId: string): Promise<void> {
+    try {
+      await this.#settings.client.send(new TerminateMicrovmCommand({ microvmIdentifier: matchId }));
+    } catch (error) {
+      if (!(error instanceof ResourceNotFoundException)) throw error;
+    }
   }
 
   async state(matchId: string): ReturnType<MatchHost["state"]> {

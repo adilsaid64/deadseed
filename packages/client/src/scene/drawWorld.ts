@@ -6,7 +6,6 @@ import { Depth } from "./Depth.ts";
 
 /** Draws everything on a map that never moves. Returns the trees. */
 export function drawWorld(scene: Scene, map: GameMap): GameObjects.Image[] {
-  paintGround(scene, "ground", map);
-  scene.add.image(0, 0, "ground").setOrigin(0).setDepth(Depth.Ground);
+  paintGround(scene, map).setDepth(Depth.Ground);
   return plantTrees(scene, map).map((tree) => tree.setDepth(Depth.Trees));
 }

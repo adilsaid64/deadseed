@@ -31,15 +31,25 @@ export class LobbyService {
     const lobby = await this.#addLobby(owner, ticketSecret);
     if (lobby.status !== "created") return lobby;
 
-    const { host, store } = this.#settings;
     try {
-      const matchId = await host.start(JSON.stringify({ ticketSecret } satisfies StartMessage));
-      await store.setMatch(lobby.code, matchId);
+      await this.#startMatch(lobby.code, ticketSecret);
     } catch (error) {
-      await store.remove(lobby.code);
+      await this.#settings.store.remove(lobby.code);
       throw error;
     }
     return lobby;
+  }
+
+  async #startMatch(code: string, ticketSecret: string): Promise<void> {
+    const { host, store } = this.#settings;
+    const matchId = await host.start(JSON.stringify({ ticketSecret } satisfies StartMessage));
+    try {
+      await store.setMatch(code, matchId);
+    } catch (error) {
+      // Nobody could ever find this match, and it would keep running without counting as a place.
+      await host.stop(matchId);
+      throw error;
+    }
   }
 
   /** Comes before starting the match, so nothing is ever started that the limits don't allow. */
