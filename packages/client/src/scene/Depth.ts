@@ -1,0 +1,10 @@
+/** What is drawn on top of what. */
+export const Depth = {
+  Ground: 0,
+  Stains: 1,
+  People: 10,
+  Drops: 15,
+  Trees: 20,
+  Night: 30,
+  Gunfire: 40,
+} as const;

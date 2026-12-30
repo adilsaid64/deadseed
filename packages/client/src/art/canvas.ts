@@ -1,13 +1,12 @@
 import type { Scene, Textures } from "phaser";
 
-/** Makes a blank texture to draw on, replacing any left over from an earlier match. */
+/** Makes a blank texture to draw on. Each needs its own key. */
 export function newCanvas(
   scene: Scene,
   key: string,
   width: number,
   height: number,
 ): Textures.CanvasTexture {
-  if (scene.textures.exists(key)) scene.textures.remove(key);
   const texture = scene.textures.createCanvas(key, width, height);
   if (!texture) throw new Error(`Couldn't make the ${key} texture`);
   return texture;

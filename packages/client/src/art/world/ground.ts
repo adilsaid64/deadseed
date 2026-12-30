@@ -1,5 +1,5 @@
 import { type GameMap, pointNoise, smoothNoise, Tile, tileAt, tuning } from "@deadseed/shared";
-import type { Scene } from "phaser";
+import type { GameObjects, Scene } from "phaser";
 import { type BiomeColours, palette } from "../../palette.ts";
 import { newCanvas } from "../canvas.ts";
 import { brighten, coloursOf, mix, type Rgb } from "../colour.ts";
@@ -22,9 +22,9 @@ const SQUARE = 5;
 const SQUARES_PER_TILE = tileSize / SQUARE;
 
 /** Paints the whole map's ground and buildings once. A much bigger world will need painting in parts. */
-export function paintGround(scene: Scene, key: string, map: GameMap): void {
+export function paintGround(scene: Scene, map: GameMap): GameObjects.Image {
   const width = map.size * tileSize;
-  const texture = newCanvas(scene, key, width, width);
+  const texture = newCanvas(scene, "ground", width, width);
   const pen = texture.context;
   const colours = coloursOf(map);
   const styles = styleBuildings(map);
@@ -36,6 +36,7 @@ export function paintGround(scene: Scene, key: string, map: GameMap): void {
   paintWalls(pen, map, styles);
   paintSigns(pen, map);
   texture.refresh();
+  return scene.add.image(0, 0, "ground").setOrigin(0);
 }
 
 type Styles = readonly (BuildingStyle | undefined)[];

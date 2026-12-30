@@ -4,8 +4,6 @@ import { postureAt } from "../art/characters/posture.ts";
 import { Counter } from "./Counter.ts";
 import type { Prediction } from "./prediction.ts";
 
-const FADE_PER_MS = 1 / 90;
-
 /** What people and zombies have in common. */
 interface Being extends Viewer {
   readonly condition: Condition;
@@ -65,8 +63,7 @@ export class Crowd<T extends Being> {
       character.place({ ...place, posture }, elapsedMs);
       const isInView = canSee(self, place, map);
       if (isInView) inView.push(seen);
-      const fade = elapsedMs * FADE_PER_MS * (isInView ? 1 : -1);
-      character.opacity = Math.max(0, Math.min(1, character.opacity + fade));
+      character.fade(isInView, elapsedMs);
 
       watches.forEach(({ count, show }, index) => {
         if (counters[index]?.hasMoved(count(being)) && isInView) show(seen, character);
@@ -77,7 +74,7 @@ export class Crowd<T extends Being> {
 
   #add(id: string, being: T): Member {
     const character = this.#settings.newCharacter(id, being);
-    character.opacity = 0;
+    character.hide();
     const counters = this.#settings.watches.map(({ count }) => new Counter(count(being)));
     const member = { character, counters };
     this.#members.set(id, member);

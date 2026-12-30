@@ -3,6 +3,7 @@ import {
   LambdaMicrovmsClient,
   type MicrovmState,
   ResourceNotFoundException,
+  TerminateMicrovmCommand,
 } from "@aws-sdk/client-lambda-microvms";
 import { expect, test, vi } from "vitest";
 import { MicrovmMatchHost } from "./MicrovmMatchHost.ts";
@@ -12,10 +13,10 @@ function hostThatAnswers(answer: (command: unknown) => object) {
   const send = vi.spyOn(client, "send").mockImplementation(async (command) => answer(command));
   const host = new MicrovmMatchHost({
     client,
-    region: "eu-west-2",
     image: "an-image",
     executionRole: "a-role",
     logGroup: "logs",
+    connectors: { ingress: "way-in", egress: "way-out" },
     mostMinutes: 30,
   });
   return { host, send };
@@ -29,6 +30,8 @@ test("every match is started with a time limit, and never comes back once idle",
     runHookPayload: "hello",
     maximumDurationInSeconds: 30 * 60,
     idlePolicy: { autoResumeEnabled: false },
+    ingressNetworkConnectors: ["way-in"],
+    egressNetworkConnectors: ["way-out"],
   });
 });
 
@@ -63,6 +66,20 @@ test.each<[MicrovmState, string]>([
   ["TERMINATED", "over"],
 ])("a MicroVM that is %s means a match that is %s", async (state, expected) => {
   expect(await hostThatAnswers(() => ({ state })).host.state("m-1")).toBe(expected);
+});
+
+test("stopping a match that has already gone isn't a problem, but failing to stop one is", async () => {
+  const { host, send } = hostThatAnswers(() => ({}));
+  await host.stop("m-1");
+  expect(send.mock.calls[0]?.[0]).toBeInstanceOf(TerminateMicrovmCommand);
+  expect(send.mock.calls[0]?.[0].input).toEqual({ microvmIdentifier: "m-1" });
+
+  const stopWith = (error: Error) =>
+    hostThatAnswers(() => {
+      throw error;
+    }).host.stop("m-1");
+  await stopWith(new ResourceNotFoundException({ message: "Gone", $metadata: {} }));
+  await expect(stopWith(new Error("Slow down"))).rejects.toThrow("Slow down");
 });
 
 test("a match AWS has forgotten is over, but any other problem isn't hidden", async () => {

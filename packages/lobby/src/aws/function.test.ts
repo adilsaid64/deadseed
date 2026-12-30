@@ -3,11 +3,12 @@ import { beforeAll, expect, test, vi } from "vitest";
 import { readSettings } from "./settings.ts";
 
 const environment = {
-  AWS_REGION: "eu-west-2",
   LOBBY_TABLE: "lobbies",
   MATCH_IMAGE: "an-image",
   MATCH_ROLE: "a-role",
   MATCH_LOG_GROUP: "logs",
+  MATCH_INGRESS: "way-in",
+  MATCH_EGRESS: "way-out",
   MOST_MATCHES: "3",
   MOST_MINUTES: "30",
 };

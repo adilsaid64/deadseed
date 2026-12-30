@@ -1,10 +1,10 @@
 /** What `infra/lobby.ts` tells the function. */
 export interface AwsSettings {
-  readonly region: string;
   readonly table: string;
   readonly image: string;
   readonly executionRole: string;
   readonly logGroup: string;
+  readonly connectors: { readonly ingress: string; readonly egress: string };
   readonly mostMatches: number;
   readonly mostMinutes: number;
 }
@@ -24,11 +24,11 @@ export function readSettings(environment: Environment): AwsSettings {
     return value;
   };
   return {
-    region: text("AWS_REGION"),
     table: text("LOBBY_TABLE"),
     image: text("MATCH_IMAGE"),
     executionRole: text("MATCH_ROLE"),
     logGroup: text("MATCH_LOG_GROUP"),
+    connectors: { ingress: text("MATCH_INGRESS"), egress: text("MATCH_EGRESS") },
     mostMatches: count("MOST_MATCHES"),
     mostMinutes: count("MOST_MINUTES"),
   };

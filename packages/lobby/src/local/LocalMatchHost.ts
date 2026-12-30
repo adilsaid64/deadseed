@@ -17,6 +17,7 @@ interface LocalMatch {
 /** Runs each match as its own process on this machine, and starts it the way AWS would. */
 export class LocalMatchHost implements MatchHost {
   readonly #matches = new Map<string, LocalMatch>();
+
   async start(startMessage: string): Promise<string> {
     const [gamePort, lifecyclePort] = [await findFreePort(), await findFreePort()];
     const child = spawn(process.execPath, ["--import", "tsx", "src/local/main.ts"], {
@@ -36,6 +37,10 @@ export class LocalMatchHost implements MatchHost {
       child.kill();
     });
     return matchId;
+  }
+
+  async stop(matchId: string): Promise<void> {
+    this.#matches.get(matchId)?.process.kill();
   }
 
   async state(matchId: string): Promise<LocalMatch["state"]> {

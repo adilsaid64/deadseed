@@ -1,0 +1,176 @@
+/* The menu is laid out round #stage, so moving that moves the survivor drawn behind it. */
+#menu:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template:
+    ".        stage" 1fr
+    "title    stage" auto
+    "actions  stage" auto
+    ".        stage" 1fr
+    "controls controls" auto
+    / min(400px, 42vw) 1fr;
+  column-gap: 32px;
+  padding: var(--top) var(--right) var(--bottom) max(var(--left), 6vw);
+  overflow-y: auto;
+  /* Keeps the words readable, whatever the torch is shining on. */
+  background: linear-gradient(
+    90deg,
+    rgb(var(--shade) / 92%),
+    rgb(var(--shade) / 80%) 32%,
+    transparent 58%
+  );
+}
+#menu header {
+  grid-area: title;
+}
+#stage {
+  grid-area: stage;
+}
+#actions {
+  grid-area: actions;
+}
+.controls {
+  grid-area: controls;
+  justify-self: start;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(var(--shade) / 70%);
+}
+h1 {
+  margin: 0;
+  line-height: 0;
+}
+#title {
+  width: 100%;
+}
+header p {
+  margin: 4px 0 24px;
+  font-size: 18px;
+  text-wrap: balance;
+}
+#menu .main-action {
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 16px;
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 20px;
+}
+#menu .main-action:hover {
+  background: var(--danger-bright);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+#code {
+  flex: 1;
+  min-width: 0;
+  border: 2px solid var(--box-edge);
+  background: var(--box);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+#message {
+  min-height: 1.5em;
+  margin: 12px 0;
+}
+#sign-out {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  background: rgb(var(--shade) / 75%);
+}
+#sign-out:hover {
+  background: var(--button-bright);
+}
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  font-size: 15px;
+}
+dl div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.for-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .for-keyboard {
+    display: none;
+  }
+  .for-touch {
+    display: flex;
+  }
+}
+dt {
+  padding: 0 8px;
+  border: 1px solid var(--box-edge);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  background: var(--box);
+  font-weight: 700;
+  white-space: nowrap;
+}
+dd {
+  margin: 0;
+  color: var(--dim);
+}
+/* Upright: the name at the top, the buttons near your thumbs, and the survivor between them. */
+@media (orientation: portrait) {
+  #menu:not([hidden]) {
+    grid-template:
+      "title" auto
+      "stage" minmax(160px, 1fr)
+      "actions" auto
+      "controls" auto
+      / minmax(0, 480px);
+    justify-content: center;
+    padding-left: var(--left);
+    background: linear-gradient(
+      rgb(var(--shade) / 90%),
+      transparent 32% 42%,
+      rgb(var(--shade) / 88%) 62%
+    );
+  }
+  #menu:has(#sign-out:not([hidden])) {
+    padding-top: calc(var(--top) + 44px);
+  }
+}
+/* A phone on its side: no height to spare. */
+@media (orientation: landscape) and (max-height: 480px) {
+  #menu:not([hidden]) {
+    grid-template:
+      "title   stage" 1fr
+      "actions stage" auto
+      "actions controls" auto
+      / min(360px, 46vw) 1fr;
+    padding-left: var(--left);
+  }
+  #menu header {
+    align-self: center;
+  }
+  header p {
+    margin-bottom: 8px;
+    font-size: 16px;
+  }
+  #menu .main-action {
+    min-height: 48px;
+    margin-bottom: 8px;
+  }
+  #message {
+    margin: 4px 0 0;
+  }
+  .controls {
+    flex-direction: column;
+    gap: 4px;
+    justify-self: end;
+    font-size: 14px;
+  }
+}

@@ -1,9 +1,10 @@
-import { TransactionCanceledException } from "@aws-sdk/client-dynamodb";
+import { type CancellationReason, TransactionCanceledException } from "@aws-sdk/client-dynamodb";
 import {
   BatchGetCommand,
   type DynamoDBDocumentClient,
   GetCommand,
   TransactWriteCommand,
+  type TransactWriteCommandInput,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 import type { AddResult, Lobby, LobbyStore } from "../LobbyStore.ts";
@@ -22,12 +23,15 @@ interface SavedLobby extends Lobby {
   readonly expiresAt: number;
 }
 
+type Changes = NonNullable<TransactWriteCommandInput["TransactItems"]>;
+
 const lobbyId = (code: string): string => `lobby#${code}`;
 const placeId = (place: number): string => `place#${place}`;
 const ownerId = (owner: string): string => `owner#${owner}`;
 
 /** DynamoDB can take up to two days to delete expired items, so they are treated as gone at once. */
 const IS_FREE = "attribute_not_exists(id) OR expiresAt < :now";
+const FAILED_CHECK = "ConditionalCheckFailed";
 const TRIES = 5;
 const RETRY_MS = 50;
 
@@ -52,44 +56,47 @@ export class DynamoLobbyStore implements LobbyStore {
   }
 
   async #addAt(place: number, lobby: Lobby, owner: string): Promise<AddResult | "place-taken"> {
-    const { client, lifeSeconds, table } = this.#settings;
+    const claims = this.#claimsOn(place, lobby, owner);
+    for (let attempt = 1; attempt <= TRIES; attempt++) {
+      const reasons = await this.#saveAll(claims);
+      if (!reasons) return { status: "added" };
+      const refusal = refusalFrom(reasons);
+      if (refusal) return refusal;
+      // Someone else was changing the same items at the same moment.
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS * attempt * Math.random()));
+    }
+    throw new Error("Too many people were creating lobbies at once");
+  }
+
+  /** In the order that `refusalFrom` reads the answers. */
+  #claimsOn(place: number, lobby: Lobby, owner: string): Changes {
+    const { lifeSeconds, table } = this.#settings;
     const { code } = lobby;
     const now = secondsNow();
-    const expiresAt = now + lifeSeconds;
     const putIfFree = (id: string, item: object) => ({
       Put: {
         TableName: table,
-        Item: { ...item, id, expiresAt },
+        Item: { ...item, id, expiresAt: now + lifeSeconds },
         ConditionExpression: IS_FREE,
         ExpressionAttributeValues: { ":now": now },
         ReturnValuesOnConditionCheckFailure: "ALL_OLD" as const,
       },
     });
-    const command = new TransactWriteCommand({
-      TransactItems: [
-        putIfFree(lobbyId(code), { ...lobby, place }),
-        putIfFree(ownerId(owner), { code }),
-        putIfFree(placeId(place), { code }),
-      ],
-    });
+    return [
+      putIfFree(lobbyId(code), { ...lobby, place }),
+      putIfFree(ownerId(owner), { code }),
+      putIfFree(placeId(place), { code }),
+    ];
+  }
 
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await client.send(command);
-        return { status: "added" };
-      } catch (error) {
-        if (!(error instanceof TransactionCanceledException)) throw error;
-        const [forCode, forOwner, forPlace] = error.CancellationReasons ?? [];
-        if (forCode?.Code === FAILED_CHECK) return { status: "code-taken" };
-        if (forOwner?.Code === FAILED_CHECK) {
-          // Errors skip the conversion that makes other replies plain values.
-          return { status: "has-one", code: forOwner.Item?.code?.S ?? "" };
-        }
-        if (forPlace?.Code === FAILED_CHECK) return "place-taken";
-        // Someone else was changing the same items at the same moment.
-        if (attempt === TRIES) throw error;
-        await new Promise((resolve) => setTimeout(resolve, RETRY_MS * attempt * Math.random()));
-      }
+  /** Makes every change or none of them. If none, returns what was wrong with each. */
+  async #saveAll(changes: Changes): Promise<readonly CancellationReason[] | undefined> {
+    try {
+      await this.#settings.client.send(new TransactWriteCommand({ TransactItems: changes }));
+      return undefined;
+    } catch (error) {
+      if (!(error instanceof TransactionCanceledException)) throw error;
+      return error.CancellationReasons ?? [];
     }
   }
 
@@ -130,31 +137,37 @@ export class DynamoLobbyStore implements LobbyStore {
   }
 
   async remove(code: string): Promise<void> {
-    const { client, table } = this.#settings;
+    const { table } = this.#settings;
     const lobby = await this.#findSaved(code);
     if (!lobby?.owner) return;
     const ids = [lobbyId(code), ownerId(lobby.owner), placeId(lobby.place)];
-    try {
-      await client.send(
-        new TransactWriteCommand({
-          TransactItems: ids.map((id) => ({
-            Delete: {
-              TableName: table,
-              Key: { id },
-              ConditionExpression: "code = :code",
-              ExpressionAttributeValues: { ":code": code },
-            },
-          })),
-        }),
-      );
-    } catch (error) {
-      // Someone else has just removed it, and its place may already belong to a new lobby.
-      if (!(error instanceof TransactionCanceledException)) throw error;
-    }
+    // Refused if someone else has just removed it, as its place may already belong to a new lobby.
+    await this.#saveAll(
+      ids.map((id) => ({
+        Delete: {
+          TableName: table,
+          Key: { id },
+          ConditionExpression: "code = :code",
+          ExpressionAttributeValues: { ":code": code },
+        },
+      })),
+    );
   }
 }
 
-const FAILED_CHECK = "ConditionalCheckFailed";
+/** Nothing if the claims only clashed with someone else's, and are worth trying again. */
+function refusalFrom([forCode, forOwner, forPlace]: readonly CancellationReason[]):
+  | AddResult
+  | "place-taken"
+  | undefined {
+  if (forCode?.Code === FAILED_CHECK) return { status: "code-taken" };
+  if (forOwner?.Code === FAILED_CHECK) {
+    // Errors skip the conversion that makes other replies plain values.
+    return { status: "has-one", code: forOwner.Item?.code?.S ?? "" };
+  }
+  if (forPlace?.Code === FAILED_CHECK) return "place-taken";
+  return undefined;
+}
 
 function secondsNow(): number {
   return Math.floor(Date.now() / 1000);

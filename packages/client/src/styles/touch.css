@@ -1,0 +1,74 @@
+#touch-controls {
+  display: none;
+}
+/* The bottom corners are for thumbs, so health moves up out of the way. */
+#hud.touch {
+  user-select: none;
+  -webkit-touch-callout: none;
+  #touch-controls {
+    display: contents;
+  }
+  #health-box {
+    top: calc(var(--top) + 84px);
+    bottom: auto;
+    width: 140px;
+  }
+  #minimap {
+    width: 104px;
+    height: 104px;
+  }
+}
+.stick {
+  position: absolute;
+  bottom: calc(var(--bottom) + 16px);
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  border: 2px solid var(--light);
+  border-radius: 50%;
+  background: rgb(11 17 15 / 35%);
+  opacity: 0.35;
+}
+.knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--light);
+}
+.stick.held {
+  inset: 0 auto auto 0;
+  opacity: 0.6;
+}
+#move-stick:not(.held) {
+  left: calc(var(--left) + 12px);
+}
+#aim-stick:not(.held) {
+  right: calc(var(--right) + 12px);
+}
+#aim-stick.full {
+  border-color: var(--danger-bright);
+}
+#aim-stick.full .knob {
+  background: var(--danger-bright);
+}
+#dash {
+  position: absolute;
+  right: calc(var(--right) + 38px);
+  bottom: calc(var(--bottom) + 152px);
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 2px solid var(--light);
+  border-radius: 50%;
+  background: rgb(11 17 15 / 55%);
+  opacity: 0.75;
+  pointer-events: auto;
+  touch-action: none;
+}
+#dash[aria-disabled="true"] {
+  opacity: 0.25;
+}
+#dash:active {
+  background: var(--button-bright);
+}

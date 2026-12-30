@@ -1,0 +1,105 @@
+#hud:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+#shown-code {
+  color: var(--good);
+  font-size: 24px;
+  letter-spacing: 0.12em;
+  pointer-events: auto;
+  user-select: all;
+}
+#connection {
+  color: var(--danger);
+  font-weight: 700;
+}
+#minimap {
+  width: 132px;
+  height: 132px;
+  border: 3px solid var(--light);
+  border-radius: 4px;
+}
+#health-box {
+  position: absolute;
+  left: var(--left);
+  bottom: var(--bottom);
+  width: min(240px, 50vw);
+}
+#health-track {
+  height: 12px;
+  margin-top: 4px;
+  border: 2px solid var(--light);
+  border-radius: 4px;
+  background: var(--box);
+}
+#health-bar {
+  height: 100%;
+  background: var(--danger);
+  transition: width 0.15s;
+}
+#hurt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse, transparent 45%, rgb(232 71 47 / 55%));
+}
+/* Behind the words, bars and minimap. */
+#screen-blood,
+#low-health,
+#hurt {
+  z-index: -1;
+}
+#screen-blood,
+#low-health,
+#low-health div {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.3s;
+}
+/* Starts hidden, and grows as health drops. */
+#screen-blood,
+#low-health {
+  opacity: 0;
+}
+#low-health div {
+  background: radial-gradient(ellipse, transparent 40%, rgb(150 12 10 / 75%));
+}
+#low-health.beating div {
+  animation: heartbeat var(--heartbeat) ease-in-out infinite;
+}
+@keyframes heartbeat {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  15% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  42% {
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #low-health.beating div {
+    animation: none;
+  }
+}
+#died:not([hidden]) {
+  position: absolute;
+  inset: 32% 16px auto;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+}

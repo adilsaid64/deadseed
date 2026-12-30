@@ -20,7 +20,12 @@ export function createMatchServer() {
     name: `/${$app.name}/${$app.stage}/matches`,
     retentionInDays: 1,
   });
-  const image = createImage(uploadMatchCode(), logs);
+  const region = aws.getRegionOutput().region;
+  const connectors = {
+    ingress: connector(region, "HTTP_INGRESS"),
+    egress: connector(region, "INTERNET_EGRESS"),
+  };
+  const image = createImage({ code: uploadMatchCode(), logs, region, egress: connectors.egress });
   removeOldImagesDaily(image);
 
   /** All a running match may do on AWS: write its logs, and shut itself down once it is over. */
@@ -28,12 +33,23 @@ export function createMatchServer() {
     actions: ["lambda:TerminateMicrovm"],
     resources: [image.imageArn],
   });
-  return { image, executionRole, logs };
+  return { image, executionRole, logs, connectors };
+}
+
+/** One of AWS's own ways in or out of a MicroVM. */
+function connector(region: $util.Output<string>, name: string): $util.Output<string> {
+  return $interpolate`arn:aws:lambda:${region}:aws:network-connector:aws-network-connector:${name}`;
+}
+
+interface ImageSettings {
+  readonly code: MatchCode;
+  readonly logs: aws.cloudwatch.LogGroup;
+  readonly region: $util.Output<string>;
+  readonly egress: $util.Output<string>;
 }
 
 /** The saved copy of the running match server that every match starts from. */
-function createImage(code: MatchCode, logs: aws.cloudwatch.LogGroup) {
-  const region = aws.getRegionOutput().region;
+function createImage({ code, logs, region, egress }: ImageSettings) {
   const buildRole = createRole("MatchBuildRole", logs, {
     actions: ["s3:GetObject"],
     resources: [$interpolate`${code.bucket.arn}/*`],
@@ -50,9 +66,7 @@ function createImage(code: MatchCode, logs: aws.cloudwatch.LogGroup) {
     resources: [{ minimumMemoryInMiB: MEMORY_MIB }],
     additionalOsCapabilities: [],
     environmentVariables: [],
-    egressNetworkConnectors: [
-      $interpolate`arn:aws:lambda:${region}:aws:network-connector:aws-network-connector:INTERNET_EGRESS`,
-    ],
+    egressNetworkConnectors: [egress],
     logging: { cloudWatch: { logGroup: logs.name } },
     hooks: {
       port: ports.lifecycle,

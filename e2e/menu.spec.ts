@@ -1,0 +1,60 @@
+import { expect, test, type WebSocketRoute } from "@playwright/test";
+import { createMatch, openGame } from "./players.ts";
+
+test("the menu fits a phone held either way", async ({ browser }) => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Deadseed" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Join" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("Dash button")).toBeInViewport({ ratio: 1 });
+    await context.close();
+  }
+});
+
+test("the menu still works when what goes behind it can't be drawn", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply: (getContext, canvas, [kind, ...rest]) =>
+        String(kind).includes("webgl") ? null : Reflect.apply(getContext, canvas, [kind, ...rest]),
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Create a match" })).toBeVisible();
+  await expect(page.getByLabel("Or join with a code")).toBeEditable();
+});
+
+test("a link with a broken code still opens a menu you can use", async ({ page }) => {
+  await page.goto("/#50%");
+  await expect(page.getByRole("button", { name: "Create a match" })).toBeVisible();
+  await expect(page.getByLabel("Or join with a code")).toHaveValue("");
+});
+
+test("when a match ends, the menu comes back and the keyboard is yours again", async ({
+  browser,
+}) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  let connection: WebSocketRoute | undefined;
+  await page.routeWebSocket(/sessionId/, (socket) => {
+    connection = socket;
+    socket.connectToServer();
+  });
+  await createMatch(player);
+  // What the server sends when it closes a match.
+  await connection?.close({ code: 4000 });
+
+  const codeBox = page.getByLabel("Or join with a code");
+  await expect(page.getByText("You left the match, or it ended.")).toBeVisible();
+  await expect(page.locator("#game canvas")).toHaveCount(1);
+  await codeBox.fill("AC");
+  await codeBox.press("ArrowLeft");
+  await codeBox.pressSequentially("B");
+  await expect(codeBox).toHaveValue("ABC");
+  expect(player.errors).toEqual([]);
+  await page.context().close();
+});

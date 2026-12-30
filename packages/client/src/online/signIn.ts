@@ -9,6 +9,8 @@ export interface SignIn {
   /** Leaves for the sign-in page. */
   start(): Promise<void>;
   end(): Promise<void>;
+  /** For when the lobby won't take their sign-in any more, so they can sign in again. */
+  forget(): Promise<void>;
   /** Proves to the lobby who is asking. */
   headers(): Promise<Record<string, string>>;
 }
@@ -31,6 +33,7 @@ function notNeeded(): SignIn {
     isSignedIn: async () => true,
     start: async () => {},
     end: async () => {},
+    forget: async () => {},
     headers: async () => ({}),
   };
 }
@@ -74,6 +77,7 @@ function withCognito(issuer: string, client: string, page: string): SignIn {
         `${page}/logout?${new URLSearchParams({ client_id: client, logout_uri: home })}`,
       );
     },
+    forget: () => users.removeUser(),
     async headers() {
       const user = await currentUser();
       return user ? { authorization: `Bearer ${user.access_token}` } : {};
