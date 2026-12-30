@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
+import { ports } from "@deadseed/server/ports";
 import type { MatchAddress, MatchHost } from "../MatchHost.ts";
 
 const SERVER_FOLDER = fileURLToPath(new URL("../../../server/", import.meta.url));
@@ -16,27 +17,9 @@ interface LocalMatch {
 /** Runs each match as its own process on this machine, and starts it the way AWS would. */
 export class LocalMatchHost implements MatchHost {
   readonly #matches = new Map<string, LocalMatch>();
-  readonly #mostMatches: number;
-  /** Matches still finding a port. Counted straight away, so nobody else can take their place. */
-  #beingStarted = 0;
-
-  constructor(mostMatches: number) {
-    this.#mostMatches = mostMatches;
-  }
-
-  async start(startMessage: string): Promise<string | undefined> {
-    if (this.#matches.size + this.#beingStarted >= this.#mostMatches) return undefined;
-    this.#beingStarted++;
-    try {
-      return await this.#launch(startMessage);
-    } finally {
-      this.#beingStarted--;
-    }
-  }
-
-  async #launch(startMessage: string): Promise<string> {
+  async start(startMessage: string): Promise<string> {
     const [gamePort, lifecyclePort] = [await findFreePort(), await findFreePort()];
-    const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts"], {
+    const child = spawn(process.execPath, ["--import", "tsx", "src/local/main.ts"], {
       cwd: SERVER_FOLDER,
       env: { ...process.env, PORT: String(gamePort), LIFECYCLE_PORT: String(lifecyclePort) },
       stdio: ["ignore", "inherit", "inherit"],
@@ -66,7 +49,7 @@ export class LocalMatchHost implements MatchHost {
       address: `http://localhost:${match.gamePort}`,
       headers: {},
       // AWS needs a list like this. Sending one locally too keeps that path tested.
-      protocols: ["lambda-microvms", "lambda-microvms.port.8080"],
+      protocols: ["lambda-microvms", `lambda-microvms.port.${ports.game}`],
     };
   }
 

@@ -5,6 +5,7 @@ import { Hud } from "./match/Hud.ts";
 import { MatchScene, type MatchSceneData } from "./match/MatchScene.ts";
 import { connectToMatch, type MatchConnection } from "./online/connect.ts";
 import { createLobby, LobbyProblem } from "./online/lobby.ts";
+import { signIn } from "./online/signIn.ts";
 import { find } from "./page.ts";
 import { palette } from "./palette.ts";
 
@@ -12,6 +13,8 @@ const menu = find("menu", HTMLElement);
 const joinForm = find("join", HTMLFormElement);
 const codeBox = find("code", HTMLInputElement);
 const createButton = find("create", HTMLButtonElement);
+const signInButton = find("sign-in", HTMLButtonElement);
+const signOutButton = find("sign-out", HTMLButtonElement);
 const message = find("message", HTMLElement);
 const minimap = find("minimap", HTMLCanvasElement);
 const hud = new Hud();
@@ -28,9 +31,41 @@ async function play(getCode: () => Promise<string>): Promise<void> {
     if (!(error instanceof LobbyProblem)) console.error(error);
     message.textContent =
       error instanceof LobbyProblem ? error.message : "Couldn't join that match. Try again.";
+    // Being turned away can mean their sign-in ran out.
+    await showWhatTheyCanDo();
   } finally {
     menu.inert = false;
   }
+}
+
+async function showWhatTheyCanDo(): Promise<void> {
+  const isSignedIn = await signIn.isSignedIn();
+  signInButton.hidden = isSignedIn;
+  createButton.hidden = !isSignedIn;
+  joinForm.hidden = !isSignedIn;
+  signOutButton.hidden = !(signIn.isNeeded && isSignedIn);
+}
+
+/** Leaves for another page, unless it can't be reached. */
+async function goTo(leave: () => Promise<void>): Promise<void> {
+  try {
+    await leave();
+  } catch (error) {
+    console.error(error);
+    message.textContent = "Can't reach the sign-in page right now. Try again.";
+  }
+}
+
+async function openMenu(): Promise<void> {
+  try {
+    await signIn.resume();
+  } catch (error) {
+    console.error(error);
+    message.textContent = "Couldn't sign you in. Try again.";
+  }
+  // A shared link has the code after a #.
+  codeBox.value = decodeURIComponent(location.hash.slice(1));
+  await showWhatTheyCanDo();
 }
 
 function showMatch(code: string, room: MatchConnection): void {
@@ -68,5 +103,7 @@ joinForm.addEventListener("submit", (event) => {
   void play(async () => codeBox.value.trim().toUpperCase());
 });
 
-// A shared link has the code after a #.
-codeBox.value = decodeURIComponent(location.hash.slice(1));
+signInButton.addEventListener("click", () => void goTo(signIn.start));
+signOutButton.addEventListener("click", () => void goTo(signIn.end));
+
+void openMenu();

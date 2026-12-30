@@ -4,8 +4,13 @@ const PATH = "/aws/lambda-microvms/runtime/v1/";
 
 interface Lifecycle {
   /** Called once per match, after the server has been copied from its saved image. */
-  readonly onRun: (startMessage: string) => Promise<void>;
+  readonly onRun: (matchId: string, startMessage: string) => Promise<void>;
   readonly onTerminate: () => Promise<void>;
+}
+
+interface RunBody {
+  readonly microvmId?: string;
+  readonly runHookPayload?: string;
 }
 
 /**
@@ -22,8 +27,8 @@ export function createLifecycleServer({ onRun, onTerminate }: Lifecycle): Server
         if (hasRun) return 409;
         hasRun = true;
         try {
-          const body = JSON.parse(await readBody(request)) as { runHookPayload?: string };
-          await onRun(body.runHookPayload ?? "");
+          const body = JSON.parse(await readBody(request)) as RunBody;
+          await onRun(body.microvmId ?? "", body.runHookPayload ?? "");
         } catch (error) {
           hasRun = false;
           throw error;

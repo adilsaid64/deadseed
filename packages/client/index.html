@@ -12,8 +12,9 @@
     <main id="menu">
       <h1>Deadseed</h1>
       <p>One dark world, grown new every match. Bring a friend.</p>
-      <button id="create" type="button">Create a match</button>
-      <form id="join">
+      <button id="sign-in" class="main-action" type="button" hidden>Sign in to play</button>
+      <button id="create" class="main-action" type="button" hidden>Create a match</button>
+      <form id="join" hidden>
         <label for="code">Or join with a code</label>
         <div class="row">
           <input
@@ -28,6 +29,7 @@
         </div>
       </form>
       <p id="message" role="status"></p>
+      <button id="sign-out" type="button" hidden>Sign out</button>
       <dl class="for-keyboard">
         <dt>WASD</dt>
         <dd>move</dd>

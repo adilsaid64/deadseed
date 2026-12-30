@@ -26,20 +26,47 @@ export class LobbyService {
     this.#settings = settings;
   }
 
-  async create(): Promise<CreateReply> {
-    const { host } = this.#settings;
-    const startMessage: StartMessage = { ticketSecret: randomBytes(32).toString("base64url") };
-    const matchId = await host.start(JSON.stringify(startMessage));
-    if (!matchId) return { status: "busy" };
-    return { status: "created", code: await this.#saveLobby(matchId, startMessage.ticketSecret) };
+  async create(owner?: string): Promise<CreateReply> {
+    const ticketSecret = randomBytes(32).toString("base64url");
+    const lobby = await this.#addLobby(owner, ticketSecret);
+    if (lobby.status !== "created") return lobby;
+
+    const { host, store } = this.#settings;
+    try {
+      const matchId = await host.start(JSON.stringify({ ticketSecret } satisfies StartMessage));
+      await store.setMatch(lobby.code, matchId);
+    } catch (error) {
+      await store.remove(lobby.code);
+      throw error;
+    }
+    return lobby;
   }
 
-  async #saveLobby(matchId: string, ticketSecret: string): Promise<string> {
+  /** Comes before starting the match, so nothing is ever started that the limits don't allow. */
+  async #addLobby(owner: string | undefined, ticketSecret: string): Promise<CreateReply> {
+    let hasTidied = false;
     for (let attempt = 0; attempt < CODE_TRIES; attempt++) {
       const code = makeCode();
-      if (await this.#settings.store.add({ code, matchId, ticketSecret })) return code;
+      const result = await this.#settings.store.add({ code, owner, ticketSecret });
+      if (result.status === "added") return { status: "created", code };
+      if (result.status === "code-taken") continue;
+      if (hasTidied || !(await this.#removeFinished())) return result;
+      hasTidied = true;
     }
     throw new Error("Couldn't find an unused code");
+  }
+
+  /** Matches end on their own. Their places are only needed back once someone is refused one. */
+  async #removeFinished(): Promise<boolean> {
+    const { host, store } = this.#settings;
+    const removed = await Promise.all(
+      (await store.list()).map(async ({ code, matchId }) => {
+        if (!matchId || (await host.state(matchId)) !== "over") return false;
+        await store.remove(code);
+        return true;
+      }),
+    );
+    return removed.includes(true);
   }
 
   async join(code: string): Promise<JoinReply> {
@@ -47,6 +74,7 @@ export class LobbyService {
     const lobby = await store.find(code.trim().toUpperCase());
     if (!lobby) return { status: "not-found" };
 
+    if (!lobby.matchId) return { status: "starting" };
     const state = await host.state(lobby.matchId);
     if (state === "over") return { status: "not-found" };
     if (state === "starting") return { status: "starting" };

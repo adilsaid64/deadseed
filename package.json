@@ -12,6 +12,8 @@
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc && pnpm -r run typecheck",
+    "invite": "node scripts/invitePlayer.ts",
+    "typecheck:aws": "sst install && tsc -p infra",
     "test": "vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "test:browser": "playwright test",
@@ -21,6 +23,7 @@
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
+    "sst": "4.17.2",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"

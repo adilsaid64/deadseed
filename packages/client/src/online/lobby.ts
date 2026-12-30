@@ -1,4 +1,5 @@
 import type { CreateReply, JoinReply } from "@deadseed/shared/lobby";
+import { signIn } from "./signIn.ts";
 
 type ReadyReply = Extract<JoinReply, { status: "ready" }>;
 
@@ -10,8 +11,14 @@ const LONGEST_WAIT_MS = 60_000;
 
 export async function createLobby(): Promise<string> {
   const reply = await ask<CreateReply>("/api/lobbies");
-  if (reply.status === "busy") throw new LobbyProblem("Every match is taken. Try again soon.");
-  return reply.code;
+  switch (reply.status) {
+    case "created":
+      return reply.code;
+    case "busy":
+      throw new LobbyProblem("Every match is taken. Try again soon.");
+    case "has-one":
+      throw new LobbyProblem(`You already have a match running. Its code is ${reply.code}.`);
+  }
 }
 
 /** Waits for the match to start if it has to. */
@@ -34,7 +41,9 @@ export async function joinLobby(code: string): Promise<ReadyReply> {
 }
 
 async function ask<Reply>(path: string): Promise<Reply> {
-  const response = await fetch(path, { method: "POST" }).catch(() => undefined);
+  const headers = await signIn.headers();
+  const response = await fetch(path, { method: "POST", headers }).catch(() => undefined);
+  if (response?.status === 401) throw new LobbyProblem("Sign in again to keep playing.");
   if (!response?.ok) throw new LobbyProblem("Can't reach the game right now. Try again.");
   return (await response.json()) as Reply;
 }
