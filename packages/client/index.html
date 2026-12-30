@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Deadseed</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -28,7 +28,7 @@
         </div>
       </form>
       <p id="message" role="status"></p>
-      <dl>
+      <dl class="for-keyboard">
         <dt>WASD</dt>
         <dd>move</dd>
         <dt>Mouse</dt>
@@ -36,6 +36,14 @@
         <dt>Click</dt>
         <dd>shoot, or hold to keep shooting</dd>
         <dt>Space</dt>
+        <dd>dash</dd>
+      </dl>
+      <dl class="for-touch">
+        <dt>Left thumb</dt>
+        <dd>move</dd>
+        <dt>Right thumb</dt>
+        <dd>look, or push all the way to shoot</dd>
+        <dt>Dash button</dt>
         <dd>dash</dd>
       </dl>
     </main>
@@ -53,6 +61,11 @@
       <div id="health-box">
         <div>Health <strong id="health"></strong></div>
         <div id="health-track"><div id="health-bar"></div></div>
+      </div>
+      <div id="touch-controls">
+        <div id="move-stick" class="stick"><div class="knob"></div></div>
+        <div id="aim-stick" class="stick"><div class="knob"></div></div>
+        <button id="dash" type="button">Dash</button>
       </div>
       <p id="died" role="status" hidden>You died. You'll be back in a few seconds.</p>
     </div>

@@ -1,5 +1,6 @@
 import {
   Condition,
+  canDash,
   type GameMap,
   type Gun,
   type Point,
@@ -23,9 +24,9 @@ import { plantTrees } from "../art/world/trees.ts";
 import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
-import { Controls } from "./Controls.ts";
 import { Counter } from "./Counter.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
+import { Controls } from "./controls/Controls.ts";
 import { exposeToTests } from "./exposeToTests.ts";
 import { FollowCamera } from "./FollowCamera.ts";
 import { type Prediction, startPrediction } from "./prediction.ts";
@@ -127,21 +128,23 @@ export class MatchScene extends Scene {
 
     const width = this.#map.size * tuning.world.tileSize;
     this.#camera = new FollowCamera(this.cameras.main, width);
-    this.#camera.jumpTo(this.#prediction.self(), this.#controls.mouse);
+    this.#camera.jumpTo(this.#prediction.self(), this.#controls.lookAhead());
     this.events.once("shutdown", () => this.#controls.stop());
   }
 
   override update(_time: number, elapsedMs: number): void {
-    this.#aimAtMouse(elapsedMs);
+    this.#turn(elapsedMs);
     this.#prediction.advance(() => this.#controls.read(this.#aim));
 
     const position = this.#prediction.self();
-    const { shots, gun, condition } = this.#prediction.selfNow();
+    const body = this.#prediction.selfNow();
+    const { shots, gun, condition } = body;
+    this.#controls.showDash(canDash(body, this.#map));
     const { sessionId } = this.#room;
     const self = { ...position, aim: this.#aim, coat: this.#own.coat, id: sessionId };
     const posture = postureAt(this.#map, position, condition);
     this.#self.place({ ...self, posture }, elapsedMs);
-    this.#camera.follow(self, this.#controls.mouse, elapsedMs);
+    this.#camera.follow(self, this.#controls.lookAhead(), elapsedMs);
     this.#thinTreesAbove(self);
     this.#zombiesInView = this.#zombies.draw(self, elapsedMs);
     const visible = this.#others
@@ -194,12 +197,12 @@ export class MatchScene extends Scene {
   }
 
   /** Turns at the same limited speed as the server allows, so the torch shows the truth. */
-  #aimAtMouse(elapsedMs: number): void {
+  #turn(elapsedMs: number): void {
     if (!tuning.player.conditions[this.#prediction.selfNow().condition].canAct) return;
-    const { x, y } = this.#prediction.self();
-    const mouse = this.cameras.main.getWorldPoint(this.#controls.mouse.x, this.#controls.mouse.y);
+    const wanted = this.#controls.aimFrom(this.#camera.onPage(this.#prediction.self()));
+    if (wanted === undefined) return;
     const most = (tuning.player.turnPerSecond * elapsedMs) / 1000;
-    this.#aim = turnTowards(this.#aim, Math.atan2(mouse.y - y, mouse.x - x), most);
+    this.#aim = turnTowards(this.#aim, wanted, most);
   }
 
   #thinTreesAbove(self: Point): void {

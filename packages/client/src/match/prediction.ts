@@ -60,7 +60,7 @@ export function startPrediction(room: MatchConnection, own: PlayerState, map: Ga
     },
     self: (): Point => ({ x: self.value("x"), y: self.value("y") }),
     /** The latest, without any smoothing. */
-    selfNow: (): Pick<PlayerBody, "shots" | "gun" | "condition"> => self.state,
+    selfNow: (): Readonly<PlayerBody> => self.state,
     other: (being: Viewer): Viewer => ({
       x: predict.value(being, "x"),
       y: predict.value(being, "y"),

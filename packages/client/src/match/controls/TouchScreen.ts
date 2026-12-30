@@ -1,0 +1,96 @@
+import { type PlayerInput, type Point, tuning } from "@deadseed/shared";
+import { find } from "../../page.ts";
+import type { Device } from "./Device.ts";
+import { Stick } from "./Stick.ts";
+
+/** How far ahead the camera looks, as a share of the way to the edge of the screen. */
+const LOOK_AHEAD = 0.35;
+
+const { finestMove } = tuning.player;
+
+/** The left thumb moves. The right thumb aims, and shoots when pushed all the way. */
+export class TouchScreen implements Device {
+  readonly #moveStick = new Stick(find("move-stick", HTMLElement));
+  readonly #aimStick = new Stick(find("aim-stick", HTMLElement));
+  readonly #dashButton = find("dash", HTMLButtonElement);
+  /** Kept after letting go, so you stay facing the same way. */
+  #facing: number | undefined;
+  #wantsDash = false;
+
+  constructor(signal: AbortSignal) {
+    const onTouch = (
+      type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel",
+      act: (event: PointerEvent) => void,
+    ): void => {
+      const listener = (event: PointerEvent): void => {
+        if (event.pointerType === "touch") act(event);
+      };
+      window.addEventListener(type, listener, { signal });
+    };
+    onTouch("pointerdown", (event) => this.#press(event));
+    onTouch("pointermove", (event) => this.#slide(event));
+    onTouch("pointerup", (event) => this.#release(event));
+    onTouch("pointercancel", (event) => this.#release(event));
+  }
+
+  read(): Omit<PlayerInput, "aim"> {
+    const { angle } = this.#moveStick;
+    const dash = this.#wantsDash;
+    this.#wantsDash = false;
+    return {
+      moveX: angle === undefined ? 0 : Math.round(Math.cos(angle) * finestMove),
+      moveY: angle === undefined ? 0 : Math.round(Math.sin(angle) * finestMove),
+      dash,
+      shoot: this.#aimStick.isFull,
+    };
+  }
+
+  aimFrom(): number | undefined {
+    return this.#facing;
+  }
+
+  lookAhead(): Point {
+    if (this.#facing === undefined) return { x: 0, y: 0 };
+    return {
+      x: Math.cos(this.#facing) * (window.innerWidth / 2) * LOOK_AHEAD,
+      y: Math.sin(this.#facing) * (window.innerHeight / 2) * LOOK_AHEAD,
+    };
+  }
+
+  letGo(): void {
+    this.#moveStick.letGo();
+    this.#aimStick.letGo();
+    this.#wantsDash = false;
+  }
+
+  /** Dims the button while pressing it would do nothing. */
+  showDash(isReady: boolean): void {
+    this.#dashButton.ariaDisabled = String(!isReady);
+  }
+
+  #press(event: PointerEvent): void {
+    if (event.target === this.#dashButton) {
+      this.#wantsDash = true;
+      return;
+    }
+    const isLeft = event.clientX < window.innerWidth / 2;
+    (isLeft ? this.#moveStick : this.#aimStick).press(event);
+  }
+
+  #slide(event: PointerEvent): void {
+    this.#moveStick.slide(event);
+    this.#aimStick.slide(event);
+    this.#face();
+  }
+
+  #release(event: PointerEvent): void {
+    this.#moveStick.release(event);
+    this.#aimStick.release(event);
+    this.#face();
+  }
+
+  /** You look where you are going, unless the right thumb says otherwise. */
+  #face(): void {
+    this.#facing = this.#aimStick.angle ?? this.#moveStick.angle ?? this.#facing;
+  }
+}

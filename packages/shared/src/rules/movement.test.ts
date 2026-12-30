@@ -2,12 +2,13 @@ import { expect, test } from "vitest";
 import { dash, player, TICKS_PER_SECOND } from "../tuning.ts";
 import { Tile } from "../world/tiles.ts";
 import { bodyAt, lakeside, openField, still } from "./testing.ts";
-import { takeTurn } from "./turn.ts";
+import { canDash, takeTurn } from "./turn.ts";
 
-test("walks at the right speed, and no faster on a diagonal", () => {
+test("walks at the right speed, and no faster on a diagonal or with bigger numbers", () => {
   for (const [moveX, moveY] of [
     [1, 0],
     [1, 1],
+    [37, -100],
   ] as const) {
     const body = bodyAt(400, 400);
     for (let tick = 0; tick < TICKS_PER_SECOND; tick++) {
@@ -21,8 +22,10 @@ test("walks at the right speed, and no faster on a diagonal", () => {
 
 test("dashes once, then has to wait", () => {
   const body = bodyAt(200, 400);
+  expect(canDash(body, openField())).toBe(true);
   for (let tick = 0; tick < dash.cooldownInTicks; tick++) {
     takeTurn(body, { ...still, dash: true }, openField());
+    expect(canDash(body, openField())).toBe(false);
   }
   const oneDash = (dash.speedPerSecond / TICKS_PER_SECOND) * dash.lengthInTicks;
   expect(body.x - 200).toBeCloseTo(oneDash);
@@ -63,6 +66,7 @@ test("water stops a dash, and you can't start one there", () => {
   expect(diver.x).toBeLessThan(530);
 
   const swimmer = bodyAt(600, 400);
+  expect(canDash(swimmer, map)).toBe(false);
   takeTurn(swimmer, { ...still, dash: true }, map);
   expect([swimmer.x, swimmer.dashCooldownTicks]).toEqual([600, 0]);
 });
