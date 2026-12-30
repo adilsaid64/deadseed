@@ -1,4 +1,4 @@
-import { createRandom, smoothNoise } from "@deadseed/shared";
+import { createRandom, pickFrom, smoothNoise } from "@deadseed/shared";
 import { palette } from "../palette.ts";
 import { brighten, css, mix, type Rgb } from "./colour.ts";
 
@@ -21,7 +21,8 @@ const SQUARES = 32;
 const SQUARE = 6;
 const MIDDLE = (SQUARES - 1) / 2;
 const SHELL = { top: 8, bottom: 30 };
-const EYE = { fromMiddle: 4.5, y: 18 };
+/** Only sizes that come out as neat shapes in whole squares. */
+const EYE = { fromMiddle: 4.5, y: 18, radii: [2.3, 2.9, 3.3] };
 /** Each # is a square of leaf or stem. */
 const SPROUT = {
   left: 10,
@@ -69,7 +70,7 @@ function chooseLook(seed: number): Look {
   return {
     noise: (x, y, patch, detail) => smoothNoise(x / patch, y / patch, seed + detail),
     halfWidth: between(10.5, 12.5),
-    eyeRadius: between(2.9, 3.9),
+    eyeRadius: pickFrom(EYE.radii, random()),
     blood: between(0.2, 0.5),
     moss: between(0.1, 0.38),
     // Anywhere from fresh green to nearly withered.
