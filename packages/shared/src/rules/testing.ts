@@ -29,9 +29,9 @@ export function act(
   input: PlayerInput,
   map: TileGrid,
   carried: Carried = justAPistol,
-  home?: Area,
+  openDoors?: readonly Area[],
 ): Gun | undefined {
-  return takeTurn(body, input, map, carried, home);
+  return takeTurn(body, input, map, carried, openDoors);
 }
 
 export function openField(): TileGrid {

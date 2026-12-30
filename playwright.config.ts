@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 const LOBBY_PORT = 28_081;
+/** Its matches last only a few seconds. */
+export const SHORT_LOBBY_PORT = 28_082;
 const GAME_PORT = 25_173;
 /** The same game, set up the way it is on AWS, where players sign in. */
 export const SIGN_IN_PORT = 25_174;
@@ -21,6 +23,11 @@ export default defineConfig({
       // Finished matches wait a while for their players to come back, so there is room for every test.
       env: { LOBBY_PORT: String(LOBBY_PORT), ADDED_DELAY_MS: "100", MOST_MATCHES: "32" },
       port: LOBBY_PORT,
+    },
+    {
+      command: "pnpm --filter @deadseed/lobby exec tsx src/local/main.ts",
+      env: { LOBBY_PORT: String(SHORT_LOBBY_PORT), MATCH_SECONDS: "8" },
+      port: SHORT_LOBBY_PORT,
     },
     {
       command: `pnpm --filter @deadseed/client exec vite --port ${GAME_PORT} --strictPort`,

@@ -13,9 +13,9 @@ import {
 } from "@deadseed/shared";
 import { GroundItemState, type PlayerState, ZombieState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
-import { townSquare } from "../game/testing.ts";
 import { fairness } from "../game/tuning.ts";
 import { generateMap } from "../game/world/generateMap.ts";
+import { townSquare } from "../game/world/places.ts";
 import { asBytes, framesFor, hostMatches, startMatch, TICK_MS, wait } from "./testing.ts";
 
 hostMatches();
@@ -276,14 +276,15 @@ test("you are told about your own base's doors, and others' only while you see t
   const { x, y, aim: startAim } = player;
   const start = { x, y, aim: startAim };
   const { doors } = match.map;
-  const doorsOf = (base: number): string[] =>
-    doors.flatMap(({ building }, index) => (building === base ? [doorId(index)] : []));
+  const base = [...watcher.state.bases].find(({ holder }) => holder === 0);
+  if (!base) throw new Error("They have no base");
+  const doorsOf = (home: number): string[] =>
+    doors.flatMap(({ building }, index) => (building === home ? [doorId(index)] : []));
   const known = (): string[] => [...watcher.state.doors.keys()].sort();
-  expect(known()).toEqual(doorsOf(player.home));
+  expect(known()).toEqual(doorsOf(base.building));
   expect(known()).toHaveLength(2);
-  expect(player.home).toBe(watcher.state.players.get(match.idOf(watcher))?.home);
 
-  const theirs = doors.findIndex(({ building }) => building !== player.home);
+  const theirs = doors.findIndex(({ building }) => building !== base.building);
   const [door, state] = [doors[theirs], match.room.state.doors.get(doorId(theirs))];
   if (!door || !state) throw new Error("There is no other base");
   state.health = 50;
@@ -308,5 +309,5 @@ test("you are told about your own base's doors, and others' only while you see t
   expect(watcher.state.doors.get(doorId(theirs))?.health).toBe(50);
   player.assign(start);
   await wait(100);
-  expect(known()).toEqual(doorsOf(player.home));
+  expect(known()).toEqual(doorsOf(base.building));
 });

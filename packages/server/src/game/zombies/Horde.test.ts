@@ -12,15 +12,16 @@ import {
 import { MatchState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
 import { Doors } from "../Doors.ts";
-import { personAt, townSquare } from "../testing.ts";
+import { personAt } from "../testing.ts";
 import { horde, zombieKinds } from "../tuning.ts";
-import { Bases, placeIn } from "../world/Bases.ts";
 import { generateMap } from "../world/generateMap.ts";
+import { townSquare } from "../world/places.ts";
+import { findShelters, placeIn } from "../world/shelters.ts";
 import { Horde } from "./Horde.ts";
 
 function startHorde(map: GameMap, seed = 1, mostAlive = 60) {
   const { doors: doorStates, zombies } = new MatchState();
-  const doors = new Doors(map, doorStates);
+  const doors = new Doors(map, doorStates, { of: () => new Set(), openTo: () => new Set() });
   const theHorde = new Horde({
     map,
     doors,
@@ -117,13 +118,14 @@ test("a body lies there for a while, then goes, and another zombie takes its pla
 
 test("zombies stay out of a base until they have broken a door down", () => {
   const map = generateMap("map-3");
-  const base = new Bases(map, createRandom(1)).of(0);
-  const { x, y } = placeIn(map, base, { people: [], dangers: [] });
-  const person = personAt(x, y, { base });
+  const [shelter] = findShelters(map, createRandom(1));
+  if (!shelter) throw new Error("There is nowhere to live");
+  const { x, y } = placeIn(map, shelter, { people: [], dangers: [] });
+  const person = personAt(x, y);
   person.bite = () => {};
   const { theHorde, doors, doorStates, zombies } = startHorde(map);
   const isAnyInside = (): boolean =>
-    [...zombies.values()].some((zombie) => isInBuilding(map, base.building, zombie));
+    [...zombies.values()].some((zombie) => isInBuilding(map, shelter.building, zombie));
   const isBrokenInto = (): boolean => [...doorStates.values()].some(({ health }) => health === 0);
   let ticks = 0;
   while (!isBrokenInto() && ticks < 30 * 600) {

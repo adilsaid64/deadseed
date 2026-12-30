@@ -55,6 +55,8 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
   #scorekeeper!: Scorekeeper;
   readonly #seats = new Seats(mostPlayers);
   #ticksEmpty = 0;
+  #ticksOver = 0;
+  #isClosing = false;
 
   override onCreate({ onOver, players, ...settings }: MatchOptions): void {
     this.#scorekeeper = new Scorekeeper(players);
@@ -75,8 +77,11 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     this.#whenAsked(Ask.Start, (id) => this.#match.start(id));
     this.setFixedTimestep(() => {
       this.#match.step();
-      this.#countEmptyTicks();
-      if (this.#isAbandoned()) onOver();
+      this.#ticksEmpty = this.#match.isEmpty ? this.#ticksEmpty + 1 : 0;
+      if (this.#match.isOver) this.#ticksOver++;
+      if (this.#isClosing || !(this.#isAbandoned || this.#isFinished)) return;
+      this.#isClosing = true;
+      onOver();
     }, TICKS_PER_SECOND);
   }
 
@@ -90,6 +95,8 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
 
   /** Someone who was already playing carries on as they were. */
   override onJoin(client: Client, _options: unknown, { account, name }: Identity): void {
+    const isNew = !this.#seats.has(account);
+    if (isNew && this.#match.isOver) throw new ServerError(CloseReason.Over, "The match is over");
     const seat = this.#seats.take(account, client);
     if (!seat) throw new ServerError(CloseReason.Full, "The match is full");
     const member = this.state.roster.get(seat.playerId) ?? this.#match.join(seat.playerId, name);
@@ -184,14 +191,14 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     return [...players.values(), ...zombies.values(), ...groundItems.values()];
   }
 
-  #countEmptyTicks(): void {
-    this.#ticksEmpty = this.#match.isEmpty ? this.#ticksEmpty + 1 : 0;
+  get #isAbandoned(): boolean {
+    const seconds = this.#match.hasHadPlayers ? limits.emptySeconds : limits.neverJoinedSeconds;
+    return this.#ticksEmpty >= seconds * TICKS_PER_SECOND;
   }
 
-  /** True for a single tick, so the match only ends once. */
-  #isAbandoned(): boolean {
-    const seconds = this.#match.hasHadPlayers ? limits.emptySeconds : limits.neverJoinedSeconds;
-    return this.#ticksEmpty === seconds * TICKS_PER_SECOND;
+  /** Once everyone has had time to see who won. */
+  get #isFinished(): boolean {
+    return this.#ticksOver >= limits.resultsSeconds * TICKS_PER_SECOND;
   }
 }
 

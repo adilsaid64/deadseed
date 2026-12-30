@@ -6,6 +6,7 @@ import {
   distanceToArea,
   doorId,
   type GameMap,
+  middleOfTile,
   nextRepair,
   type Point,
   setDoor,
@@ -28,16 +29,26 @@ interface Door {
   ticksLeftOpen: number;
 }
 
+interface Holdings {
+  /** The buildings that a squad holds. */
+  of(squad: number): ReadonlySet<number>;
+  /** Those whose doors open for it. */
+  openTo(squad: number): ReadonlySet<number>;
+}
+
 /**
- * The doors of every base. They open for the squad that lives there, and shut again behind them.
+ * The doors of every base. They open for the squad that holds it, or for anyone if
+ * nobody does, and shut again behind them.
  */
 export class Doors {
   readonly #map: GameMap;
+  readonly #bases: Holdings;
   readonly #states: MatchState["doors"];
   readonly #doors: readonly Door[];
 
-  constructor(map: GameMap, states: MatchState["doors"]) {
+  constructor(map: GameMap, states: MatchState["doors"], bases: Holdings) {
     this.#map = map;
+    this.#bases = bases;
     this.#states = states;
     this.#doors = map.doors.map((doorway, index) => {
       const state = new DoorState().assign({ health: 100, isOpen: false });
@@ -46,14 +57,17 @@ export class Doors {
     });
   }
 
-  /** Opens each door for those walking into it, and shuts it behind them. Nobody can be caught in one, whoever they are. */
+  /**
+   * Opens each door for those walking into it, and shuts it behind them. Nobody can be caught in
+   * one, whoever they are.
+   */
   step(people: readonly Survivor[], zombies: readonly Point[]): void {
     const bodies = [...people.map(({ state }) => state), ...zombies];
     for (const door of this.#doors) {
       if (door.isBeingRepaired) this.#setHealth(door, door.health + rules.repairedPerTick);
       door.isBeingRepaired = false;
       if (isBroken(door)) continue;
-      const isWanted = people.some((person) => isWalkingInto(person, door));
+      const isWanted = people.some((person) => this.#isWalkingInto(person, door));
       door.ticksLeftOpen = isWanted ? rules.staysOpenForTicks : door.ticksLeftOpen - 1;
       const isBlocked =
         door.state.isOpen && bodies.some((body) => distanceToArea(body, door.doorway) < bodyRadius);
@@ -62,9 +76,9 @@ export class Doors {
   }
 
   /** Works on whichever door is in reach, if any needs it. */
-  repair({ base, state }: Survivor): void {
+  repair({ squad, state }: Survivor): void {
     const { doors } = this.#map;
-    const next = nextRepair(state, base.index, doors, this.#states);
+    const next = nextRepair(state, this.#bases.of(squad), doors, this.#states);
     const door = next === undefined ? undefined : this.#doors[next];
     if (door) door.isBeingRepaired = true;
   }
@@ -78,12 +92,30 @@ export class Doors {
     return true;
   }
 
-  /** The doors that someone may be told about: those of their own base, and any they can see. */
-  knownTo(viewer: Viewer, home: number): Set<DoorState> {
+  /** Puts new doors on a building, as strong as ever. */
+  replace(building: number): void {
+    for (const door of this.#doors) {
+      if (door.doorway.building === building) this.#setHealth(door, rules.health);
+    }
+  }
+
+  /** The doors that someone may be told about: those of their squad, and any they can see. */
+  knownTo({ squad, state }: Survivor): Set<DoorState> {
+    const own = this.#bases.of(squad);
     const known = this.#doors.filter(
-      ({ doorway }) => doorway.building === home || isInSight(this.#map, viewer, doorway),
+      ({ doorway }) => own.has(doorway.building) || isInSight(this.#map, state, doorway),
     );
     return new Set(known.map(({ state }) => state));
+  }
+
+  /** Standing beside a door, or walking past, leaves it shut. */
+  #isWalkingInto({ squad, state, walking }: Survivor, { doorway }: Door): boolean {
+    if (!this.#bases.openTo(squad).has(doorway.building)) return false;
+    const ahead = {
+      x: state.x + walking.x * rules.opensAhead,
+      y: state.y + walking.y * rules.opensAhead,
+    };
+    return distanceToArea(ahead, doorway) < bodyRadius;
   }
 
   #setHealth(door: Door, health: number): void {
@@ -109,23 +141,13 @@ function isBroken({ health }: Door): boolean {
   return health === 0;
 }
 
-/** Standing beside a door, or walking past, leaves it shut. */
-function isWalkingInto({ base, state, walking }: Survivor, { doorway }: Door): boolean {
-  if (base.index !== doorway.building) return false;
-  const ahead = {
-    x: state.x + walking.x * rules.opensAhead,
-    y: state.y + walking.y * rules.opensAhead,
-  };
-  return distanceToArea(ahead, doorway) < bodyRadius;
-}
-
 /** A shut door blocks the view of itself, so this looks for the ground on either side of it. */
 function isInSight(map: GameMap, viewer: Viewer, area: Area): boolean {
   const isAcross = area.width > area.height;
   return [...tilesIn(area)].some(([x, y]) =>
     [-1, 1].some((side) => {
       const beside = isAcross ? { x, y: y + side } : { x: x + side, y };
-      const middle = { x: (beside.x + 0.5) * tileSize, y: (beside.y + 0.5) * tileSize };
+      const middle = middleOfTile(beside.x, beside.y);
       return canSee(viewer, middle, map, fairness.earlySend);
     }),
   );

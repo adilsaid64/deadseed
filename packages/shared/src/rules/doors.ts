@@ -31,12 +31,12 @@ export function distanceToArea({ x, y }: Point, area: Area): number {
 }
 
 /**
- * Which door someone would repair now: the nearest one of their own base that is damaged, but not
+ * Which door someone would repair now: the nearest one of their squad's that is damaged, but not
  * broken. The server uses this to decide, and browsers to show it.
  */
 export function nextRepair(
   person: Point & Pick<PlayerBody, "condition">,
-  home: number,
+  own: ReadonlySet<number>,
   doors: readonly Doorway[],
   strengths: { get(id: string): Strength | undefined },
 ): number | undefined {
@@ -47,7 +47,7 @@ export function nextRepair(
     const { health } = strengths.get(doorId(index)) ?? { health: 100 };
     const distance = distanceToArea(person, doorway);
     const needsIt = health > 0 && health < 100;
-    if (!needsIt || distance >= closest || doorway.building !== home) return;
+    if (!needsIt || distance >= closest || !own.has(doorway.building)) return;
     closest = distance;
     next = index;
   });

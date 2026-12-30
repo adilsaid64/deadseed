@@ -2,6 +2,7 @@ import { tuning } from "@deadseed/shared";
 import { Ask, type MemberState } from "@deadseed/shared/messages";
 import { css } from "../art/colour.ts";
 import { coatColour } from "../art/people/look.ts";
+import { squadName } from "../match/names.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { findPlayingSelf, findSelf } from "../online/self.ts";
 import { find } from "../page.ts";
@@ -86,7 +87,7 @@ export class WaitingRoom {
   #card(squad: number, members: readonly MemberState[], self: MemberState): HTMLElement {
     const card = document.createElement("section");
     const title = document.createElement("h3");
-    title.textContent = `Squad ${squad + 1}`;
+    title.textContent = squadName(squad);
     const names = document.createElement("ul");
     names.append(...members.map((member) => nameOf(member, member === self)));
     card.append(title, names);
@@ -94,7 +95,7 @@ export class WaitingRoom {
       const join = document.createElement("button");
       join.type = "button";
       join.textContent = "Join";
-      join.setAttribute("aria-label", `Join squad ${squad + 1}`);
+      join.setAttribute("aria-label", `Join ${squadName(squad).toLowerCase()}`);
       join.addEventListener("click", () => this.#room?.send(Ask.ChangeSquad, squad));
       card.append(join);
     }

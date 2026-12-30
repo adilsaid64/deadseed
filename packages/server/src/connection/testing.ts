@@ -71,8 +71,18 @@ interface Match {
   player(client: ClientRoom<unknown, MatchState>): PlayerState;
 }
 
-export async function startMatch(mapCode: string, mostZombies = 0): Promise<Match> {
-  const options: MatchOptions = { mapCode, secretSeed: 1, mostZombies, players, onOver: () => {} };
+export async function startMatch(
+  mapCode: string,
+  { mostZombies = 0, secondsLong = 600, onOver = () => {} } = {},
+): Promise<Match> {
+  const options: MatchOptions = {
+    mapCode,
+    secretSeed: 1,
+    mostZombies,
+    secondsLong,
+    players,
+    onOver,
+  };
   const { roomId } = await matchMaker.createRoom("match", options);
   const room = matchMaker.getLocalRoomById(roomId) as unknown as MatchRoom;
   const entryOf = ({ sessionId }: ClientRoom<unknown, MatchState>): [string, MemberState] => {

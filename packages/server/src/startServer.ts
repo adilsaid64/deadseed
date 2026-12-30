@@ -4,7 +4,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport";
 import { type MatchOptions, MatchRoom } from "./connection/MatchRoom.ts";
 import type { StatsSaver } from "./connection/Scorekeeper.ts";
 import { TicketCheck } from "./connection/ticket.ts";
-import { horde } from "./game/tuning.ts";
+import { conquest, horde } from "./game/tuning.ts";
 import { createLifecycleServer } from "./hosting/lifecycle.ts";
 import { readStartMessage } from "./hosting/startMessage.ts";
 
@@ -15,6 +15,8 @@ interface Settings {
   readonly openPlayers: () => StatsSaver;
   /** Pretend network delay, for testing. */
   readonly addedDelayMs?: number;
+  /** For testing how a match ends without waiting for it. */
+  readonly secondsLong?: number;
   /** Shuts down wherever this is running. Without it, the program just ends. */
   readonly shutDownHost?: (matchId: string) => Promise<void>;
 }
@@ -22,6 +24,7 @@ interface Settings {
 /** Waits to be told to run its one match, then ends along with it. */
 export async function startServer(settings: Settings): Promise<void> {
   const { addedDelayMs = 0, gamePort, lifecyclePort, openPlayers, shutDownHost } = settings;
+  const { secondsLong = conquest.secondsLong } = settings;
   const game = new Server({ transport: new WebSocketTransport(), greet: false });
   game.define("match", MatchRoom);
   if (addedDelayMs > 0) game.simulateLatency(addedDelayMs);
@@ -56,6 +59,7 @@ export async function startServer(settings: Settings): Promise<void> {
         mapCode: randomBytes(6).toString("base64url"),
         secretSeed: randomBytes(4).readUInt32LE(),
         mostZombies: horde.mostAlive,
+        secondsLong,
         players: openPlayers(),
         onOver: () => void end(matchId),
       };

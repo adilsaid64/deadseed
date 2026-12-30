@@ -23,6 +23,15 @@ export function contains(area: Area, tileX: number, tileY: number): boolean {
   );
 }
 
+/** Areas are measured in tiles, and people in pixels. */
+export function middleOfArea({ x, y, width, height }: Area): Point {
+  return { x: (x + width / 2) * world.tileSize, y: (y + height / 2) * world.tileSize };
+}
+
+export function middleOfTile(x: number, y: number): Point {
+  return middleOfArea({ x, y, width: 1, height: 1 });
+}
+
 /** It may not fill its area: some are missing a corner. See `isInBuilding`. */
 export interface Building extends Area {
   readonly kind: BuildingKind;

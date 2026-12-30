@@ -16,11 +16,11 @@ import {
   unpackTiles,
 } from "@deadseed/shared";
 import { expect, test } from "vitest";
-import { townSquare } from "../testing.ts";
 import { landmarkNeeds } from "./buildings/plans.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
 import { generateMap } from "./generateMap.ts";
 import { tilesIn } from "./grid.ts";
+import { townSquare } from "./places.ts";
 
 /** 1,000 maps, in blocks so that none of them takes long. */
 const BLOCKS = [0, 200, 400, 600, 800];

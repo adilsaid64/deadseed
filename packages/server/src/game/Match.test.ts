@@ -4,20 +4,27 @@ import {
   createRandom,
   doorId,
   Item,
+  isInBuilding,
+  NOBODY,
+  Phase,
   type PlayerInput,
   tuning,
 } from "@deadseed/shared";
 import type { PlayerState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
 import { Match } from "./Match.ts";
-import { still, townSquare } from "./testing.ts";
-import { damageShareToPeople, gunDamage, zombieKinds } from "./tuning.ts";
+import { still } from "./testing.ts";
+import { conquest, damageShareToPeople, gunDamage, survival, zombieKinds } from "./tuning.ts";
+import { townSquare } from "./world/places.ts";
 
 /** A match with no network. Everyone sees zombies exactly where they are. */
-function startMatch(nextInput: (match: Match, id: string) => PlayerInput, secretSeed = 1): Match {
+function startMatch(
+  nextInput: (match: Match, id: string) => PlayerInput,
+  { mostZombies = 60, secondsLong = 600 } = {},
+): Match {
   const answered = new Set<string>();
   const match: Match = new Match(
-    { mapCode: "map-3", secretSeed, mostZombies: 60 },
+    { mapCode: "map-3", secretSeed: 1, mostZombies, secondsLong },
     {
       // One input each tick.
       nextInput: (id) => {
@@ -38,6 +45,14 @@ function play(match: Match, id: string): PlayerState {
   const player = match.state.players.get(id);
   if (!player) throw new Error("They never got in");
   return player;
+}
+
+/** The first building that someone's squad holds. */
+function baseOf(match: Match, id: string): number {
+  const squad = match.state.roster.get(id)?.squad;
+  const base = match.state.bases.find(({ holder }) => holder === squad);
+  if (!base) throw new Error("They have no base");
+  return base.building;
 }
 
 /** Out in the open, where no door keeps the zombies away. */
@@ -135,17 +150,18 @@ test("people come and go", () => {
 
 test("each squad starts together in a base of its own, even those who join late", () => {
   const match = startMatch(() => still);
-  const everyone = ["ann", "bob", "cat", "dan"].map((id) => play(match, id));
+  const ids = ["ann", "bob", "cat", "dan"];
+  const everyone = ids.map((id) => play(match, id));
   expect([...match.state.roster.values()].map(({ squad }) => squad)).toEqual([0, 0, 0, 1]);
-  const homes = everyone.map(({ home }) => home);
+  const homes = ids.map((id) => baseOf(match, id));
   expect(new Set(homes.slice(0, 3)).size).toBe(1);
   expect(homes[3]).not.toBe(homes[0]);
-  for (const { home, x, y } of everyone) {
+  everyone.forEach(({ x, y }, index) => {
     const { tileSize } = tuning.world;
-    const base = match.map.buildings[home];
+    const base = match.map.buildings[homes[index] ?? -1];
     if (!base) throw new Error("They have no base");
     expect(contains(base, Math.floor(x / tileSize), Math.floor(y / tileSize))).toBe(true);
-  }
+  });
 });
 
 test("bullets hurt enemies and friends alike, but not the moment they arrive", () => {
@@ -215,9 +231,10 @@ test("a shot door is damaged, and whoever repairs it can't fight", () => {
   const match = startMatch((_match, id) => (id === "ann" ? inputs.friend : inputs.shooter));
   const ann = play(match, "ann");
   const { tileSize } = tuning.world;
-  const base = match.map.buildings[ann.home];
+  const home = baseOf(match, "ann");
+  const base = match.map.buildings[home];
   const area = match.map.doors.find(
-    ({ building, y }) => building === ann.home && base && y === base.y + base.height - 1,
+    ({ building, y }) => building === home && base && y === base.y + base.height - 1,
   );
   // Every base has two doors, but not always one at the bottom. This one does.
   if (!area) throw new Error("There is no door at the bottom");
@@ -240,4 +257,77 @@ test("a shot door is damaged, and whoever repairs it can't fight", () => {
   for (let tick = 0; tick < 60; tick++) match.step();
   expect(door.health).toBeGreaterThan(damaged);
   expect(ann.shots).toBe(0);
+});
+
+const isUp = (player: PlayerState | undefined): boolean => player?.condition === Condition.Up;
+
+/** Plays four people, one in each of two squads and two more of the first. Returns the last. */
+function playTwoSquads(match: Match): PlayerState {
+  for (const id of ["ann", "bob", "cat"]) play(match, id);
+  return play(match, "dan");
+}
+
+test("only killing an enemy earns points for it", () => {
+  const aimLeft = { ...still, aim: Math.PI, use: true };
+  const match = startMatch((_match, id) => (id === "ann" ? aimLeft : still), { mostZombies: 0 });
+  const enemy = playTwoSquads(match);
+  const [ann, friend] = [match.state.players.get("ann"), match.state.players.get("bob")];
+  const { x, y } = townSquare(match.map);
+  const pointsAfterKilling = (victim: PlayerState | undefined): number | undefined => {
+    ann?.assign({ x, y, condition: Condition.Up });
+    victim?.assign({ x: x - 60, y });
+    while (isUp(victim)) match.step();
+    return match.state.squads[0]?.points;
+  };
+  expect(pointsAfterKilling(friend)).toBe(0);
+  expect(pointsAfterKilling(enemy)).toBe(conquest.pointsPerKill);
+});
+
+test("without a base to come back to, people return at the edge of the map, but later", () => {
+  const aimLeft = { ...still, aim: Math.PI, use: true };
+  const match = startMatch((_match, id) => (id === "ann" ? aimLeft : still), { mostZombies: 0 });
+  const player = playTwoSquads(match);
+  const { x, y } = townSquare(match.map);
+  const base = match.state.bases.find(({ holder }) => holder === 1);
+  if (!base) throw new Error("They have no base");
+  const returnsAfter = (): number => {
+    match.state.players.get("ann")?.assign({ x, y });
+    player.assign({ x: x - 60, y });
+    while (isUp(player)) match.step();
+    let ticks = 0;
+    while (!isUp(player)) {
+      match.step();
+      ticks++;
+    }
+    return ticks;
+  };
+  const isHome = (): boolean => {
+    const building = match.map.buildings[base.building];
+    return building !== undefined && isInBuilding(match.map, building, player);
+  };
+  expect(returnsAfter()).toBeLessThanOrEqual(survival.ticksDead + 1);
+  expect(isHome()).toBe(true);
+  base.holder = 0;
+  expect(returnsAfter()).toBeGreaterThanOrEqual(survival.ticksDeadWithoutBase - 1);
+  expect(isHome()).toBe(false);
+});
+
+test("when time runs out everything stops, and nothing that happens later changes it", () => {
+  const match = startMatch(() => still, { mostZombies: 0, secondsLong: 2 });
+  const player = playTwoSquads(match);
+  const spare = match.state.bases.find(({ holder }) => holder === NOBODY);
+  if (!spare) throw new Error("Every base is taken");
+  spare.holder = 1;
+  for (let tick = 0; tick < 59; tick++) match.step();
+  expect(match.isOver).toBe(false);
+  match.step();
+  expect(match.state).toMatchObject({ phase: Phase.Over, secondsLeft: 0, winner: 1 });
+  expect(match.state.squads.map(({ points }) => points)).toEqual([0, 2, 0, 0]);
+
+  const { ticksAlive } = match.takeTally("dan") ?? {};
+  expect(ticksAlive).toBe(60);
+  match.step();
+  match.leave("dan");
+  expect(player.condition).toBe(Condition.Up);
+  expect(spare.holder).toBe(1);
 });

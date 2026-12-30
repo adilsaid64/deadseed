@@ -11,7 +11,7 @@ import type {
 } from "./kinds.ts";
 
 /** Why a match closed someone's connection, or never let them in. */
-export const CloseReason = { Full: 4100, PlayingElsewhere: 4101 } as const;
+export const CloseReason = { Full: 4100, PlayingElsewhere: 4101, Over: 4102 } as const;
 
 /** What browsers send from the waiting room. After that they only send `InputState`. */
 export const Ask = {
@@ -78,8 +78,6 @@ export const PlayerState = schema(
     shots: t.uint8(),
     /** A count, so browsers know when to show them being hurt. */
     hits: t.uint8(),
-    /** Which of the map's buildings is their base. */
-    home: t.uint8().view(OWNER_ONLY),
     health: t.uint8().view(OWNER_ONLY),
     headingX: t.float64().view(OWNER_ONLY),
     headingY: t.float64().view(OWNER_ONLY),
@@ -133,7 +131,7 @@ export type GroundItemState = SchemaType<typeof GroundItemState>;
 /** Everything about a door that can change. Where it is comes with the map. */
 export const DoorState = schema(
   {
-    /** As a percentage, so nobody can work out the real numbers. 0 is broken for good. */
+    /** As a percentage, so nobody can work out the real numbers. 0 is broken. */
     health: t.uint8(),
     isOpen: t.boolean(),
   },
@@ -152,6 +150,25 @@ export const FurnitureState = schema(
   { kind: oneOf<FurnitureKind>(), facing: oneOf<Facing>(), ...area },
   "FurnitureState",
 );
+
+/** Who has a base, and who is taking it. Everyone is told, wherever they are. */
+export const BaseState = schema(
+  {
+    /** Its place in the map's list of buildings. */
+    building: t.uint8(),
+    /** A squad, or `NOBODY`. */
+    holder: t.int8(),
+    /** The squad that is taking it, or `NOBODY`. */
+    taker: t.int8(),
+    /** How far they have got, as a percentage. */
+    taken: t.uint8(),
+  },
+  "BaseState",
+);
+export type BaseState = SchemaType<typeof BaseState>;
+
+export const SquadState = schema({ points: t.uint16() }, "SquadState");
+export type SquadState = SchemaType<typeof SquadState>;
 
 /** The finished map. Sent once, when someone joins. */
 export const MapState = schema(
@@ -179,10 +196,16 @@ export const MatchState = schema(
     roster: t.map(MemberState),
     /** The id of whoever can start it. */
     host: t.string(),
+    secondsLeft: t.uint16(),
+    /** The squad that won, or `NOBODY` until then, or if it was a draw. */
+    winner: t.int8(),
+    /** By their numbers. */
+    squads: t.array(SquadState),
+    bases: t.array(BaseState),
     players: t.map(PlayerState).view(),
     zombies: t.map(ZombieState).view(),
     groundItems: t.map(GroundItemState).view(),
-    /** By their `doorId`. Squads are always told about the doors of their own base. */
+    /** By their `doorId`. Squads are always told about the doors of bases they hold. */
     doors: t.map(DoorState).view(),
   },
   "MatchState",

@@ -1,13 +1,18 @@
-import { Condition, tuning } from "@deadseed/shared";
+import { buildingsOf, Condition, tuning } from "@deadseed/shared";
 import { paintScreenBlood } from "../art/screenBlood.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { findPlayingSelf } from "../online/self.ts";
-import { find } from "../page.ts";
+import { find, write } from "../page.ts";
+import { Scoreboard } from "./Scoreboard.ts";
 
 /** Below this much health, the screen starts to show it. */
 const LOW_HEALTH = tuning.player.mostHealth / 2;
 /** One heartbeat, when health first gets low and when it has almost gone. */
 const HEARTBEAT_MS = { slowest: 1400, fastest: 550 };
+
+const DIED = "You died. You'll be back in your base soon, unless an enemy is inside.";
+const DIED_WITHOUT_BASE =
+  "You died, and your squad has no base. You'll be back at the edge of the map soon.";
 
 /** The words and bars on top of the game. */
 export class Hud {
@@ -21,6 +26,7 @@ export class Hud {
   readonly #lowHealth = find("low-health", HTMLElement);
   readonly #screenBlood = find("screen-blood", HTMLCanvasElement);
   readonly #died = find("died", HTMLElement);
+  readonly #scoreboard = new Scoreboard();
   #lastHealth = 0;
 
   constructor() {
@@ -52,9 +58,13 @@ export class Hud {
     const { size } = room.state.roster;
     this.#playerCount.textContent = size === 1 ? "Just you so far" : `${size} players here`;
 
-    const player = findPlayingSelf(room)?.player;
-    if (!player) return;
-    const { health, condition } = player;
+    const self = findPlayingSelf(room);
+    if (!self) return;
+    const { squad } = self.member;
+    this.#scoreboard.show(room.state, squad);
+    const { health, condition } = self.player;
+    const hasBase = buildingsOf(squad, room.state.bases).size > 0;
+    write(this.#died, hasBase ? DIED : DIED_WITHOUT_BASE);
     this.#died.hidden = condition !== Condition.Dead;
     if (health === this.#lastHealth) return;
     this.#health.textContent = String(health);

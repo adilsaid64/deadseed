@@ -13,6 +13,8 @@ export const limits = {
   rejoinSeconds: 60,
   /** A match nobody has joined yet waits longer, for slow browsers. */
   neverJoinedSeconds: 120,
+  /** How long everyone can look at the results before the match closes. */
+  resultsSeconds: 45,
   /** Counted from when the last player's place has gone. */
   emptySeconds: 20,
 } as const;

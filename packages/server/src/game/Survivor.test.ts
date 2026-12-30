@@ -22,9 +22,9 @@ test("bites wear someone down one at a time, until they die and come back", () =
   person.bite(biteDamage);
   expect(deaths).toBe(1);
   for (let tick = 0; tick < survival.ticksDead - 1; tick++) person.countTick();
-  expect(person.canReturn).toBe(false);
+  expect(person.ticksDead).toBe(survival.ticksDead - 1);
   person.countTick();
-  expect(person.canReturn).toBe(true);
+  expect(person.ticksDead).toBe(survival.ticksDead);
 
   person.returnAt({ x: 500, y: 600 });
   person.bite(biteDamage);

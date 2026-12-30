@@ -8,7 +8,7 @@ import {
   type Player,
   waitForMatch,
 } from "./players.ts";
-import { walkToSquare } from "./walkTo.ts";
+import { keyWithRoom, walkToSquare } from "./walkTo.ts";
 
 const LEFT_EDGE = { x: 20, y: 300 };
 const SECOND_NAME = "Bob the 2nd";
@@ -79,10 +79,14 @@ test("two players share a world, and only see each other when they should", asyn
   expect(mentions()).toBe(false);
   await first.page.screenshot({ path: "test-results/hidden.png" });
 
-  // Meeting in the open brings them into view.
-  await Promise.all([walkToSquare(first.page, 60), walkToSquare(second.page, -60)]);
-  await first.page.mouse.move(LEFT_EDGE.x, LEFT_EDGE.y);
-  await expect.poll(async () => (await debug(first.page)).visible.length).toBe(1);
+  // Meeting in the open brings them into view. If zombies get whoever is there first, they try again.
+  await expect(async () => {
+    await Promise.all([walkToSquare(first.page, 60), walkToSquare(second.page, -60)]);
+    await first.page.mouse.move(LEFT_EDGE.x, LEFT_EDGE.y);
+    await expect
+      .poll(async () => (await debug(first.page)).visible.length, { timeout: 3000 })
+      .toBe(1);
+  }).toPass({ timeout: 90_000 });
   expect(mentions()).toBe(true);
   await first.page.waitForTimeout(400);
   const [seen] = (await debug(first.page)).visible;
@@ -187,9 +191,14 @@ test("a dropped connection comes back by itself, and you can still move", async 
   expect(after.id).toBe(before.id);
   expect(Math.hypot(after.self.x - before.self.x, after.self.y - before.self.y)).toBeLessThan(5);
 
-  await page.keyboard.down("KeyS");
-  await expect.poll(async () => (await debug(page)).self.y - after.self.y).toBeGreaterThan(20);
-  await page.keyboard.up("KeyS");
+  const key = await keyWithRoom(page);
+  await page.keyboard.down(key);
+  const moved = async (): Promise<number> => {
+    const { self } = await debug(page);
+    return Math.hypot(self.x - after.self.x, self.y - after.self.y);
+  };
+  await expect.poll(moved).toBeGreaterThan(20);
+  await page.keyboard.up(key);
 });
 
 test("refreshing the page brings you back as the same player, and your stats add up", async ({

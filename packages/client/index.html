@@ -8,6 +8,9 @@
     <link rel="stylesheet" href="/src/styles/menu.css" />
     <link rel="stylesheet" href="/src/styles/waitingRoom.css" />
     <link rel="stylesheet" href="/src/styles/hud.css" />
+    <link rel="stylesheet" href="/src/styles/standing.css" />
+    <link rel="stylesheet" href="/src/styles/notices.css" />
+    <link rel="stylesheet" href="/src/styles/results.css" />
     <link rel="stylesheet" href="/src/styles/bag.css" />
     <link rel="stylesheet" href="/src/styles/touch.css" />
   </head>
@@ -85,6 +88,10 @@
       <header>
         <h2>Waiting room</h2>
         <p>Anyone with the code <strong id="waiting-code"></strong> can join.</p>
+        <p>
+          Take bases by staying inside with no enemies left. Empty ones are unlocked, but you have to
+          break into other squads'. Hold every base to win on the spot, or have the most points when time runs out.
+        </p>
       </header>
       <div id="squads"></div>
       <footer>
@@ -102,6 +109,10 @@
         <div>Code <strong id="shown-code"></strong></div>
         <div id="player-count"></div>
         <div id="connection" role="status"></div>
+      </div>
+      <div id="standing">
+        <div id="clock" role="timer" aria-label="Time left"></div>
+        <ul id="scores" aria-label="Scores"></ul>
       </div>
       <div id="map-corner">
         <fieldset id="zoom" aria-label="Zoom">
@@ -128,9 +139,26 @@
         <div id="healing" hidden><div></div></div>
         <fieldset id="bag" aria-label="Your bag"></fieldset>
       </div>
-      <p id="news" role="status" hidden></p>
-      <p id="died" role="status" hidden>You died. You'll be back in a few seconds.</p>
+      <div id="notices">
+        <p id="news" role="status" hidden></p>
+        <div id="capture" hidden>
+          <div id="capture-words"></div>
+          <div id="capture-track"><div></div></div>
+        </div>
+      </div>
+      <p id="died" role="status" hidden></p>
     </div>
+
+    <main id="results" hidden>
+      <header>
+        <h2 id="results-title">The match is over</h2>
+        <p id="results-reason"></p>
+      </header>
+      <ol id="results-squads"></ol>
+      <footer>
+        <button id="results-leave" class="main-action" type="button">Back to the menu</button>
+      </footer>
+    </main>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

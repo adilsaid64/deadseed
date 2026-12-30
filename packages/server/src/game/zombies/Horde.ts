@@ -4,6 +4,7 @@ import {
   type GameMap,
   isInBuilding,
   isLandmark,
+  middleOfTile,
   type Random,
   slide,
   ZombieKind,
@@ -12,7 +13,7 @@ import type { MatchState } from "@deadseed/shared/messages";
 import type { Doors } from "../Doors.ts";
 import type { Survivor } from "../Survivor.ts";
 import { fairness, horde } from "../tuning.ts";
-import { ChaseMap, middleOf } from "./ChaseMap.ts";
+import { ChaseMap } from "./ChaseMap.ts";
 import { distanceBetween, Zombie } from "./Zombie.ts";
 
 /** Places to try each tick when one is due to arrive. */
@@ -100,7 +101,7 @@ export class Horde {
     const steps = this.#ways.stepsAt(index);
     const { nearest, furthest } = horde.arriveBetween;
     if (steps < nearest || steps > furthest) return false;
-    const place = middleOf(index % map.size, Math.floor(index / map.size));
+    const place = middleOfTile(index % map.size, Math.floor(index / map.size));
     if (map.buildings.some((each) => isLandmark(each.kind) && isInBuilding(map, each, place)))
       return false;
     if (people.some(({ state }) => canSee(state, place, map, fairness.earlySend))) return false;

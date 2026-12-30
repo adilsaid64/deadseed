@@ -32,8 +32,11 @@ export function isAmmo(item: Item): item is Ammo {
 export const ZombieKind = { Walker: 0 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];
 
-/** Everyone waits together until the match starts. After that, anyone else goes straight in. */
-export const Phase = { Waiting: 0, Playing: 1 } as const;
+/**
+ * Everyone waits together until the match starts. After that, anyone else goes straight in, until it
+ * is over and everything stops.
+ */
+export const Phase = { Waiting: 0, Playing: 1, Over: 2 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
 /** What state someone is in, whether a person or a zombie. */

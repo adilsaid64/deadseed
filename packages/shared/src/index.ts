@@ -21,6 +21,7 @@ export {
 } from "./kinds.ts";
 export { createRandom, hashText, pickFrom, type Random } from "./random.ts";
 export { type AmmoFired, ammoLeft, countGained } from "./rules/ammo.ts";
+export { buildingsOf, buildingsOpenTo, doorwaysOf, NOBODY } from "./rules/bases.ts";
 export { distanceToArea, doorId, nextRepair, setDoor } from "./rules/doors.ts";
 export { ammoFor, type Gun, type Healer, isGun, isHealer } from "./rules/items.ts";
 export {
@@ -29,6 +30,7 @@ export {
 } from "./rules/movement.ts";
 export { fitInBag, nextPickUp } from "./rules/pickUp.ts";
 export type { Carried, PlayerBody, PlayerInput } from "./rules/player.ts";
+export { byRank } from "./rules/ranking.ts";
 export { traceShots } from "./rules/shooting.ts";
 export { type Stance, stanceAt } from "./rules/stance.ts";
 export { canDash, takeTurn } from "./rules/turn.ts";
@@ -45,6 +47,8 @@ export {
   type Furniture,
   type GameMap,
   isInBuilding,
+  middleOfArea,
+  middleOfTile,
   packTiles,
   unpackTiles,
 } from "./world/map.ts";

@@ -19,7 +19,6 @@ const SHAKE_MS = 220;
 const HEALTH_BAR = { width: 60, height: 6 };
 
 interface Settings {
-  readonly isYours: boolean;
   readonly artSeed: number;
   readonly depth: number;
   readonly healthDepth: number;
@@ -29,10 +28,13 @@ interface Condition {
   readonly isOpen: boolean;
   /** From 100 to 0, which is broken. */
   readonly health: number;
+  /** Whether it opens for you. */
+  readonly opensForYou: boolean;
 }
 
 /** A door in two halves, which slide apart into the walls on either side. */
 export class DoorPicture {
+  readonly #scene: Scene;
   readonly #area: Area;
   readonly #isAcross: boolean;
   readonly #halfLength: number;
@@ -42,16 +44,18 @@ export class DoorPicture {
   readonly #healthBar: GameObjects.Rectangle;
   /** 0 is shut, and 1 is open. */
   #openness = 0;
+  #opensForYou = false;
   #lastHealth = 100;
   #shakeMsLeft = 0;
 
-  constructor(scene: Scene, area: Area, { isYours, artSeed, depth, healthDepth }: Settings) {
+  constructor(scene: Scene, area: Area, { artSeed, depth, healthDepth }: Settings) {
+    this.#scene = scene;
     this.#area = area;
     this.#isAcross = area.width > area.height;
     this.#halfLength = (Math.max(area.width, area.height) * tileSize) / 2;
     const half = (): GameObjects.Image =>
       scene.add
-        .image(0, 0, halfTexture(scene, this.#halfLength, this.#isAcross, isYours))
+        .image(0, 0, halfTexture(scene, this.#halfLength, this.#isAcross, this.#opensForYou))
         .setOrigin(0)
         .setDepth(depth);
     this.#halves = [half(), half()];
@@ -72,19 +76,27 @@ export class DoorPicture {
     this.#healthBar = bar(palette.doorHealth.full, 0);
   }
 
-  draw({ isOpen, health }: Condition, elapsedMs: number): void {
+  draw({ isOpen, health, opensForYou }: Condition, elapsedMs: number): void {
     const isBroken = health === 0;
     const change = elapsedMs * SLIDE_PER_MS * (isOpen ? 1 : -1);
     this.#openness = Math.max(0, Math.min(1, this.#openness + change));
     this.#shakeMsLeft = health < this.#lastHealth ? SHAKE_MS : this.#shakeMsLeft - elapsedMs;
     this.#lastHealth = health;
 
+    this.#showLamp(opensForYou);
     this.#wreck.setVisible(isBroken);
     for (const half of this.#halves) half.setVisible(!isBroken);
     this.#placeHalves();
     const isDamaged = health < 100 && !isBroken;
     this.#healthTrack.setVisible(isDamaged);
     this.#healthBar.setVisible(isDamaged).setScale(health / 100, 1);
+  }
+
+  #showLamp(opensForYou: boolean): void {
+    if (opensForYou === this.#opensForYou) return;
+    this.#opensForYou = opensForYou;
+    const texture = halfTexture(this.#scene, this.#halfLength, this.#isAcross, opensForYou);
+    for (const half of this.#halves) half.setTexture(texture);
   }
 
   /** Whatever has slid into the wall is cut off, because walls are painted on the ground. */
@@ -105,13 +117,18 @@ export class DoorPicture {
 }
 
 /** Both halves look the same, and so do all doors of one size. */
-function halfTexture(scene: Scene, length: number, isAcross: boolean, isYours: boolean): string {
-  const key = `door/${length}/${isAcross ? "across" : "down"}/${isYours ? "yours" : "locked"}`;
+function halfTexture(
+  scene: Scene,
+  length: number,
+  isAcross: boolean,
+  opensForYou: boolean,
+): string {
+  const key = `door/${length}/${isAcross ? "across" : "down"}/${opensForYou ? "open" : "locked"}`;
   if (scene.textures.exists(key)) return key;
   const [width, height] = isAcross ? [length, tileSize] : [tileSize, length];
   const texture = newCanvas(scene, key, width, height);
   const pen = texture.context;
-  const lamp = isYours ? colours.yours : colours.locked;
+  const lamp = opensForYou ? colours.unlocked : colours.locked;
   if (isAcross) paintAcross(pen, length, lamp);
   else paintDown(pen, length, lamp);
   texture.refresh();

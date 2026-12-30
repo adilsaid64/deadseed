@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { type Debug, debug, playUntil } from "./players.ts";
+import { createMatch, type Debug, DISAGREEMENT, debug, openGame, playUntil } from "./players.ts";
 import { walkTo } from "./walkTo.ts";
 
 /** Where to stand to shoot one of your own doors without it opening for you. */
@@ -22,6 +22,9 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   const { page } = player;
   await expect(page.locator("#news")).toHaveText(/^Your base is the /);
   expect(Object.keys((await debug(page)).doors)).toHaveLength(2);
+  await expect(page.locator("#clock")).toHaveText(/^9:\d\d$/);
+  await expect(page.locator("#scores")).toHaveText(/^\s*You\s*0\s*$/);
+  await expect(page.getByLabel("1 base")).toBeVisible();
   await page.screenshot({ path: "test-results/base.png" });
 
   const { door: id, aim } = spot;
@@ -37,7 +40,7 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   expect((await door()).isOpen).toBe(false);
   await page.mouse.down();
   await expect.poll(async () => (await door()).health, { timeout: 20_000 }).toBeLessThan(96);
-  await expect(page.locator("#news")).toHaveText("A door of your base is being damaged!");
+  await expect(page.locator("#news")).toHaveText(/^A door of your .+ is being damaged!$/);
   await expect(page.locator("#repair")).toHaveText(/^R Hold to repair the door \(9\d%\)$/);
   await page.screenshot({ path: "test-results/door-shot.png" });
 
@@ -72,6 +75,59 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   expect(player.errors).toEqual([]);
   await page.context().close();
 });
+
+test("a base that nobody holds is unlocked, and yours once you stay inside", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const player = await openGame(browser);
+  await createMatch(player);
+  const { page, errors } = player;
+  const held = async (): Promise<number> => {
+    const { bases, squad } = await debug(page);
+    return bases.filter(({ holder }) => holder === squad).length;
+  };
+  expect(await held()).toBe(1);
+  // Zombies may get them on the way, or while they wait.
+  await expect(async () => {
+    await walkTo(page, await page.evaluate(findSpareBase));
+    await expect(page.locator("#capture")).toHaveText(/You are taking the /);
+    await page.screenshot({ path: "test-results/capturing.png" });
+    await expect.poll(held, { timeout: 15_000 }).toBe(2);
+  }).toPass({ timeout: 100_000 });
+  await expect(page.locator("#news")).toHaveText(/^You have the .+!/);
+  await expect(page.locator("#capture")).toBeHidden();
+  await expect(page.getByLabel("2 bases")).toBeVisible();
+  await expect.poll(async () => (await debug(page)).points[0]).toBeGreaterThan(1);
+  await page.screenshot({ path: "test-results/captured.png" });
+  expect(errors.filter((line) => !line.includes(DISAGREEMENT))).toEqual([]);
+});
+
+/** Runs in the browser. The nearest bare floor in a base that nobody holds. */
+function findSpareBase(): { x: number; y: number } {
+  interface Map {
+    readonly size: number;
+    readonly tiles: Record<number, number>;
+    readonly buildings: readonly { x: number; y: number; width: number; height: number }[];
+  }
+  const { bases, map, self } = (window as unknown as { deadseed: Debug & { map: Map } }).deadseed;
+  const FLOOR = 5;
+  const floor = bases.flatMap(({ building, holder }) => {
+    const area = map.buildings[building];
+    if (holder !== -1 || !area) return [];
+    return Array.from({ length: area.width * area.height }, (_, index) => ({
+      x: area.x + (index % area.width),
+      y: area.y + Math.floor(index / area.width),
+    })).filter(({ x, y }) => map.tiles[y * map.size + x] === FLOOR);
+  });
+  const [nearest] = floor
+    .map(({ x, y }) => ({ x: (x + 0.5) * 40, y: (y + 0.5) * 40 }))
+    .sort(
+      (a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y),
+    );
+  if (!nearest) throw new Error("Somebody holds every base");
+  return nearest;
+}
 
 /** Runs in the browser. Looks for a door with two bare tiles straight in front of it. */
 function findSpot(): Spot | undefined {

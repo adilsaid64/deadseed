@@ -1,4 +1,4 @@
-import { find } from "../page.ts";
+import { find, write } from "../page.ts";
 
 /** Offers to repair a door while you are close to one that needs it. */
 export class RepairButton {
@@ -9,8 +9,6 @@ export class RepairButton {
   show(health: number | undefined): void {
     this.#button.hidden = health === undefined;
     if (health === undefined) return;
-    const words = `Hold to repair the door (${health}%)`;
-    // Changing the page is slow, and this runs every frame.
-    if (this.#words.textContent !== words) this.#words.textContent = words;
+    write(this.#words, `Hold to repair the door (${health}%)`);
   }
 }

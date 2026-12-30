@@ -1,4 +1,11 @@
-import { type GameMap, type Point, pickFrom, type Random, Tile, tuning } from "@deadseed/shared";
+import {
+  type GameMap,
+  middleOfTile,
+  type Point,
+  pickFrom,
+  type Random,
+  Tile,
+} from "@deadseed/shared";
 import { between } from "../random.ts";
 import { finds, stocks } from "../tuning.ts";
 import { getTile, tilesIn } from "../world/grid.ts";
@@ -19,12 +26,7 @@ export function stockBuildings(map: GameMap, random: Random): Find[] {
       const [tile] = floor.splice(Math.floor(random() * floor.length), 1);
       if (!tile) return [];
       const [x, y] = tile;
-      return { ...middleOf(x, y), stack: { item, count: finds[item].count } };
+      return { ...middleOfTile(x, y), stack: { item, count: finds[item].count } };
     });
   });
-}
-
-function middleOf(x: number, y: number): Point {
-  const { tileSize } = tuning.world;
-  return { x: (x + 0.5) * tileSize, y: (y + 0.5) * tileSize };
 }
