@@ -19,6 +19,8 @@ export const world = {
 
 export const player = {
   mostHealth: 100,
+  /** The biggest number a browser may send for each part of the way to move. */
+  finestMove: 100,
   /** Half the width of the box used for bumping into walls. Zombies use it too. */
   bodyRadius: 10.4,
   /** How far the body reaches when checking whether any of it can be seen. */

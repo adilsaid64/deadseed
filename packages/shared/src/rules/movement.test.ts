@@ -4,10 +4,11 @@ import { Tile } from "../world/tiles.ts";
 import { bodyAt, lakeside, openField, still } from "./testing.ts";
 import { takeTurn } from "./turn.ts";
 
-test("walks at the right speed, and no faster on a diagonal", () => {
+test("walks at the right speed, and no faster on a diagonal or with bigger numbers", () => {
   for (const [moveX, moveY] of [
     [1, 0],
     [1, 1],
+    [37, -100],
   ] as const) {
     const body = bodyAt(400, 400);
     for (let tick = 0; tick < TICKS_PER_SECOND; tick++) {

@@ -20,7 +20,7 @@ export interface PlayerBody {
 
 /** What a player wants to do in one tick. */
 export interface PlayerInput {
-  /** -1, 0 or 1. */
+  /** Only the direction matters. Bigger numbers never make anyone faster. */
   readonly moveX: number;
   readonly moveY: number;
   /** Which way the player wants to face. */

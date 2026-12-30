@@ -11,6 +11,11 @@
   --button-bright: #42574c;
   --box: #0b110f;
   --box-edge: #4b6156;
+  /* Clear of notches, rounded corners and the bar at the bottom of a phone. */
+  --top: max(14px, env(safe-area-inset-top));
+  --right: max(16px, env(safe-area-inset-right));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+  --left: max(16px, env(safe-area-inset-left));
 }
 * {
   box-sizing: border-box;
@@ -32,11 +37,16 @@ body {
   position: fixed;
   inset: 0;
   cursor: crosshair;
+  /* Thumbs play the game, instead of scrolling or zooming the page. */
+  touch-action: none;
 }
 #menu {
   position: relative;
   width: min(400px, 100% - 32px);
-  margin: 12vh 0 0 max(16px, 6vw);
+  max-height: 100%;
+  margin-left: max(var(--left), 6vw);
+  padding: min(12vh, 96px) 4px 16px;
+  overflow-y: auto;
 }
 h1 {
   margin: 0;
@@ -99,6 +109,17 @@ dl {
   gap: 2px 14px;
   font-size: 15px;
 }
+.for-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .for-keyboard {
+    display: none;
+  }
+  .for-touch {
+    display: grid;
+  }
+}
 dt {
   font-weight: 700;
 }
@@ -112,7 +133,7 @@ dd {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 14px 16px;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
   pointer-events: none;
   text-shadow: 0 1px 2px #000;
 }
@@ -135,8 +156,8 @@ dd {
 }
 #health-box {
   position: absolute;
-  left: 16px;
-  bottom: 14px;
+  left: var(--left);
+  bottom: var(--bottom);
   width: min(240px, 50vw);
 }
 #health-track {
@@ -210,4 +231,76 @@ dd {
   font-size: 24px;
   font-weight: 700;
   text-align: center;
+}
+
+#touch-controls {
+  display: none;
+}
+/* The bottom corners are for thumbs, so health moves up out of the way. */
+#hud.touch {
+  user-select: none;
+  -webkit-touch-callout: none;
+  #touch-controls {
+    display: contents;
+  }
+  #health-box {
+    top: calc(var(--top) + 84px);
+    bottom: auto;
+    width: 140px;
+  }
+  #minimap {
+    width: 104px;
+    height: 104px;
+  }
+}
+.stick {
+  position: absolute;
+  bottom: calc(var(--bottom) + 16px);
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  border: 2px solid var(--light);
+  border-radius: 50%;
+  background: rgb(11 17 15 / 35%);
+  opacity: 0.35;
+}
+.knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--light);
+}
+.stick.held {
+  inset: 0 auto auto 0;
+  opacity: 0.6;
+}
+#move-stick:not(.held) {
+  left: calc(var(--left) + 12px);
+}
+#aim-stick:not(.held) {
+  right: calc(var(--right) + 12px);
+}
+#aim-stick.shooting {
+  border-color: var(--danger-bright);
+}
+#aim-stick.shooting .knob {
+  background: var(--danger-bright);
+}
+#dash {
+  position: absolute;
+  right: calc(var(--right) + 38px);
+  bottom: calc(var(--bottom) + 152px);
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 2px solid var(--light);
+  border-radius: 50%;
+  background: rgb(11 17 15 / 55%);
+  opacity: 0.75;
+  pointer-events: auto;
+  touch-action: none;
+}
+#dash:active {
+  background: var(--button-bright);
 }

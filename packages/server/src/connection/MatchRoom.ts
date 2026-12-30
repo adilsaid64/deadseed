@@ -17,6 +17,8 @@ export interface MatchOptions extends MatchSettings {
   readonly onOver: () => void;
 }
 
+const { finestMove } = tuning.player;
+
 /** Connects players to a match, and tells each of them only what they can see. */
 export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
   /** One server runs one match, so there is only ever one of these. */
@@ -34,7 +36,11 @@ export class MatchRoom extends Room<{ state: MatchState; input: MoveInput }> {
 
   override inputs = this.defineInput(MoveInput, {
     bufferMaxSize: limits.inputsHeld,
-    sanitize: { moveX: [-1, 1], moveY: [-1, 1], aim: [-Math.PI, Math.PI] },
+    sanitize: {
+      moveX: [-finestMove, finestMove],
+      moveY: [-finestMove, finestMove],
+      aim: [-Math.PI, Math.PI],
+    },
   });
 
   #match!: Match;

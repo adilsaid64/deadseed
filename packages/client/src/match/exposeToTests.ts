@@ -30,6 +30,7 @@ export function exposeToTests({ own, people, zombies, prediction, ...rest }: Ins
     })),
     shots: prediction.selfNow().shots,
     health: own.health,
+    dashCooldownTicks: own.dashCooldownTicks,
     drift: prediction.drift().peak,
   };
   Object.assign(window, { deadseed });
