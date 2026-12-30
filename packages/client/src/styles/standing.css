@@ -1,0 +1,73 @@
+/* The clock and the scores. */
+#standing {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  translate: -50%;
+}
+#clock {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+#clock.nearly-over {
+  color: var(--danger-bright);
+}
+#scores {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#scores li {
+  display: grid;
+  grid-template: "who points" "held held" 8px / 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 3px 8px 5px;
+  border-left: 4px solid var(--squad);
+  border-radius: 4px;
+  background: rgb(var(--shade) / 70%);
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+#scores strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#scores .held {
+  display: flex;
+  grid-area: held;
+  gap: 3px;
+}
+#scores i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--squad);
+}
+/* Upright, the map takes up most of the top, so these go below it. */
+@media (orientation: portrait) {
+  #standing {
+    top: calc(var(--top) + 140px);
+    right: var(--right);
+    left: auto;
+    align-items: stretch;
+    translate: none;
+    text-align: right;
+  }
+  #scores {
+    flex-direction: column;
+    text-align: left;
+  }
+  #hud.touch #standing {
+    top: calc(var(--top) + 112px);
+  }
+}

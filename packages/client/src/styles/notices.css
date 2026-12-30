@@ -1,0 +1,44 @@
+/* Words in the middle of the screen, about what is happening now. */
+#notices {
+  position: absolute;
+  inset: 22% 16px auto;
+  /* Narrow enough to stay clear of the health bar on a phone held sideways. */
+  max-width: 420px;
+  margin: 0 auto;
+  font-weight: 700;
+  text-align: center;
+}
+#news {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+#capture-track {
+  width: 200px;
+  height: 14px;
+  margin: 4px auto 0;
+  border: 2px solid var(--light);
+  border-radius: 4px;
+  background: var(--box);
+}
+#capture-track div {
+  width: calc(var(--done) * 100%);
+  height: 100%;
+  background: var(--squad);
+}
+#died:not([hidden]) {
+  position: absolute;
+  inset: 40% 16px auto;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+}
+/* Below the scores. */
+@media (orientation: portrait) {
+  #notices {
+    top: 34%;
+  }
+  #died:not([hidden]) {
+    top: 46%;
+  }
+}

@@ -38,8 +38,16 @@ const PREDICTED = [
 
 export type Prediction = ReturnType<typeof startPrediction>;
 
+interface Settings {
+  readonly room: MatchConnection;
+  readonly own: PlayerState;
+  readonly map: GameMap;
+  /** The doors that open for you now. */
+  readonly openDoors: () => readonly Area[];
+}
+
 /** Moves you straight away by running the server's own rules, and smooths everyone else. */
-export function startPrediction(room: MatchConnection, own: PlayerState, map: GameMap, home: Area) {
+export function startPrediction({ room, own, map, openDoors }: Settings) {
   const predict = Predict.get(room, { mode: "lerp", delay: OTHERS_DELAY_MS });
   for (const group of ["players", "zombies"] as const) {
     predict.attachAll(group, { mode: "lerp", fields: ["x", "y"], snap: JUMP });
@@ -49,7 +57,7 @@ export function startPrediction(room: MatchConnection, own: PlayerState, map: Ga
   const self = predict.reconciler(own, {
     input,
     step: (_context, body, command) => {
-      takeTurn(body, command, map, own, home);
+      takeTurn(body, command, map, own, openDoors());
     },
     fields: PREDICTED,
     snap: JUMP,

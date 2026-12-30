@@ -20,14 +20,17 @@ interface Inside {
   readonly bloodDrops: number;
   readonly prediction: Prediction;
   readonly map: GameMap;
-  readonly doors: MatchState["doors"];
+  readonly state: MatchState;
+  /** Yours. */
+  readonly squad: number;
   readonly zoom: number;
   readonly fps: number;
 }
 
 /** Lets the browser tests see what is going on. Never used in the real game. */
 export function exposeToTests(inside: Inside): void {
-  const { own, people, zombies, items, doors, prediction, ...rest } = inside;
+  const { own, people, zombies, items, state, prediction, ...rest } = inside;
+  const base = state.bases.find(({ holder }) => holder === rest.squad);
   const deadseed = {
     ...rest,
     visible: people,
@@ -38,9 +41,16 @@ export function exposeToTests(inside: Inside): void {
       hits: being.hits,
     })),
     items: items.map(({ item, count, x, y }) => ({ item, count, x, y })),
-    home: rest.map.buildings[own.home],
+    home: base && rest.map.buildings[base.building],
+    bases: state.bases.map(({ building, holder, taker, taken }) => ({
+      building,
+      holder,
+      taker,
+      taken,
+    })),
+    points: state.squads.map(({ points }) => points),
     doors: Object.fromEntries(
-      [...doors].map(([id, { health, isOpen }]) => [id, { health, isOpen }]),
+      [...state.doors].map(([id, { health, isOpen }]) => [id, { health, isOpen }]),
     ),
     bag: [...own.bag],
     holding: prediction.selfNow().holding,

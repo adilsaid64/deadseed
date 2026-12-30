@@ -10,6 +10,11 @@ export type MatchConnection = Room<unknown, MatchState>;
 const KEEP_TRYING_MS = 6000;
 const RETRY_MS = 200;
 const LONGEST_WAIT_FOR_NEWS_MS = 5000;
+/** Why a match can turn you away, in words. */
+const REFUSALS: Readonly<Record<number, string>> = {
+  [CloseReason.Full]: "That match is full.",
+  [CloseReason.Over]: "That match has finished.",
+};
 /** What browsers call a connection that broke without a reason. */
 const NO_REASON_GIVEN = 1006;
 
@@ -34,18 +39,19 @@ async function takeSeat(address: string, seat: Seat): Promise<MatchConnection> {
     try {
       return await new Client(address).consumeSeatReservation<MatchState>(seat, MatchState);
     } catch (error) {
-      if (error instanceof ServerError && error.code === CloseReason.Full) {
-        throw new LobbyProblem("That match is full.");
-      }
-      if (wasRefused(error) || Date.now() > giveUpAt) throw error;
+      const reason = reasonFor(error);
+      const refusal = reason && REFUSALS[reason];
+      if (refusal) throw new LobbyProblem(refusal);
+      if (reason || Date.now() > giveUpAt) throw error;
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
   }
 }
 
 /** A match that turns someone away says why. One that can't be reached says nothing. */
-function wasRefused(error: unknown): boolean {
-  return error instanceof ServerError && (error.code ?? NO_REASON_GIVEN) !== NO_REASON_GIVEN;
+function reasonFor(error: unknown): number | undefined {
+  if (!(error instanceof ServerError) || error.code === NO_REASON_GIVEN) return undefined;
+  return error.code;
 }
 
 /** Joining finishes just before the first news of the match arrives. */

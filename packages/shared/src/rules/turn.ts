@@ -12,14 +12,14 @@ import { stanceAt } from "./stance.ts";
 /**
  * Everything one player does in one tick. The server and the browser's prediction both run this.
  * What they can do depends on their condition, then their stance. Returns the gun they fired, if
- * they did. Home is the base whose doors open for them.
+ * they did. Shut doors stop them, except those that open for them.
  */
 export function takeTurn(
   body: PlayerBody,
   input: PlayerInput,
   map: TileGrid,
   carried: Carried,
-  home?: Area,
+  openDoors: readonly Area[] = [],
 ): Gun | undefined {
   // Even the dead can choose what they will be holding once they are back.
   body.slot = input.slot;
@@ -27,7 +27,7 @@ export function takeTurn(
   if (!player.conditions[body.condition].canAct) return undefined;
   const stance = player.stances[stanceAt(map, body)];
   body.aim = turnTowards(body.aim, input.aim, player.turnPerSecond / TICKS_PER_SECOND);
-  move(body, input, stance, map, home);
+  move(body, input, stance, map, openDoors);
   return pullTrigger(body, input, stance, carried);
 }
 

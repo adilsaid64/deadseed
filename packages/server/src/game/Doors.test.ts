@@ -16,12 +16,12 @@ import { Doors } from "./Doors.ts";
 import type { Survivor } from "./Survivor.ts";
 import { personAt } from "./testing.ts";
 import { gunDamage, doors as rules } from "./tuning.ts";
-import type { Base } from "./world/Bases.ts";
 import { fill } from "./world/grid.ts";
 
 const { tileSize } = tuning.world;
 const building = { kind: BuildingKind.Hospital, x: 10, y: 10, width: 10, height: 8 };
-const home: Base = { index: 0, building, places: [] };
+/** Who lives there, and who doesn't. */
+const [HOME_SQUAD, ENEMY_SQUAD] = [0, 1];
 /** At the bottom of the base, in the middle. */
 const doorway: Doorway = { building: 0, x: 14, y: 17, width: 2, height: 1 };
 const middle = { x: 15 * tileSize, y: 17.5 * tileSize };
@@ -30,7 +30,7 @@ const [inside, outside] = [
   { x: middle.x, y: middle.y + 70 },
 ];
 
-function lockedBase() {
+function lockedBase({ isHeld = true } = {}) {
   const map: GameMap = {
     size: 40,
     tiles: new Uint8Array(40 * 40),
@@ -44,14 +44,21 @@ function lockedBase() {
   fill(map, { x: 11, y: 11, width: 8, height: 6 }, Tile.Floor);
   setDoor(map, doorway, false);
   const states = new MatchState().doors;
-  const doors = new Doors(map, states);
+  const doors = new Doors(map, states, {
+    of: (squad) => new Set(isHeld && squad === HOME_SQUAD ? [0] : []),
+    openTo: (squad) => new Set(!isHeld || squad === HOME_SQUAD ? [0] : []),
+  });
   const state = states.get("0");
   if (!state) throw new Error("There is no door");
   return { map, doors, state };
 }
 
+function stranger(x: number, y: number): Survivor {
+  return personAt(x, y, { squad: ENEMY_SQUAD });
+}
+
 function resident(x: number, y: number): Survivor {
-  return personAt(x, y, { base: home });
+  return personAt(x, y, { squad: HOME_SQUAD });
 }
 
 const [UP, DOWN] = [
@@ -82,10 +89,18 @@ test("standing beside a door or walking past it leaves it shut, and so does an e
     doors.step([friend], []);
     expect(state.isOpen).toBe(false);
   }
-  const enemy = personAt(middle.x, middle.y + 40);
+  const enemy = stranger(middle.x, middle.y + 40);
   enemy.walking = UP;
   doors.step([enemy], []);
   expect(state.isOpen).toBe(false);
+});
+
+test("the doors of a base that nobody holds open for anyone", () => {
+  const { doors, state } = lockedBase({ isHeld: false });
+  const visitor = stranger(middle.x, middle.y + 40);
+  visitor.walking = UP;
+  doors.step([visitor], []);
+  expect(state.isOpen).toBe(true);
 });
 
 test("a door never shuts on anyone", () => {
@@ -97,7 +112,7 @@ test("a door never shuts on anyone", () => {
   wait([friend], []);
   expect(state.isOpen).toBe(true);
   friend.state.assign(inside);
-  wait([friend, personAt(middle.x, middle.y)], []);
+  wait([friend, stranger(middle.x, middle.y)], []);
   expect(state.isOpen).toBe(true);
   wait([friend], [middle]);
   expect(state.isOpen).toBe(true);
@@ -121,7 +136,7 @@ function secondsToBreak(doors: Doors, eachTick: () => void): number | undefined 
   return undefined;
 }
 
-test("breaking in alone takes over a minute, and then the door is gone for good", () => {
+test("breaking in alone takes over a minute, and then the door is gone until someone takes the base", () => {
   const { map, doors, state } = lockedBase();
   const friend = resident(inside.x, inside.y);
   expect(secondsToBreak(doors, () => doors.step([friend], []))).toBeGreaterThan(60);
@@ -130,6 +145,11 @@ test("breaking in alone takes over a minute, and then the door is gone for good"
   doors.repair(friend);
   doors.step([friend], []);
   expect(state).toMatchObject({ health: 0, isOpen: true });
+
+  doors.replace(0);
+  doors.step([friend], []);
+  expect(state).toMatchObject({ health: 100, isOpen: false });
+  expect(isBlocked(map, middle.x, middle.y)).toBe(true);
 });
 
 test("someone who keeps repairing holds off a pistol", () => {
@@ -166,7 +186,7 @@ test("a repair needs someone from that base, close by, and more hands are no fas
   };
   const friend = resident(inside.x, inside.y);
   expect(healthAfter([])).toBe(50);
-  expect(healthAfter([personAt(outside.x, outside.y)])).toBe(50);
+  expect(healthAfter([stranger(outside.x, outside.y)])).toBe(50);
   expect(healthAfter([resident(inside.x, inside.y - 60)])).toBe(50);
   expect(healthAfter([friend])).toBe(60);
   expect(healthAfter([friend, resident(outside.x, outside.y)])).toBe(60);

@@ -1,4 +1,5 @@
 import {
+  type Area,
   type Gun,
   Item,
   isHealer,
@@ -17,14 +18,12 @@ import { Life } from "./Life.ts";
 import type { Shootable } from "./shoot.ts";
 import { newTally, type Tally } from "./Tally.ts";
 import { damageShareToPeople, healing, survival } from "./tuning.ts";
-import type { Base } from "./world/Bases.ts";
 
 const STILL: Point = { x: 0, y: 0 };
 
 interface Beginning extends Point {
-  /** Settled for good once they are out in the world, and so is their base. */
+  /** Settled for good once they are out in the world. */
   readonly squad: number;
-  readonly base: Base;
   /** Called the moment they die. */
   readonly onDeath: (survivor: Survivor) => void;
 }
@@ -36,7 +35,6 @@ const STARTING_ITEM = Item.Pistol;
 export class Survivor implements Shootable {
   readonly state = new PlayerState();
   readonly squad: number;
-  readonly base: Base;
   readonly hitRadius = tuning.player.hitRadius;
   readonly bag: Bag;
   readonly pouch = new Pouch(this.state);
@@ -50,15 +48,13 @@ export class Survivor implements Shootable {
   #ticksUntilNextBite = 0;
   #tally = newTally();
 
-  constructor({ x, y, squad, base, onDeath }: Beginning) {
+  constructor({ x, y, squad, onDeath }: Beginning) {
     this.squad = squad;
-    this.base = base;
     this.#onDeath = onDeath;
     this.state.assign({
       x,
       y,
       aim: 0,
-      home: base.index,
       health: this.#life.health,
       headingX: 1,
       headingY: 0,
@@ -84,8 +80,9 @@ export class Survivor implements Shootable {
     return !this.#life.isOver;
   }
 
-  get canReturn(): boolean {
-    return this.#life.isOver && this.#life.ticksDead >= survival.ticksDead;
+  /** How long they have been dead. Nothing while they aren't. */
+  get ticksDead(): number {
+    return this.#life.isOver ? this.#life.ticksDead : 0;
   }
 
   countTick(): void {
@@ -119,9 +116,9 @@ export class Survivor implements Shootable {
   }
 
   /** Everything they do in one tick by themselves. Returns the gun they fired, if they did. */
-  act(input: PlayerInput, map: TileGrid): Gun | undefined {
+  act(input: PlayerInput, map: TileGrid, openDoors: readonly Area[] = []): Gun | undefined {
     this.walking = this.isAlive ? directionOf(input) : STILL;
-    const fired = takeTurn(this.state, input, map, this.state, this.base.building);
+    const fired = takeTurn(this.state, input, map, this.state, openDoors);
     this.#heal(input, map);
     return fired;
   }

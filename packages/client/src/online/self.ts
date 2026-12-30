@@ -1,4 +1,4 @@
-import { type Area, type GameMap, isLandmark, type Landmark, Phase } from "@deadseed/shared";
+import { Phase } from "@deadseed/shared";
 import type { MemberState, PlayerState } from "@deadseed/shared/messages";
 import type { MatchConnection } from "./connect.ts";
 
@@ -33,19 +33,4 @@ export function findPlayingSelf(room: MatchConnection): PlayingSelf | undefined 
 export function hasArrived(room: MatchConnection): boolean {
   const isWaiting = room.state.phase === Phase.Waiting;
   return Boolean(isWaiting ? findSelf(room) : findPlayingSelf(room));
-}
-
-/** The base of your squad. */
-export interface Home extends Area {
-  /** Its place in the map's list of buildings. */
-  readonly index: number;
-  readonly kind: Landmark;
-}
-
-/** Only you are told which base is yours. */
-export function homeOf({ player }: PlayingSelf, map: GameMap): Home {
-  const building = map.buildings[player.home];
-  if (!building || !isLandmark(building.kind)) throw new Error("You have no base");
-  const { x, y, width, height, kind } = building;
-  return { index: player.home, kind, x, y, width, height };
 }

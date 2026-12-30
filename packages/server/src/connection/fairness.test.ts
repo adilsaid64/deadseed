@@ -2,8 +2,8 @@ import { Predict } from "@colyseus/sdk";
 import { Condition, Item, TICKS_PER_SECOND, tuning, ZombieKind } from "@deadseed/shared";
 import { InputState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
-import { townSquare } from "../game/testing.ts";
 import { fairness, survival } from "../game/tuning.ts";
+import { townSquare } from "../game/world/places.ts";
 import { hostMatches, startMatch, TICK_MS, wait } from "./testing.ts";
 
 hostMatches();
@@ -58,7 +58,7 @@ test("sending far too many messages gets a player cut off", async () => {
 });
 
 test("a shot hits a zombie where the shooter saw it, not where it has got to since", async () => {
-  const match = await startMatch("map-3", 1);
+  const match = await startMatch("map-3", { mostZombies: 1 });
   const client = await match.join();
   const { zombies } = match.room.state;
   while (zombies.size === 0) await wait(TICK_MS);

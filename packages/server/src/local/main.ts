@@ -7,4 +7,5 @@ await startServer({
   lifecyclePort: Number(process.env.LIFECYCLE_PORT ?? ports.lifecycle),
   openPlayers: () => new FilePlayerStore(),
   addedDelayMs: Number(process.env.ADDED_DELAY_MS ?? 0),
+  ...(process.env.MATCH_SECONDS && { secondsLong: Number(process.env.MATCH_SECONDS) }),
 });

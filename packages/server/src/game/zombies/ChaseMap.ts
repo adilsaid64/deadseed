@@ -1,4 +1,4 @@
-import { type GameMap, isBlocked, type Point, tuning } from "@deadseed/shared";
+import { type GameMap, isBlocked, middleOfTile, type Point, tuning } from "@deadseed/shared";
 import { blocksForGood, distancesFrom } from "../world/distances.ts";
 
 const { tileSize } = tuning.world;
@@ -43,7 +43,7 @@ export class ChaseMap {
         const steps = this.#stepsAtTile(tileX + across, tileY + down);
         if (cutsCorner || steps === UNREACHABLE || steps >= best) continue;
         best = steps;
-        next = middleOf(tileX + across, tileY + down);
+        next = middleOfTile(tileX + across, tileY + down);
       }
     }
     return next;
@@ -70,8 +70,4 @@ export class ChaseMap {
     if (tileX < 0 || tileY < 0 || tileX >= size || tileY >= size) return UNREACHABLE;
     return this.stepsAt(tileY * size + tileX);
   }
-}
-
-export function middleOf(tileX: number, tileY: number): Point {
-  return { x: (tileX + 0.5) * tileSize, y: (tileY + 0.5) * tileSize };
 }

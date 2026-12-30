@@ -45,6 +45,10 @@ export class Seats {
     return added;
   }
 
+  has(account: string): boolean {
+    return this.#byAccount.has(account);
+  }
+
   /** The seat a connection is in, unless another has taken over from it. */
   of(client: Client): Seat | undefined {
     return this.#find(client);

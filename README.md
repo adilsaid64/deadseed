@@ -4,7 +4,9 @@ A top-down online zombie survival game. So far, players can join a match by code
 random world together, and shoot the zombies that come for them on land and in water. Guns, ammo and
 medkits lie in the buildings. Each player has a bag that holds five things, and collects ammo by walking
 over it. Each squad has a base, whose doors only open for them. Anyone else has to break one down
-while the squad repairs it.
+while the squad repairs it. Stay inside an enemy's base with none of them in it, and it becomes yours.
+Holding more than one earns points. A match ends when one squad has every base, or after 10 minutes,
+when the most points wins.
 
 ## Run it
 
@@ -14,6 +16,7 @@ Needs Node 22 and pnpm.
 pnpm install
 pnpm dev            # then open http://localhost:5173 in two windows
 pnpm dev:slow       # the same, with 100 ms of added delay
+MATCH_SECONDS=60 pnpm dev   # the same, with one-minute matches
 pnpm check          # lint, types, tests and build
 pnpm test:browser   # two real browsers playing together
 pnpm format         # tidy the code
@@ -77,7 +80,7 @@ sign in. `infra/limits.ts` caps how many matches can run, and for how long.
    To see or remove players, open the `players` address.
 
 Someone who refreshes the page or loses their connection has a minute to come back as the same player.
-A match shuts down soon after that once everyone has gone, or after two minutes if nobody ever joined. AWS ends any
+A match shuts down 45 seconds after it ends, soon after everyone has gone, or after two minutes if nobody ever joined. AWS ends any
 match after 30 minutes, whatever happens. To see which are running:
 
 ```sh

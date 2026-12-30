@@ -113,7 +113,7 @@ export const palette = {
     face: [54, 58, 64],
     line: [36, 40, 46],
     /** Lit on the doors that open for you, and on those that don't. */
-    yours: [150, 214, 92],
+    unlocked: [150, 214, 92],
     locked: [226, 66, 48],
   },
   doorHealth: { full: 0xefe8d4, empty: 0x0b110f },
@@ -201,8 +201,18 @@ export const palette = {
   },
   title: { bone: [239, 232, 212], blood: [196, 44, 34], leaf: [140, 178, 74] },
   icon: { ground: [16, 26, 24], glow: [74, 112, 72], withered: [186, 134, 62] },
+  /** Whoever you are, your own squad is always in the first of these. */
+  squads: {
+    /** For bases that nobody holds. */
+    nobody: [214, 206, 184],
+    yours: [140, 180, 66],
+    others: [
+      [232, 128, 46],
+      [84, 146, 232],
+      [196, 104, 208],
+    ],
+  },
   minimap: {
-    home: "#7f9a3e",
     door: "#d8a94a",
     alarm: "#ff644b",
     selfOutline: "#ffffff",

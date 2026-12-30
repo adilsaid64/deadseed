@@ -25,8 +25,10 @@ export const fairness = {
 export const survival = {
   /** From more bites, but not bullets. Several zombies at once shouldn't kill in an instant. */
   safeTicksAfterBite: 14,
-  /** For now, the dead come back. Being brought back by a friend will replace this. */
+  /** How long the dead wait to come back in a base of theirs. */
   ticksDead: 5 * TICKS_PER_SECOND,
+  /** How long they wait if there is none they can use, before coming back at the edge of the map. */
+  ticksDeadWithoutBase: 15 * TICKS_PER_SECOND,
   /** From everything, when they start or come back. */
   safeTicksAfterArriving: 2 * TICKS_PER_SECOND,
 } as const;
@@ -132,10 +134,21 @@ export const doors = {
   health: 6000,
   /** However many are at it. About as fast as one and a half pistols can undo. */
   repairedPerTick: 4,
-  /** How far ahead of someone a door of their base opens, while they walk towards it. */
+  /** How far ahead of someone one of their doors opens, while they walk towards it. */
   opensAhead: 24,
   /** Stops one flickering when someone's messages arrive unevenly. */
   staysOpenForTicks: 8,
+} as const;
+
+export const conquest = {
+  /** How long a match lasts, unless someone takes every base first. */
+  secondsLong: 10 * 60,
+  /** How long a squad has to have a base to itself to take it. */
+  ticksToTake: 10 * TICKS_PER_SECOND,
+  /** Nothing for the first, so staying at home earns nothing. */
+  pointsPerSecond: (bases: number): number => Math.max(0, bases - 1),
+  /** Much less than a base earns, or people would hunt each other instead. */
+  pointsPerKill: 5,
 } as const;
 
 export const horde = {

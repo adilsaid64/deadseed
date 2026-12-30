@@ -1,0 +1,68 @@
+#results:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, auto) auto / minmax(0, 560px);
+  place-content: safe center;
+  gap: 16px;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  background: rgb(var(--shade) / 80%);
+}
+#results h2,
+#results h3,
+#results p {
+  margin: 0;
+}
+#results h2 {
+  font-size: 34px;
+  line-height: 1.2;
+}
+/* The only part that scrolls, so the way out is always there. */
+#results-squads {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+#results-squads li {
+  display: grid;
+  grid-template: "squad points" "people held" / 1fr auto;
+  column-gap: 16px;
+  padding: 8px 14px;
+  border-left: 6px solid var(--squad);
+  border-radius: 6px;
+  background: var(--box);
+}
+#results-squads .winner {
+  outline: 2px solid var(--squad);
+  outline-offset: -2px;
+}
+#results-squads h3,
+#results-squads strong {
+  font-size: 18px;
+}
+#results-squads p,
+#results-squads span {
+  color: var(--dim);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#results-squads h3 {
+  grid-area: squad;
+}
+#results-squads p {
+  grid-area: people;
+}
+#results-squads strong {
+  grid-area: points;
+  text-align: right;
+}
+#results-squads span {
+  grid-area: held;
+  text-align: right;
+}
+#results-leave {
+  width: 100%;
+}

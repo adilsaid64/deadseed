@@ -31,6 +31,8 @@ interface Settings {
   readonly character: Character;
   readonly groundItems: MatchState["groundItems"];
   readonly doors: MatchState["doors"];
+  /** The buildings that your squad holds now. */
+  readonly ownBuildings: () => ReadonlySet<number>;
 }
 
 /** Your own player: moved by your controls straight away, without waiting for the server. */
@@ -100,8 +102,8 @@ export class You {
   }
 
   #showRepair(): void {
-    const { doors, map, prediction, self } = this.#settings;
-    const next = nextRepair(prediction.selfNow(), self.player.home, map.doors, doors);
+    const { doors, map, ownBuildings, prediction } = this.#settings;
+    const next = nextRepair(prediction.selfNow(), ownBuildings(), map.doors, doors);
     this.#repairButton.show(next === undefined ? undefined : doors.get(doorId(next))?.health);
   }
 

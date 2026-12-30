@@ -8,8 +8,13 @@ export interface Debug {
   zombies: { x: number; y: number; isDead: boolean; hits: number }[];
   bloodDrops: number;
   items: { item: number; count: number; x: number; y: number }[];
-  /** Your squad's base, in tiles. */
+  /** The first base your squad holds, in tiles. */
   home: { kind: number; x: number; y: number; width: number; height: number };
+  squad: number;
+  /** Each says which of the map's buildings it is. -1 is nobody. */
+  bases: { building: number; holder: number; taker: number; taken: number }[];
+  /** By squad. */
+  points: number[];
   /** The doors you know about, by their place in the map's list. */
   doors: Record<string, { health: number; isOpen: boolean }>;
   bag: number[];

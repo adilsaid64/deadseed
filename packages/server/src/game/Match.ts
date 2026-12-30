@@ -1,6 +1,8 @@
 import {
   BIOME_IDS,
   createRandom,
+  type Doorway,
+  doorwaysOf,
   type GameMap,
   type Gun,
   hashText,
@@ -20,15 +22,18 @@ import {
   type PlayerState,
   type ZombieState,
 } from "@deadseed/shared/messages";
+import { Bases } from "./Bases.ts";
+import { Contest } from "./Contest.ts";
 import { Doors } from "./Doors.ts";
 import { Loot } from "./items/Loot.ts";
 import { Roster } from "./Roster.ts";
 import { Survivor } from "./Survivor.ts";
-import { type Shootable, shoot } from "./shoot.ts";
+import { shoot } from "./shoot.ts";
 import type { Tally } from "./Tally.ts";
-import { fairness } from "./tuning.ts";
-import { Bases, placeIn } from "./world/Bases.ts";
+import { fairness, survival } from "./tuning.ts";
 import { generateMap } from "./world/generateMap.ts";
+import { findOutskirts } from "./world/outskirts.ts";
+import { furthestFrom, townSquare } from "./world/places.ts";
 import { Horde } from "./zombies/Horde.ts";
 import { Zombie } from "./zombies/Zombie.ts";
 
@@ -38,6 +43,8 @@ export interface MatchSettings {
   /** Decides everything hidden, such as where zombies come from and what is lying around. */
   readonly secretSeed: number;
   readonly mostZombies: number;
+  /** It can end sooner. */
+  readonly secondsLong: number;
 }
 
 /** What the game needs to know from the players' connections. */
@@ -60,15 +67,25 @@ export class Match {
   readonly #survivors = new Map<string, Survivor>();
   readonly #bases: Bases;
   readonly #doors: Doors;
+  readonly #contest: Contest;
+  readonly #outskirts: readonly Point[];
   #hasHadPlayers = false;
 
-  constructor({ mapCode, secretSeed, mostZombies }: MatchSettings, players: Players) {
+  constructor(settings: MatchSettings, players: Players) {
+    const { mapCode, secretSeed, mostZombies, secondsLong } = settings;
     this.#players = players;
     this.map = generateMap(mapCode);
     this.state.phase = Phase.Waiting;
     this.#roster = new Roster(this.state);
-    this.#bases = new Bases(this.map, createRandom(hashText(`bases/${secretSeed}`)));
-    this.#doors = new Doors(this.map, this.state.doors);
+    this.#bases = new Bases({
+      map: this.map,
+      states: this.state.bases,
+      random: createRandom(hashText(`bases/${secretSeed}`)),
+      onNewHolder: (building) => this.#doors.replace(building),
+    });
+    this.#doors = new Doors(this.map, this.state.doors, this.#bases);
+    this.#contest = new Contest(this.state, this.#bases, secondsLong);
+    this.#outskirts = findOutskirts(this.map);
     const { size, artSeed, biome, tiles, buildings, doors, furniture } = this.map;
     this.state.map = new MapState().assign({
       size,
@@ -97,6 +114,11 @@ export class Match {
     return this.#roster.isEmpty;
   }
 
+  /** Once it is, everything stays as it was at the end. */
+  get isOver(): boolean {
+    return this.state.phase === Phase.Over;
+  }
+
   /** Whether anyone has ever joined. */
   get hasHadPlayers(): boolean {
     return this.#hasHadPlayers;
@@ -117,12 +139,12 @@ export class Match {
 
   /** Squads are settled once the match starts. */
   changeSquad(id: string, squad: number): void {
-    if (!this.#isPlaying) this.#roster.changeSquad(id, squad);
+    if (this.#isWaiting) this.#roster.changeSquad(id, squad);
   }
 
   /** Only the host can, and only once. */
   start(id: string): void {
-    if (this.#isPlaying || id !== this.state.host) return;
+    if (!this.#isWaiting || id !== this.state.host) return;
     this.state.phase = Phase.Playing;
     for (const each of this.#roster.ids) this.#enter(each);
   }
@@ -134,8 +156,8 @@ export class Match {
 
   /** The doors that someone may be told about. */
   doorsKnownTo(id: string): ReadonlySet<DoorState> {
-    const player = this.state.players.get(id);
-    return player ? this.#doors.knownTo(player, player.home) : new Set();
+    const survivor = this.#survivors.get(id);
+    return survivor ? this.#doors.knownTo(survivor) : new Set();
   }
 
   /** What they carried stays behind, so nobody can leave with the only rifle. */
@@ -145,6 +167,9 @@ export class Match {
     this.#survivors.delete(id);
     this.state.players.delete(id);
     this.#roster.remove(id);
+    if (survivor && this.#isPlaying && !this.#hasAnyone(survivor.squad)) {
+      this.#bases.abandon(survivor.squad);
+    }
   }
 
   /** Moves the whole game forward by one tick. */
@@ -159,6 +184,8 @@ export class Match {
     this.#horde.step(survivors);
     this.#loot.step(survivors.map(({ state }) => state));
     this.#bringBackTheDead();
+    this.#bases.step(this.#living);
+    if (this.#contest.step()) this.state.phase = Phase.Over;
   }
 
   /**
@@ -171,7 +198,7 @@ export class Match {
     while (survivor.ticksOwed > 0) {
       const input = this.#players.nextInput(id);
       if (!input) break;
-      const fired = survivor.act(input, this.map);
+      const fired = survivor.act(input, this.map, this.#doorsOpenTo(survivor));
       if (fired) this.#shoot(id, survivor, fired);
       this.#handleItems(survivor, input);
       if (input.repair) this.#doors.repair(survivor);
@@ -192,7 +219,7 @@ export class Match {
 
   /** Bullets don't care whose side anyone is on. */
   #shoot(id: string, shooter: Survivor, gun: Gun): void {
-    const targets: Shootable[] = [
+    const targets: (Survivor | Zombie)[] = [
       ...this.#living.filter((person) => person !== shooter),
       ...this.#horde.living,
     ];
@@ -205,7 +232,9 @@ export class Match {
       whereSeen: ({ state }) => this.#players.whereSeenBy(id, state),
     });
     for (const victim of hit) {
-      if (victim instanceof Zombie && !victim.isAlive) shooter.countKill();
+      if (victim.isAlive) continue;
+      if (victim instanceof Zombie) shooter.countKill();
+      else if (victim.squad !== shooter.squad) this.#contest.countKill(shooter.squad);
     }
   }
 
@@ -213,35 +242,60 @@ export class Match {
     return [...this.#survivors.values()].filter(({ isAlive }) => isAlive);
   }
 
+  get #isWaiting(): boolean {
+    return this.state.phase === Phase.Waiting;
+  }
+
   get #isPlaying(): boolean {
     return this.state.phase === Phase.Playing;
   }
 
+  #hasAnyone(squad: number): boolean {
+    return [...this.#survivors.values()].some((survivor) => survivor.squad === squad);
+  }
+
+  #doorsOpenTo({ squad }: Survivor): readonly Doorway[] {
+    return doorwaysOf(this.#bases.openTo(squad), this.map.doors);
+  }
+
   #enter(id: string): void {
     const squad = this.#roster.squadOf(id);
+    this.#bases.settle(squad);
+    // They have only one base, unless they are joining late.
+    const newcomer = { squad, state: townSquare(this.map) };
     const survivor = new Survivor({
-      ...this.#placeFor(squad),
+      ...(this.#placeInBase(newcomer) ?? this.#placeOutside(squad)),
       squad,
-      base: this.#bases.of(squad),
       onDeath: (dead) => this.#dropEverything(dead),
     });
     this.#survivors.set(id, survivor);
     this.state.players.set(id, survivor.state);
   }
 
+  /** In a base of theirs if they can, or at the edge of the map if that takes too long. */
   #bringBackTheDead(): void {
     for (const survivor of this.#survivors.values()) {
-      if (survivor.canReturn) survivor.returnAt(this.#placeFor(survivor.squad));
+      if (survivor.ticksDead < survival.ticksDead) continue;
+      const hasWaited = survivor.ticksDead >= survival.ticksDeadWithoutBase;
+      const place =
+        this.#placeInBase(survivor) ?? (hasWaited ? this.#placeOutside(survivor.squad) : undefined);
+      if (place) survivor.returnAt(place);
     }
   }
 
-  /** In their base, away from any zombies and enemies in there, but not from friends. */
-  #placeFor(squad: number): Point {
-    const people = this.#living;
-    const enemies = people.filter((person) => person.squad !== squad);
-    return placeIn(this.map, this.#bases.of(squad), {
-      people: people.map(({ state }) => state),
-      dangers: [...enemies, ...this.#horde.living].map(({ state }) => state),
+  #placeInBase(person: Pick<Survivor, "squad"> & { readonly state: Point }): Point | undefined {
+    return this.#bases.placeFor(person, this.#living, {
+      people: this.#living.map(({ state }) => state),
+      dangers: this.#dangersTo(person.squad),
     });
+  }
+
+  #placeOutside(squad: number): Point {
+    return furthestFrom(this.#dangersTo(squad), this.#outskirts);
+  }
+
+  #dangersTo(squad: number): Point[] {
+    const enemies = this.#living.filter((person) => person.squad !== squad);
+    return [...enemies, ...this.#horde.living].map(({ state }) => state);
   }
 }
