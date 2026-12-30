@@ -10,6 +10,7 @@ test("bites wear someone down one at a time, until they die and come back", () =
   person.hurt(biteDamage);
   person.hurt(biteDamage);
   expect(person.state.health).toBe(mostHealth - biteDamage);
+  expect(person.state.hits).toBe(1);
 
   for (let tick = 0; person.isAlive && tick < 1000; tick++) {
     person.countTick();

@@ -8,6 +8,11 @@ export function css([red, green, blue]: Rgb): string {
   return `rgb(${Math.round(red)}, ${Math.round(green)}, ${Math.round(blue)})`;
 }
 
+/** The way Phaser wants its colours. */
+export function hex([red, green, blue]: Rgb): number {
+  return (red << 16) | (green << 8) | blue;
+}
+
 /** 0 gives the first colour, 1 gives the second. */
 export function mix(from: Rgb, to: Rgb, share: number): Rgb {
   const part = (index: 0 | 1 | 2): number => from[index] + (to[index] - from[index]) * share;

@@ -12,7 +12,7 @@ import {
 import type { GameObjects, Scene } from "phaser";
 import { type BiomeColours, palette } from "../../palette.ts";
 import { fillBlob, newCanvas } from "../canvas.ts";
-import { brighten, coloursOf, css, mix, type Rgb } from "../colour.ts";
+import { brighten, coloursOf, css, hex, mix, type Rgb } from "../colour.ts";
 import { Seed } from "../seeds.ts";
 import { forEachTile } from "./forEachTile.ts";
 
@@ -70,7 +70,7 @@ export function plantTrees(scene: Scene, map: GameMap): GameObjects.Image[] {
           treeKey(kind, shape),
         )
         .setScale(0.9 + random(Seed.TreeSize) * 0.32)
-        .setTint((light << 16) | (Math.min(255, light + 10) << 8) | light),
+        .setTint(hex([light, Math.min(255, light + 10), light])),
     );
   });
   return trees;

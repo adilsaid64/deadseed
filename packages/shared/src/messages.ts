@@ -31,6 +31,8 @@ export const PlayerState = schema(
     gun: oneOf<Gun>(),
     /** A count, so browsers know when to draw a new one. */
     shots: t.uint8(),
+    /** A count, so browsers know when to show them being hurt. */
+    hits: t.uint8(),
     health: t.uint8().view(OWNER_ONLY),
     headingX: t.float64().view(OWNER_ONLY),
     headingY: t.float64().view(OWNER_ONLY),
@@ -51,7 +53,7 @@ export const ZombieState = schema(
     kind: oneOf<ZombieKind>(),
     /** The dead stay where they fell for a while. */
     condition: oneOf<Condition>(),
-    /** A count, so browsers know when to flash it. */
+    /** A count, so browsers know when to show it being hurt. */
     hits: t.uint8(),
   },
   "ZombieState",

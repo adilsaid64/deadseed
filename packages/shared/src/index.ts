@@ -15,4 +15,11 @@ export * as tuning from "./tuning.ts";
 export { TICKS_PER_SECOND } from "./tuning.ts";
 export { BIOME_IDS, type BiomeId, type GameMap, packTiles, unpackTiles } from "./world/map.ts";
 export { pointNoise, smoothNoise } from "./world/noise.ts";
-export { blocksMoving, blocksSight, Tile, type TileGrid, tileAt } from "./world/tiles.ts";
+export {
+  blocksMoving,
+  blocksSight,
+  Tile,
+  type TileGrid,
+  tileAt,
+  tileAtPoint,
+} from "./world/tiles.ts";

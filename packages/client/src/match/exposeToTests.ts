@@ -10,6 +10,8 @@ interface Inside {
   readonly own: PlayerState;
   readonly people: readonly Marker[];
   readonly zombies: readonly Seen<ZombieState>[];
+  /** How many are flying through the air. */
+  readonly bloodDrops: number;
   readonly prediction: Prediction;
   readonly map: GameMap;
   readonly fps: number;

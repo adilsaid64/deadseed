@@ -1,6 +1,7 @@
 import { type Condition, canSee, type GameMap, type Viewer } from "@deadseed/shared";
 import type { Character } from "../art/characters/Character.ts";
 import { postureAt } from "../art/characters/posture.ts";
+import { Counter } from "./Counter.ts";
 import type { Prediction } from "./prediction.ts";
 
 const FADE_PER_MS = 1 / 90;
@@ -21,15 +22,21 @@ interface Settings<T extends Being> {
   readonly map: GameMap;
   readonly prediction: Prediction;
   readonly newCharacter: (id: string, being: T) => Character;
-  /** A number that goes up each time something happens to one of them. */
+  readonly watches: readonly Watch<T>[];
+}
+
+/** Something that can happen to one of them. */
+interface Watch<T> {
+  /** Moves on each time it happens. */
   readonly count: (being: T) => number;
-  /** Called when that number changes on someone in view. */
-  readonly onCount: (character: Character, seen: Seen<T>) => void;
+  /** Only called for those in view. */
+  readonly show: (seen: Seen<T>, character: Character) => void;
 }
 
 interface Member {
   readonly character: Character;
-  count: number;
+  /** One for each watch, in the same order. */
+  readonly counters: readonly Counter[];
 }
 
 /** Draws a group the server decides the movements of: the other players, or the zombies. */
@@ -46,13 +53,12 @@ export class Crowd<T extends Being> {
    * aren't shown until they do.
    */
   draw(self: Viewer & { readonly id: string }, elapsedMs: number): Seen<T>[] {
-    const { beings, map, prediction, count, onCount } = this.#settings;
+    const { beings, map, prediction, watches } = this.#settings;
     this.#removeMissing();
     const inView: Seen<T>[] = [];
     for (const [id, being] of beings) {
       if (id === self.id) continue;
-      const member = this.#members.get(id) ?? this.#add(id, being);
-      const { character } = member;
+      const { character, counters } = this.#members.get(id) ?? this.#add(id, being);
       const place = prediction.other(being);
       const seen = { ...place, being };
       const posture = postureAt(map, place, being.condition);
@@ -62,9 +68,9 @@ export class Crowd<T extends Being> {
       const fade = elapsedMs * FADE_PER_MS * (isInView ? 1 : -1);
       character.opacity = Math.max(0, Math.min(1, character.opacity + fade));
 
-      if (count(being) === member.count) continue;
-      member.count = count(being);
-      if (isInView) onCount(character, seen);
+      watches.forEach(({ count, show }, index) => {
+        if (counters[index]?.hasMoved(count(being)) && isInView) show(seen, character);
+      });
     }
     return inView;
   }
@@ -72,7 +78,8 @@ export class Crowd<T extends Being> {
   #add(id: string, being: T): Member {
     const character = this.#settings.newCharacter(id, being);
     character.opacity = 0;
-    const member = { character, count: this.#settings.count(being) };
+    const counters = this.#settings.watches.map(({ count }) => new Counter(count(being)));
+    const member = { character, counters };
     this.#members.set(id, member);
     return member;
   }

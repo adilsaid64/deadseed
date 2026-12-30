@@ -1,6 +1,12 @@
 import { Condition, tuning } from "@deadseed/shared";
+import { paintScreenBlood } from "../art/screenBlood.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { find } from "../page.ts";
+
+/** Below this much health, the screen starts to show it. */
+const LOW_HEALTH = tuning.player.mostHealth / 2;
+/** One heartbeat, when health first gets low and when it has almost gone. */
+const HEARTBEAT_MS = { slowest: 1400, fastest: 550 };
 
 /** The words and bars on top of the game. */
 export class Hud {
@@ -11,8 +17,15 @@ export class Hud {
   readonly #health = find("health", HTMLElement);
   readonly #healthBar = find("health-bar", HTMLElement);
   readonly #hurt = find("hurt", HTMLElement);
+  readonly #lowHealth = find("low-health", HTMLElement);
+  readonly #screenBlood = find("screen-blood", HTMLCanvasElement);
   readonly #died = find("died", HTMLElement);
   #lastHealth = 0;
+
+  constructor() {
+    // Also runs when the canvas first appears.
+    new ResizeObserver(() => paintScreenBlood(this.#screenBlood)).observe(this.#screenBlood);
+  }
 
   show(code: string, room: MatchConnection): void {
     this.#hud.hidden = false;
@@ -46,9 +59,20 @@ export class Hud {
     if (health === this.#lastHealth) return;
     this.#health.textContent = String(health);
     this.#healthBar.style.width = `${(health / tuning.player.mostHealth) * 100}%`;
+    this.#showLowHealth(health);
     if (health < this.#lastHealth) {
       this.#hurt.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: "ease-out" });
     }
     this.#lastHealth = health;
+  }
+
+  /** The closer to death, the more blood there is and the faster your heart beats. */
+  #showLowHealth(health: number): void {
+    const danger = Math.max(0, 1 - health / LOW_HEALTH);
+    const { slowest, fastest } = HEARTBEAT_MS;
+    this.#screenBlood.style.opacity = String(danger);
+    this.#lowHealth.style.opacity = String(danger);
+    this.#lowHealth.style.setProperty("--heartbeat", `${slowest - (slowest - fastest) * danger}ms`);
+    this.#lowHealth.classList.toggle("beating", danger > 0 && health > 0);
   }
 }

@@ -1,5 +1,4 @@
 import {
-  countUp,
   type GameMap,
   type Point,
   slide,
@@ -29,7 +28,7 @@ export class Zombie {
   #ticksUntilBite = 0;
 
   constructor({ x, y, kind, speed }: Beginning) {
-    this.state = new ZombieState().assign({ x, y, aim: 0, kind, hits: 0 });
+    this.state = new ZombieState().assign({ x, y, aim: 0, kind });
     this.#kind = zombieKinds[kind];
     this.#speed = speed;
     this.#life = new Life(this.state, this.#kind.health);
@@ -60,7 +59,6 @@ export class Zombie {
 
   hurt(damage: number, shotAim: number, map: GameMap): void {
     this.#life.lose(damage);
-    this.state.hits = countUp(this.state.hits);
     const { pushedBackByShot } = horde;
     const [across, down] = [Math.cos(shotAim), Math.sin(shotAim)];
     slide(this.state, across * pushedBackByShot, down * pushedBackByShot, map);

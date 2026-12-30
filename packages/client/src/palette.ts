@@ -21,6 +21,7 @@ export const palette = {
   night: "rgba(8, 16, 30, 0.72)",
   shadow: "rgba(10, 15, 18, 0.33)",
   ripple: "rgba(222, 240, 246, 0.8)",
+  blood: { person: [172, 28, 24], zombie: [112, 38, 40] },
   /** Under the dead. */
   pool: "rgba(48, 22, 20, 0.55)",
   gunfire: { streak: 0xfff3c4, flash: 0xf2a33c },

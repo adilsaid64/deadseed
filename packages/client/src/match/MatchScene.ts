@@ -10,6 +10,7 @@ import {
 } from "@deadseed/shared";
 import type { PlayerState, ZombieState } from "@deadseed/shared/messages";
 import { type GameObjects, Scene } from "phaser";
+import { Blood, type BloodOwner } from "../art/Blood.ts";
 import { Character } from "../art/characters/Character.ts";
 import { postureAt } from "../art/characters/posture.ts";
 import { Gunfire } from "../art/Gunfire.ts";
@@ -23,12 +24,21 @@ import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
 import { Controls } from "./Controls.ts";
+import { Counter } from "./Counter.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
 import { exposeToTests } from "./exposeToTests.ts";
 import { FollowCamera } from "./FollowCamera.ts";
 import { type Prediction, startPrediction } from "./prediction.ts";
 
-const Depth = { Ground: 0, People: 10, Trees: 20, Night: 30, Gunfire: 40 } as const;
+const Depth = {
+  Ground: 0,
+  Stains: 1,
+  People: 10,
+  Drops: 15,
+  Trees: 20,
+  Night: 30,
+  Gunfire: 40,
+} as const;
 
 /** Trees this close to you turn see-through, so they never hide you from yourself. */
 const TREE_THINS_WITHIN = 46;
@@ -53,10 +63,12 @@ export class MatchScene extends Scene {
   #zombies!: Crowd<ZombieState>;
   #zombiesInView: Seen<ZombieState>[] = [];
   #gunfire!: Gunfire;
+  #blood!: Blood;
   /** What the server says about you. */
   #own!: PlayerState;
   #self!: Character;
-  #shots = 0;
+  #shots!: Counter;
+  #hits!: Counter;
   #aim = 0;
 
   constructor() {
@@ -76,16 +88,26 @@ export class MatchScene extends Scene {
     this.add.image(0, 0, "ground").setOrigin(0).setDepth(Depth.Ground);
     this.#trees = plantTrees(this, this.#map).map((tree) => tree.setDepth(Depth.Trees));
     this.#self = this.#newPerson(room.sessionId, own);
-    this.#shots = own.shots;
+    this.#shots = new Counter(own.shots);
+    this.#hits = new Counter(own.hits);
     this.#gunfire = new Gunfire(this, Depth.Gunfire);
     const [map, prediction] = [this.#map, this.#prediction];
+    this.#blood = new Blood(this, map, { stains: Depth.Stains, drops: Depth.Drops });
     this.#others = new Crowd({
       beings: room.state.players,
       map,
       prediction,
       newCharacter: (id, player) => this.#newPerson(id, player),
-      count: ({ shots }) => shots,
-      onCount: (_character, shooter) => this.#showShot(shooter, shooter.being.gun),
+      watches: [
+        {
+          count: ({ shots }) => shots,
+          show: (shooter) => this.#showShot(shooter, shooter.being.gun),
+        },
+        {
+          count: ({ hits }) => hits,
+          show: (seen, character) => this.#showHurt("person", seen, character),
+        },
+      ],
     });
     this.#zombies = new Crowd({
       beings: room.state.zombies,
@@ -93,8 +115,12 @@ export class MatchScene extends Scene {
       prediction,
       newCharacter: (id, { kind }) =>
         new Character(this, zombieOutfit(id, kind, map.artSeed), Depth.People),
-      count: ({ hits }) => hits,
-      onCount: (character) => character.flash(),
+      watches: [
+        {
+          count: ({ hits }) => hits,
+          show: (seen, character) => this.#showHurt("zombie", seen, character),
+        },
+      ],
     });
     this.#night = new Night(this, this.#map, Depth.Night);
     this.#minimap = new Minimap(minimap, this.#map);
@@ -121,9 +147,12 @@ export class MatchScene extends Scene {
     const visible = this.#others
       .draw(self, elapsedMs)
       .map(({ x, y, being }) => ({ x, y, coat: being.coat }));
-    if (shots !== this.#shots) this.#showShot(self, gun);
-    this.#shots = shots;
+    if (this.#shots.hasMoved(shots)) this.#showShot(self, gun);
+    if (this.#hits.hasMoved(this.#own.hits)) {
+      this.#showHurt("person", { ...self, being: this.#own }, this.#self);
+    }
     this.#gunfire.draw(elapsedMs);
+    this.#blood.draw(elapsedMs);
     this.#night.draw(self, this.cameras.main.worldView, elapsedMs);
     this.#minimap.draw(self, visible);
 
@@ -134,6 +163,7 @@ export class MatchScene extends Scene {
         own: this.#own,
         people: visible,
         zombies: this.#zombiesInView,
+        bloodDrops: this.#blood.dropsInAir,
         prediction: this.#prediction,
         map: this.#map,
         fps: this.game.loop.actualFps,
@@ -147,6 +177,15 @@ export class MatchScene extends Scene {
       .filter(({ being }) => being.condition === Condition.Up)
       .map(({ x, y, being }) => ({ x, y, hitRadius: tuning.zombies[being.kind].hitRadius }));
     this.#gunfire.add(shooter, traceShot(this.#map, shooter, gun, targets).distance);
+  }
+
+  #showHurt(
+    owner: BloodOwner,
+    { x, y, aim, being }: Seen<PlayerState | ZombieState>,
+    character: Character,
+  ): void {
+    character.flash();
+    this.#blood.spill({ x, y, aim, owner, isFatal: being.condition === Condition.Dead });
   }
 
   #newPerson(sessionId: string, { coat }: PlayerState): Character {
