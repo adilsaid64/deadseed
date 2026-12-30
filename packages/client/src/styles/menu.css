@@ -77,13 +77,17 @@ header p {
   min-height: 1.5em;
   margin: 12px 0;
 }
-#sign-out {
+#corner {
   position: absolute;
   top: var(--top);
   right: var(--right);
+  display: flex;
+  gap: 8px;
+}
+#corner button {
   background: rgb(var(--shade) / 75%);
 }
-#sign-out:hover {
+#corner button:hover {
   background: var(--button-bright);
 }
 dl {
@@ -122,6 +126,52 @@ dd {
   margin: 0;
   color: var(--dim);
 }
+#stats {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+#stats[hidden] {
+  display: none;
+}
+#stats div {
+  flex-direction: column-reverse;
+  gap: 0;
+}
+#stats dt {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-weight: 500;
+}
+#stats dd {
+  color: var(--light);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#name-dialog {
+  width: min(360px, 100vw - 32px);
+  padding: 20px;
+  border: 2px solid var(--box-edge);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--light);
+}
+#name-dialog::backdrop {
+  background: rgb(var(--shade) / 70%);
+}
+#name-box {
+  width: 100%;
+  margin-top: 8px;
+  border: 2px solid var(--box-edge);
+  background: var(--box);
+}
+#name-problem {
+  min-height: 1.5em;
+  margin: 8px 0;
+}
 /* Upright: the name at the top, the buttons near your thumbs, and the survivor between them. */
 @media (orientation: portrait) {
   #menu:not([hidden]) {
@@ -139,7 +189,7 @@ dd {
       rgb(var(--shade) / 88%) 62%
     );
   }
-  #menu:has(#sign-out:not([hidden])) {
+  #menu:has(#corner button:not([hidden])) {
     padding-top: calc(var(--top) + 44px);
   }
 }

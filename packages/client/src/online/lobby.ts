@@ -1,4 +1,5 @@
-import type { CreateReply, JoinReply } from "@deadseed/shared/lobby";
+import type { CreateReply, JoinReply, PlayerProfile, RenameReply } from "@deadseed/shared/lobby";
+import { NAME_LENGTH } from "@deadseed/shared/lobby";
 import { signIn } from "./signIn.ts";
 
 type ReadyReply = Extract<JoinReply, { status: "ready" }>;
@@ -10,7 +11,7 @@ const POLL_MS = 400;
 const LONGEST_WAIT_MS = 60_000;
 
 export async function createLobby(): Promise<string> {
-  const reply = await ask<CreateReply>("/api/lobbies");
+  const reply = await ask<CreateReply>("POST", "/api/lobbies");
   switch (reply.status) {
     case "created":
       return reply.code;
@@ -25,14 +26,12 @@ export async function createLobby(): Promise<string> {
 export async function joinLobby(code: string): Promise<ReadyReply> {
   const giveUpAt = Date.now() + LONGEST_WAIT_MS;
   while (Date.now() < giveUpAt) {
-    const reply = await ask<JoinReply>(`/api/lobbies/${encodeURIComponent(code)}/join`);
+    const reply = await ask<JoinReply>("POST", `/api/lobbies/${encodeURIComponent(code)}/join`);
     switch (reply.status) {
       case "ready":
         return reply;
       case "not-found":
         throw new LobbyProblem("No match has that code. Check it, or create a new one.");
-      case "full":
-        throw new LobbyProblem("That match is full.");
       case "starting":
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
@@ -40,9 +39,30 @@ export async function joinLobby(code: string): Promise<ReadyReply> {
   throw new LobbyProblem("The match took too long to start. Try creating a new one.");
 }
 
-async function ask<Reply>(path: string): Promise<Reply> {
+/** Who the player is, and what they have done in every match so far. */
+export function readProfile(): Promise<PlayerProfile> {
+  return ask<PlayerProfile>("GET", "/api/player");
+}
+
+/** Returns the name as it was saved. */
+export async function saveName(typed: string): Promise<string> {
+  const reply = await ask<RenameReply>("PUT", "/api/player", { name: typed });
+  if (reply.status === "saved") return reply.name;
+  const { least, most } = NAME_LENGTH;
+  throw new LobbyProblem(`Use ${least} to ${most} letters, numbers or spaces.`);
+}
+
+async function ask<Reply>(
+  method: "GET" | "POST" | "PUT",
+  path: string,
+  body?: object,
+): Promise<Reply> {
   const headers = await signIn.headers();
-  const response = await fetch(path, { method: "POST", headers }).catch(() => undefined);
+  const response = await fetch(path, {
+    method,
+    headers,
+    ...(body && { body: JSON.stringify(body) }),
+  }).catch(() => undefined);
   if (response?.status === 401) {
     await signIn.forget();
     throw new LobbyProblem("Sign in again to keep playing.");

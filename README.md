@@ -17,6 +17,9 @@ pnpm test:browser   # two real browsers playing together
 pnpm format         # tidy the code
 ```
 
+On your own machine there is no signing in. Each browser tab is its own player, and names and
+stats are kept in your temporary folder.
+
 The browser tests need a one-time `pnpm exec playwright install --with-deps --only-shell chromium`.
 
 ## What's where
@@ -25,11 +28,14 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
 - `packages/server`: runs a match and decides everything, in three parts
   - `game`: the match, map, zombies and health. Knows nothing about the network. Its `tuning.ts` holds
     the numbers browsers shouldn't see
-  - `connection`: lets players in with Colyseus, and sends each one only what they can see
+  - `connection`: lets players in with Colyseus, gives each account one place, and sends each one
+    only what they can see
   - `hosting`: starts and stops a match when AWS, or the local lobby, says so
 
-  None of its code can reach a browser: the build fails if it does
-- `packages/lobby`: creates matches and lets players in. `local` runs matches as processes on your
+  None of this, `players` or `lobby` can reach a browser: the build fails if it does
+- `packages/players`: remembers everyone's name and stats, from one match to the next. The lobby and
+  matches both use it
+- `packages/lobby`: creates matches, lets players in, and answers for their name and stats. `local` runs matches as processes on your
   machine, and `aws` runs them in MicroVMs. Both use the same `LobbyService`
 - `packages/client`: the browser game, made with Phaser. All art is drawn by code
 - `infra` and `sst.config.ts`: everything the game uses on AWS
@@ -67,7 +73,8 @@ sign in. `infra/limits.ts` caps how many matches can run, and for how long.
 
    To see or remove players, open the `players` address.
 
-A match shuts down about a minute after everyone has left, or two if nobody ever joined. AWS ends any
+Someone who refreshes the page or loses their connection has a minute to come back as the same player.
+A match shuts down soon after that once everyone has gone, or after two minutes if nobody ever joined. AWS ends any
 match after 30 minutes, whatever happens. To see which are running:
 
 ```sh

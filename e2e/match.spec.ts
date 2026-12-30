@@ -10,6 +10,7 @@ import {
 } from "./players.ts";
 
 const LEFT_EDGE = { x: 20, y: 300 };
+const SECOND_NAME = "Bob the 2nd";
 const RIGHT_EDGE = { x: 940, y: 300 };
 
 async function startTogether(browser: Browser): Promise<[Player, Player]> {
@@ -19,6 +20,14 @@ async function startTogether(browser: Browser): Promise<[Player, Player]> {
 
   const code = await first.page.locator("#shown-code").innerText();
   await second.page.goto("/");
+  await second.page.getByRole("button", { name: "Choose a name" }).click();
+  const nameBox = second.page.getByLabel("What should other players call you?");
+  await nameBox.fill("<Bob>");
+  await nameBox.press("Enter");
+  await expect(second.page.getByText("Use 2 to 16 letters")).toBeVisible();
+  await nameBox.fill(SECOND_NAME);
+  await nameBox.press("Enter");
+  await expect(second.page.getByRole("button", { name: `Name: ${SECOND_NAME}` })).toBeVisible();
   await second.page.getByLabel("Or join with a code").fill(code.toLowerCase());
   await second.page.getByRole("button", { name: "Join" }).click();
   await waitForMatch(second);
@@ -34,8 +43,9 @@ test.afterEach(async ({ browser }) => {
 
 test("two players share a world, and only see each other when they should", async ({ browser }) => {
   const [first, second] = await startTogether(browser);
-  const { sessionId } = await debug(second.page);
-  const mentions = (): boolean => first.received.some((bytes) => bytes.includes(sessionId));
+  const { id } = await debug(second.page);
+  const mentions = (): boolean =>
+    first.received.some((bytes) => bytes.includes(id) || bytes.includes(SECOND_NAME));
 
   // The second player starts behind the first. Moving about must not give them away.
   await second.page.keyboard.down("KeyW");
@@ -54,6 +64,7 @@ test("two players share a world, and only see each other when they should", asyn
   await first.page.waitForTimeout(400);
   const [seen] = (await debug(first.page)).visible;
   const actual = (await debug(second.page)).self;
+  expect(seen?.name).toBe(SECOND_NAME);
   expect(seen?.coat).toBe(actual.coat);
   expect(actual.coat).not.toBe((await debug(first.page)).self.coat);
   expect(Math.hypot((seen?.x ?? 0) - actual.x, (seen?.y ?? 0) - actual.y)).toBeLessThan(2);
@@ -148,12 +159,37 @@ test("a dropped connection comes back by itself, and you can still move", async 
   await expect(page.locator("#connection")).toHaveText("", { timeout: 10_000 });
   await page.waitForTimeout(500);
   const after = await debug(page);
-  expect(after.sessionId).toBe(before.sessionId);
+  expect(after.id).toBe(before.id);
   expect(Math.hypot(after.self.x - before.self.x, after.self.y - before.self.y)).toBeLessThan(5);
 
   await page.keyboard.down("KeyS");
   await expect.poll(async () => (await debug(page)).self.y - after.self.y).toBeGreaterThan(60);
   await page.keyboard.up("KeyS");
+});
+
+test("refreshing the page brings you back as the same player, and your stats add up", async ({
+  browser,
+}) => {
+  const player = await openGame(browser);
+  const { page } = player;
+  await createMatch(player);
+  await expect(page.locator("#stats")).toBeHidden();
+  await page.keyboard.down("KeyS");
+  await page.waitForTimeout(1500);
+  await page.keyboard.up("KeyS");
+  await page.waitForTimeout(500);
+  const before = await debug(page);
+
+  await page.reload();
+  await expect(page.locator("#stat-matches")).toHaveText("1");
+  await expect(page.locator("#stat-alive")).toHaveText(/^[1-9]\d*s$/);
+  await page.getByRole("button", { name: "Join" }).click();
+  await waitForMatch(player);
+  const after = await debug(page);
+  expect(after.id).toBe(before.id);
+  expect(after.self.coat).toBe(before.self.coat);
+  expect(Math.hypot(after.self.x - before.self.x, after.self.y - before.self.y)).toBeLessThan(5);
+  expect(player.errors).toEqual([]);
 });
 
 test("a made-up code gets a clear answer", async ({ page }) => {

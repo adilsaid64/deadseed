@@ -1,6 +1,7 @@
 /** What `infra/lobby.ts` tells the function. */
 export interface AwsSettings {
-  readonly table: string;
+  readonly lobbyTable: string;
+  readonly playersTable: string;
   readonly image: string;
   readonly executionRole: string;
   readonly logGroup: string;
@@ -24,7 +25,8 @@ export function readSettings(environment: Environment): AwsSettings {
     return value;
   };
   return {
-    table: text("LOBBY_TABLE"),
+    lobbyTable: text("LOBBY_TABLE"),
+    playersTable: text("PLAYERS_TABLE"),
     image: text("MATCH_IMAGE"),
     executionRole: text("MATCH_ROLE"),
     logGroup: text("MATCH_LOG_GROUP"),

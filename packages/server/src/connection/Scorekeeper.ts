@@ -1,0 +1,37 @@
+import type { PlayerStore } from "@deadseed/players";
+import { TICKS_PER_SECOND } from "@deadseed/shared";
+import type { Tally } from "../game/Tally.ts";
+
+/** All a match may do with players. AWS allows it nothing else: see `infra/matchServer.ts`. */
+export type StatsSaver = Pick<PlayerStore, "addStats">;
+
+/** Saves what everyone does in one match. */
+export class Scorekeeper {
+  readonly #store: StatsSaver;
+  /** Whose stats already include this match. */
+  readonly #counted = new Set<string>();
+  readonly #saving = new Set<Promise<void>>();
+
+  constructor(store: StatsSaver) {
+    this.#store = store;
+  }
+
+  /** Adds what someone has done since last time. A failure is only logged, so the match goes on. */
+  async save(account: string, { kills, deaths, ticksAlive }: Tally): Promise<void> {
+    const matches = this.#counted.has(account) ? 0 : 1;
+    if (matches + kills + deaths + ticksAlive === 0) return;
+    this.#counted.add(account);
+    const secondsAlive = Math.round(ticksAlive / TICKS_PER_SECOND);
+    const saving = this.#store
+      .addStats(account, { matches, kills, deaths, secondsAlive })
+      .catch((error: unknown) => console.error("Couldn't save someone's stats", error))
+      .finally(() => this.#saving.delete(saving));
+    this.#saving.add(saving);
+    await saving;
+  }
+
+  /** Waits for anything still being saved. */
+  async finish(): Promise<void> {
+    await Promise.all(this.#saving);
+  }
+}

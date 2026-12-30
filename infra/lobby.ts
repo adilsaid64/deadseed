@@ -1,17 +1,19 @@
 import { functionDefaults, logging } from "./functionDefaults";
 import type { Limits } from "./limits";
 import type { MatchServer } from "./matchServer";
+import type { PlayersTable } from "./players";
 import type { SignIn } from "./signIn";
 
 interface Settings {
   readonly router: sst.aws.Router;
   readonly signIn: SignIn;
   readonly matchServer: MatchServer;
+  readonly players: PlayersTable;
   readonly limits: Limits;
 }
 
 /** Creates matches and lets signed-in players into them. */
-export function createLobby({ router, signIn, matchServer, limits }: Settings): void {
+export function createLobby({ router, signIn, matchServer, players, limits }: Settings): void {
   const { connectors, executionRole, image, logs } = matchServer;
 
   const table = new sst.aws.Dynamo("Lobbies", {
@@ -28,6 +30,7 @@ export function createLobby({ router, signIn, matchServer, limits }: Settings): 
     memory: "512 MB",
     environment: {
       LOBBY_TABLE: table.name,
+      PLAYERS_TABLE: players.name,
       MATCH_IMAGE: image.imageArn,
       MATCH_ROLE: executionRole.arn,
       MATCH_LOG_GROUP: logs.name,
@@ -47,6 +50,7 @@ export function createLobby({ router, signIn, matchServer, limits }: Settings): 
         ],
         resources: [table.arn],
       },
+      { actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"], resources: [players.arn] },
       {
         actions: [
           "lambda:RunMicrovm",
@@ -79,5 +83,7 @@ export function createLobby({ router, signIn, matchServer, limits }: Settings): 
   const onlySignedIn = { auth: { jwt: { authorizer: signedIn.id } } };
   api.route("POST /api/lobbies", lobby.arn, onlySignedIn);
   api.route("POST /api/lobbies/{code}/join", lobby.arn, onlySignedIn);
+  api.route("GET /api/player", lobby.arn, onlySignedIn);
+  api.route("PUT /api/player", lobby.arn, onlySignedIn);
   router.route("/api", api.url);
 }

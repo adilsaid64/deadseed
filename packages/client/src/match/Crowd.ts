@@ -8,6 +8,7 @@ import type { Prediction } from "./prediction.ts";
 interface Being extends Viewer {
   readonly condition: Condition;
   readonly holding?: Item;
+  readonly name?: string;
 }
 
 /** Someone in view, where they are being drawn. */
@@ -61,7 +62,8 @@ export class Crowd<T extends Being> {
       const place = prediction.other(being);
       const seen = { ...place, being };
       const posture = postureAt(map, place, being.condition);
-      character.place({ ...place, posture, holding: being.holding }, elapsedMs);
+      const { holding, name } = being;
+      character.place({ ...place, posture, holding, name }, elapsedMs);
       const isInView = canSee(self, place, map);
       if (isInView) inView.push(seen);
       character.fade(isInView, elapsedMs);

@@ -60,6 +60,9 @@ importers:
       '@aws-sdk/lib-dynamodb':
         specifier: 3.1196.0
         version: 3.1196.0
+      '@deadseed/players':
+        specifier: workspace:*
+        version: link:../players
       '@deadseed/server':
         specifier: workspace:*
         version: link:../server
@@ -77,9 +80,31 @@ importers:
         specifier: ^22.20.8
         version: 22.20.8
 
+  packages/players:
+    dependencies:
+      '@aws-sdk/client-dynamodb':
+        specifier: 3.1196.0
+        version: 3.1196.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: 3.1196.0
+        version: 3.1196.0
+      '@deadseed/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+
   packages/server:
     dependencies:
+      '@aws-sdk/client-dynamodb':
+        specifier: 3.1196.0
+        version: 3.1196.0
       '@aws-sdk/client-lambda-microvms':
+        specifier: 3.1196.0
+        version: 3.1196.0
+      '@aws-sdk/lib-dynamodb':
         specifier: 3.1196.0
         version: 3.1196.0
       '@colyseus/core':
@@ -91,6 +116,9 @@ importers:
       '@colyseus/ws-transport':
         specifier: ^0.18.6
         version: 0.18.6(@colyseus/core@0.18.31)(express@5.3.0)
+      '@deadseed/players':
+        specifier: workspace:*
+        version: link:../players
       '@deadseed/shared':
         specifier: workspace:*
         version: link:../shared

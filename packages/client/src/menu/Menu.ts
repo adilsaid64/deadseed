@@ -4,6 +4,7 @@ import { createLobby, LobbyProblem } from "../online/lobby.ts";
 import { find } from "../page.ts";
 import { Account } from "./Account.ts";
 import { Backdrop } from "./Backdrop.ts";
+import { Profile } from "./Profile.ts";
 
 type OnMatch = (code: string, room: MatchConnection) => void;
 
@@ -17,6 +18,7 @@ export class Menu {
   readonly #createButton = find("create", HTMLButtonElement);
   readonly #message = find("message", HTMLElement);
   readonly #backdrop = new Backdrop();
+  readonly #profile = new Profile();
   readonly #account = new Account((problem) => {
     this.#message.textContent = problem;
   });
@@ -33,13 +35,21 @@ export class Menu {
 
   /** For when the page first loads. */
   async open(): Promise<void> {
-    this.show("");
+    this.#appear("");
     await this.#account.resume();
     this.#codeBox.value = codeInLink();
     await this.#showWhatTheyCanDo();
+    // They may already be on their way into a match.
+    if (!this.#menu.hidden && !this.#menu.inert) this.#profile.askNewcomerForName();
   }
 
-  show(message: string): void {
+  /** For when they come back from a match. */
+  async reopen(message: string): Promise<void> {
+    this.#appear(message);
+    await this.#showWhatTheyCanDo();
+  }
+
+  #appear(message: string): void {
     this.#menu.hidden = false;
     this.#message.textContent = message;
     const seed = Math.floor(Math.random() * 2 ** 31);
@@ -73,6 +83,8 @@ export class Menu {
     const canPlay = await this.#account.refresh();
     this.#createButton.hidden = !canPlay;
     this.#joinForm.hidden = !canPlay;
+    if (canPlay) await this.#profile.refresh();
+    else this.#profile.hide();
   }
 }
 

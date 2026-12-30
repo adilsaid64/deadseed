@@ -11,6 +11,7 @@
     "@aws-sdk/client-dynamodb": "3.1196.0",
     "@aws-sdk/client-lambda-microvms": "3.1196.0",
     "@aws-sdk/lib-dynamodb": "3.1196.0",
+    "@deadseed/players": "workspace:*",
     "@deadseed/server": "workspace:*",
     "@deadseed/shared": "workspace:*",
     "tsx": "4.23.16"

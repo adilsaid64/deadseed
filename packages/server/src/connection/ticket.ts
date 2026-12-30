@@ -1,15 +1,27 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
-interface TicketContents {
+/** Who someone is. Only the lobby and the match ever see their account. */
+export interface Identity {
+  readonly account: string;
+  /** What other players see. */
+  readonly name: string;
+}
+
+interface TicketContents extends Identity {
   readonly id: string;
   readonly expiresAt: number;
 }
 
 const TICKET_LIFE_MS = 30_000;
 
-/** Made by the lobby service. Proves to the match that someone was let in. */
-export function signTicket(secret: string, now = Date.now()): string {
-  const contents: TicketContents = { id: randomUUID(), expiresAt: now + TICKET_LIFE_MS };
+/** Made by the lobby service. Proves to the match who was let in. */
+export function signTicket(secret: string, { account, name }: Identity, now = Date.now()): string {
+  const contents: TicketContents = {
+    id: randomUUID(),
+    account,
+    name,
+    expiresAt: now + TICKET_LIFE_MS,
+  };
   const body = Buffer.from(JSON.stringify(contents)).toString("base64url");
   return `${body}.${signatureOf(secret, body)}`;
 }
@@ -23,16 +35,18 @@ export class TicketCheck {
     this.#secret = secret;
   }
 
-  accept(ticket: unknown, now = Date.now()): boolean {
-    if (typeof ticket !== "string") return false;
+  /** Returns whose ticket it is, if it is good. */
+  accept(ticket: unknown, now = Date.now()): Identity | undefined {
+    if (typeof ticket !== "string") return undefined;
     const [body, signature] = ticket.split(".");
-    if (!body || !signature || !isSame(signature, signatureOf(this.#secret, body))) return false;
+    if (!body || !signature || !isSame(signature, signatureOf(this.#secret, body)))
+      return undefined;
 
     const contents = JSON.parse(Buffer.from(body, "base64url").toString()) as TicketContents;
     this.#forgetExpired(now);
-    if (contents.expiresAt < now || this.#used.has(contents.id)) return false;
+    if (contents.expiresAt < now || this.#used.has(contents.id)) return undefined;
     this.#used.set(contents.id, contents.expiresAt);
-    return true;
+    return { account: contents.account, name: contents.name };
   }
 
   #forgetExpired(now: number): void {

@@ -1,8 +1,8 @@
 export interface Lobby {
   readonly code: string;
   readonly ticketSecret: string;
-  /** Who made it. Nobody in particular when playing locally, where there is no signing in. */
-  readonly owner: string | undefined;
+  /** Whose account made it. */
+  readonly owner: string;
   /** Missing while the match is still being asked for. */
   readonly matchId?: string | undefined;
 }

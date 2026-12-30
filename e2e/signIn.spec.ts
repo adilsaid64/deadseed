@@ -60,6 +60,18 @@ test("on AWS you sign in first, and still have the code you were sent", async ({
     return route.fulfill({ status, json: { status: "has-one", code: "QWERT" } });
   });
 
+  let name: string | undefined;
+  await page.route("**/api/player", (route) => {
+    const request = route.request();
+    expect(request.headers().authorization).toBe("Bearer anns-pass");
+    if (request.method() === "PUT") {
+      name = (request.postDataJSON() as { name: string }).name;
+      return route.fulfill({ json: { status: "saved", name } });
+    }
+    const stats = { matches: 4, kills: 52, deaths: 9, secondsAlive: 4210 };
+    return route.fulfill({ json: { name, stats } });
+  });
+
   const home = `http://localhost:${SIGN_IN_PORT}/`;
   await page.goto(`${home}#ABCDE`);
   const create = page.getByRole("button", { name: "Create a match" });
@@ -71,6 +83,15 @@ test("on AWS you sign in first, and still have the code you were sent", async ({
   await page.getByRole("link", { name: "Continue" }).click();
   await expect(page.getByLabel("Or join with a code")).toHaveValue("ABCDE");
   await expect(page).toHaveURL(`${home}#ABCDE`);
+  await expect(page.locator("#stats")).toContainText("52");
+  await expect(page.locator("#stat-alive")).toHaveText("1h 10m");
+
+  // Newcomers are asked for a name, once.
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("What should other players call you?").fill("Ann");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Name: Ann" })).toBeVisible();
 
   await create.click();
   await expect(
@@ -85,7 +106,8 @@ test("on AWS you sign in first, and still have the code you were sent", async ({
 
   await page.getByRole("button", { name: "Sign in to play" }).click();
   await page.getByRole("link", { name: "Continue" }).click();
-  await expect(create).toBeVisible();
+  await expect(page.getByRole("button", { name: "Name: Ann" })).toBeVisible();
+  await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText("Signed out")).toBeVisible();
   await page.goto(home);

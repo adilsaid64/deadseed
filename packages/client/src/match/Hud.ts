@@ -1,6 +1,7 @@
 import { Condition, tuning } from "@deadseed/shared";
 import { paintScreenBlood } from "../art/screenBlood.ts";
 import type { MatchConnection } from "../online/connect.ts";
+import { findSelf } from "../online/self.ts";
 import { find } from "../page.ts";
 
 /** Below this much health, the screen starts to show it. */
@@ -47,14 +48,14 @@ export class Hud {
     this.#connection.textContent = "";
   }
 
-  #update({ state, sessionId }: MatchConnection): void {
-    const { playerCount, players } = state;
+  #update(room: MatchConnection): void {
+    const { playerCount } = room.state;
     this.#playerCount.textContent =
       playerCount === 1 ? "Just you so far" : `${playerCount} players here`;
 
-    const own = players.get(sessionId);
-    if (!own) return;
-    const { health, condition } = own;
+    const self = findSelf(room);
+    if (!self) return;
+    const { health, condition } = self.player;
     this.#died.hidden = condition !== Condition.Dead;
     if (health === this.#lastHealth) return;
     this.#health.textContent = String(health);

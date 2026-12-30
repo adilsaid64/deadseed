@@ -12,6 +12,7 @@ import {
 import { PlayerState } from "@deadseed/shared/messages";
 import { Bag, type Stack } from "./items/Bag.ts";
 import { Life } from "./Life.ts";
+import { newTally, type Tally } from "./Tally.ts";
 import { healing, survival } from "./tuning.ts";
 
 interface Beginning extends Point {
@@ -32,6 +33,7 @@ export class Survivor {
   ticksOwed = 0;
   readonly #onDeath: Beginning["onDeath"];
   #safeTicks = 0;
+  #tally = newTally();
 
   constructor({ x, y, coat, onDeath }: Beginning) {
     this.#onDeath = onDeath;
@@ -68,6 +70,7 @@ export class Survivor {
   countTick(): void {
     if (this.#safeTicks > 0) this.#safeTicks--;
     this.#life.countTick();
+    if (this.isAlive) this.#tally.ticksAlive++;
   }
 
   hurt(damage: number): void {
@@ -78,7 +81,19 @@ export class Survivor {
     this.state.healingTicks = 0;
     if (!this.#life.isOver) return;
     this.state.dashTicksLeft = 0;
+    this.#tally.deaths++;
     this.#onDeath(this);
+  }
+
+  countKill(): void {
+    this.#tally.kills++;
+  }
+
+  /** What they have done since this was last asked for. */
+  takeTally(): Tally {
+    const tally = this.#tally;
+    this.#tally = newTally();
+    return tally;
   }
 
   /** Everything they do in one tick by themselves. Returns the gun they fired, if they did. */

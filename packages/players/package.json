@@ -1,0 +1,22 @@
+{
+  "name": "@deadseed/players",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/PlayerStore.ts",
+    "./dynamo": "./src/DynamoPlayerStore.ts",
+    "./file": "./src/FilePlayerStore.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1196.0",
+    "@aws-sdk/lib-dynamodb": "3.1196.0",
+    "@deadseed/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8"
+  }
+}

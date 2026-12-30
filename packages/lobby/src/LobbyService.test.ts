@@ -21,8 +21,13 @@ function fakeHost(changes: Partial<MatchHost> = {}): MatchHost {
   };
 }
 
+const ann = { account: "ann", name: "Ann" };
+let strangers = 0;
+/** An account nobody has used yet. */
+const someone = (): string => `someone-${strangers++}`;
+
 async function codeOf(lobby: LobbyService): Promise<string> {
-  const reply = await lobby.create();
+  const reply = await lobby.create(someone());
   if (reply.status !== "created") throw new Error(reply.status);
   return reply.code;
 }
@@ -30,16 +35,18 @@ async function codeOf(lobby: LobbyService): Promise<string> {
 test("starts a real match, and lets two players into it", async () => {
   const lobby = lobbyOn(localHost);
   const code = await codeOf(lobby);
-  expect((await lobby.join(code)).status).toBe("starting");
-  await vi.waitUntil(async () => (await lobby.join(code)).status === "ready", { timeout: 15_000 });
-  const reply = await lobby.join(code.toLowerCase());
+  expect((await lobby.join(code, ann)).status).toBe("starting");
+  await vi.waitUntil(async () => (await lobby.join(code, ann)).status === "ready", {
+    timeout: 15_000,
+  });
+  const reply = await lobby.join(code.toLowerCase(), { account: "bob", name: "Bob" });
   expect(reply).toMatchObject({ status: "ready", seat: { name: "match" } });
 }, 20_000);
 
 test("never starts more matches than the limit, even when everyone asks at once", async () => {
   const start = vi.fn(async () => "match");
   const lobby = lobbyOn(fakeHost({ start }));
-  const replies = await Promise.all(Array.from({ length: 6 }, () => lobby.create()));
+  const replies = await Promise.all(Array.from({ length: 6 }, () => lobby.create(someone())));
   expect(replies.filter(({ status }) => status === "created")).toHaveLength(2);
   expect(replies.filter(({ status }) => status === "busy")).toHaveLength(4);
   expect(start).toHaveBeenCalledTimes(2);
@@ -58,12 +65,12 @@ test("gives a player one match at a time, and tells them its code", async () => 
 test("gives a finished match's place to someone new", async () => {
   const state = vi.fn<MatchHost["state"]>(async () => "ready");
   const lobby = lobbyOn(fakeHost({ state }));
-  await lobby.create();
-  await lobby.create();
-  expect((await lobby.create()).status).toBe("busy");
+  await lobby.create(someone());
+  await lobby.create(someone());
+  expect((await lobby.create(someone())).status).toBe("busy");
   state.mockResolvedValueOnce("over");
-  expect((await lobby.create()).status).toBe("created");
-  expect((await lobby.create()).status).toBe("busy");
+  expect((await lobby.create(someone())).status).toBe("created");
+  expect((await lobby.create(someone())).status).toBe("busy");
 });
 
 test("a match that fails to start doesn't use up a place", async () => {
@@ -100,9 +107,9 @@ test("tries another code when one is taken", async () => {
 });
 
 test("doesn't know made-up codes, or matches that are over", async () => {
-  expect(await lobbyOn(fakeHost()).join("ZZZZZ")).toEqual({ status: "not-found" });
+  expect(await lobbyOn(fakeHost()).join("ZZZZZ", ann)).toEqual({ status: "not-found" });
   const over = lobbyOn(fakeHost({ state: async () => "over" }));
-  expect(await over.join(await codeOf(over))).toEqual({ status: "not-found" });
+  expect(await over.join(await codeOf(over), ann)).toEqual({ status: "not-found" });
 });
 
 test("tries again when the match turns it away, with a fresh ticket each time", async () => {
@@ -114,8 +121,12 @@ test("tries again when the match turns it away, with a fresh ticket each time", 
     .mockResolvedValueOnce(new Response("Rate limit exceeded", { status: 429 }))
     .mockRejectedValueOnce(new Error("Connection reset"))
     .mockResolvedValueOnce(Response.json(seat));
-  expect(await lobby.join(code)).toMatchObject({ status: "ready", seat });
+  expect(await lobby.join(code, ann)).toMatchObject({ status: "ready", seat });
   const bodies = fetch.mock.calls.map(([, init]) => String(init?.body));
   expect(new Set(bodies).size).toBe(3);
+  for (const body of bodies) {
+    const [contents = ""] = (JSON.parse(body) as { ticket: string }).ticket.split(".");
+    expect(JSON.parse(Buffer.from(contents, "base64url").toString())).toMatchObject(ann);
+  }
   fetch.mockRestore();
 });

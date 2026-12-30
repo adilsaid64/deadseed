@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 import type { StartMessage } from "@deadseed/server/start-message";
-import { signTicket } from "@deadseed/server/ticket";
+import { type Identity, signTicket } from "@deadseed/server/ticket";
 import type { CreateReply, JoinReply, Seat } from "@deadseed/shared/lobby";
 import type { LobbyStore } from "./LobbyStore.ts";
 import type { MatchAddress, MatchHost } from "./MatchHost.ts";
@@ -26,7 +26,7 @@ export class LobbyService {
     this.#settings = settings;
   }
 
-  async create(owner?: string): Promise<CreateReply> {
+  async create(owner: string): Promise<CreateReply> {
     const ticketSecret = randomBytes(32).toString("base64url");
     const lobby = await this.#addLobby(owner, ticketSecret);
     if (lobby.status !== "created") return lobby;
@@ -53,7 +53,7 @@ export class LobbyService {
   }
 
   /** Comes before starting the match, so nothing is ever started that the limits don't allow. */
-  async #addLobby(owner: string | undefined, ticketSecret: string): Promise<CreateReply> {
+  async #addLobby(owner: string, ticketSecret: string): Promise<CreateReply> {
     let hasTidied = false;
     for (let attempt = 0; attempt < CODE_TRIES; attempt++) {
       const code = makeCode();
@@ -79,7 +79,8 @@ export class LobbyService {
     return removed.includes(true);
   }
 
-  async join(code: string): Promise<JoinReply> {
+  /** The ticket says who they are, so the match can tell them from everyone else. */
+  async join(code: string, player: Identity): Promise<JoinReply> {
     const { host, store } = this.#settings;
     const lobby = await store.find(code.trim().toUpperCase());
     if (!lobby) return { status: "not-found" };
@@ -90,26 +91,24 @@ export class LobbyService {
     if (state === "starting") return { status: "starting" };
 
     const match = await host.reach(lobby.matchId);
-    const seat = await this.#reserveSeat(match, lobby.ticketSecret);
-    if (seat === "full") return { status: "full" };
+    const seat = await this.#reserveSeat(match, () => signTicket(lobby.ticketSecret, player));
     return { status: "ready", address: match.address, protocols: match.protocols, seat };
   }
 
   /** MicroVMs sometimes turn requests away when busy or just started, so this tries again. */
-  async #reserveSeat(match: MatchAddress, ticketSecret: string): Promise<Seat | "full"> {
+  async #reserveSeat(match: MatchAddress, newTicket: () => string): Promise<Seat> {
     let delay = this.#settings.retryDelayMs ?? 200;
     for (let attempt = 1; ; attempt++) {
       const response = await fetch(`${match.address}/matchmake/join/match`, {
         method: "POST",
         headers: { ...match.headers, "content-type": "application/json" },
-        body: JSON.stringify({ ticket: signTicket(ticketSecret) }),
+        body: JSON.stringify({ ticket: newTicket() }),
         signal: AbortSignal.timeout(5000),
       }).catch(() => undefined);
 
       if (response?.ok) return (await response.json()) as Seat;
       if (response && !isWorthRetrying(response.status)) {
         const reply = (await response.json().catch(() => ({}))) as { code?: number };
-        if (reply.code === NO_ROOM_LEFT) return "full";
         throw new Error(`The match refused a seat (${response.status}, ${reply.code})`);
       }
       if (attempt === SEAT_TRIES) throw new Error("The match didn't answer");
@@ -118,9 +117,6 @@ export class LobbyService {
     }
   }
 }
-
-/** Colyseus's code for finding no match with a free place. */
-const NO_ROOM_LEFT = 521;
 
 function isWorthRetrying(status: number): boolean {
   return status === 429 || (status >= 502 && status <= 504);

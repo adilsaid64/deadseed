@@ -36,8 +36,8 @@ export interface Look {
 }
 
 /** The same person looks the same on every screen, because this only uses what everyone knows. */
-export function lookOf(sessionId: string, coat: number, artSeed: number): Look {
-  const random = createRandom(hashText(`${artSeed}/${sessionId}`));
+export function lookOf(playerId: string, coat: number, artSeed: number): Look {
+  const random = createRandom(hashText(`${artSeed}/${playerId}`));
   const choose = <T>(items: readonly T[]): T => pickFrom(items, random());
   return {
     head: choose(HEADS),
