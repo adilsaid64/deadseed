@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createMatch, type Debug, DISAGREEMENT, debug, openGame, playUntil } from "./players.ts";
+import { type Debug, DISAGREEMENT, debug, playUntil } from "./players.ts";
 import { walkTo } from "./walkTo.ts";
 
 /** Written out, because these tests only know what a player would. */
@@ -14,12 +14,14 @@ const AMMO_FOR: Record<number, number> = {
 /** The only base without a gun in it. */
 const HOSPITAL = 0;
 
+/** Bases have things lying about, and you are only offered the nearest. */
+const hasNothingInReach = (page: Page): Promise<boolean> => page.locator("#pick-up").isHidden();
+
 const box = (page: Page, place: number) => page.locator("#bag button").nth(place - 1);
 
 test("what you drop lies on the ground until you take it again", async ({ browser }) => {
-  const player = await openGame(browser);
+  const player = await playUntil(browser, hasNothingInReach);
   const { page } = player;
-  await createMatch(player);
   await expect(box(page, 1)).toHaveAccessibleName("1: Pistol");
   await expect(box(page, 1)).toHaveAttribute("aria-pressed", "true");
 
@@ -94,9 +96,9 @@ test("you can arm yourself in your base and use up ammo", async ({ browser }) =>
 
 test("on a phone you tap to choose or take, and hold to drop", async ({ browser }) => {
   const viewport = { width: 390, height: 844 };
-  const player = await openGame(browser, { viewport, isMobile: true, hasTouch: true });
+  const phoneLike = { viewport, isMobile: true, hasTouch: true };
+  const player = await playUntil(browser, hasNothingInReach, phoneLike);
   const { page } = player;
-  await createMatch(player);
   for (const place of [1, 5]) await expect(box(page, place)).toBeInViewport({ ratio: 1 });
   await box(page, 4).tap();
   await expect(box(page, 4)).toHaveAttribute("aria-pressed", "true");
