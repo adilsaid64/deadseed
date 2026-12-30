@@ -6,6 +6,7 @@ import {
   type Furniture,
   type GameMap,
   hashText,
+  LANDMARKS,
   pickFrom,
   type Random,
   Tile,
@@ -15,7 +16,7 @@ import {
 import { BIOMES, type Biome } from "./biomes.ts";
 import { construct } from "./buildings/construct.ts";
 import { furnish } from "./buildings/furnish.ts";
-import { LANDMARKS, ORDINARY, plans } from "./buildings/plans.ts";
+import { landmarkNeeds, ORDINARY, plans } from "./buildings/plans.ts";
 import { between } from "./buildings/random.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
 import { contains, fill, getTile, grown, setTile } from "./grid.ts";
@@ -101,7 +102,7 @@ function placeBuildings(grid: TileGrid, townSquare: Area, random: Random): Build
   const quarters = quartersOf(grid);
   for (const landmark of LANDMARKS) {
     const [quarter] = quarters.splice(Math.floor(random() * quarters.length), 1);
-    if (quarter) place(landmark.kind, quarter);
+    if (quarter) place(landmark, quarter);
   }
   const everywhere = {
     x: EDGE,
@@ -210,10 +211,12 @@ function isWellConnected(grid: TileGrid): boolean {
 
 function hasEveryLandmark({ buildings, furniture }: Layout): boolean {
   return LANDMARKS.every((landmark) => {
-    const building = buildings.find(({ kind }) => kind === landmark.kind);
+    const building = buildings.find(({ kind }) => kind === landmark);
     return (
       building &&
-      furniture.some(({ kind, x, y }) => kind === landmark.needs && contains(building, x, y))
+      furniture.some(
+        ({ kind, x, y }) => kind === landmarkNeeds[landmark] && contains(building, x, y),
+      )
     );
   });
 }

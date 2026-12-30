@@ -1,6 +1,17 @@
 export { countUp } from "./counter.ts";
 export { angleBetween, type Point, turnTowards } from "./geometry.ts";
-export { BuildingKind, Condition, Facing, FurnitureKind, Gun, ZombieKind } from "./kinds.ts";
+export {
+  BuildingKind,
+  Condition,
+  Facing,
+  FurnitureKind,
+  Gun,
+  isLandmark,
+  isSideways,
+  LANDMARKS,
+  type Landmark,
+  ZombieKind,
+} from "./kinds.ts";
 export { createRandom, hashText, pickFrom, type Random } from "./random.ts";
 export {
   isBlocked,

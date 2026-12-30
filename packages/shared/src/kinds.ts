@@ -13,7 +13,6 @@ export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];
 export const Condition = { Up: 0, Dead: 1 } as const;
 export type Condition = (typeof Condition)[keyof typeof Condition];
 
-/** The first four are landmarks. Every map has one of each. */
 export const BuildingKind = {
   Hospital: 0,
   Armoury: 1,
@@ -24,6 +23,19 @@ export const BuildingKind = {
   Warehouse: 6,
 } as const;
 export type BuildingKind = (typeof BuildingKind)[keyof typeof BuildingKind];
+
+/** Every map has one of each of these. Adding one without a sign and a purpose is an error. */
+export const LANDMARKS = [
+  BuildingKind.Hospital,
+  BuildingKind.Armoury,
+  BuildingKind.Garage,
+  BuildingKind.RadioTower,
+] as const;
+export type Landmark = (typeof LANDMARKS)[number];
+
+export function isLandmark(kind: BuildingKind): kind is Landmark {
+  return (LANDMARKS as readonly BuildingKind[]).includes(kind);
+}
 
 export const FurnitureKind = {
   Bed: 0,
@@ -46,3 +58,8 @@ export type FurnitureKind = (typeof FurnitureKind)[keyof typeof FurnitureKind];
 /** Which way furniture faces, as quarter turns clockwise. */
 export const Facing = { Down: 0, Left: 1, Up: 2, Right: 3 } as const;
 export type Facing = (typeof Facing)[keyof typeof Facing];
+
+/** Whether its width on the map is really how deep it is, and the other way round. */
+export function isSideways(facing: Facing): boolean {
+  return facing === Facing.Left || facing === Facing.Right;
+}

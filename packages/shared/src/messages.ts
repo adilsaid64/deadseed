@@ -60,8 +60,8 @@ export const ZombieState = schema(
 );
 export type ZombieState = SchemaType<typeof ZombieState>;
 
-/** Where something stands, in tiles. */
-const area = { x: t.uint8(), y: t.uint8(), width: t.uint8(), height: t.uint8() };
+/** Where something stands, in tiles. A world can be more than 255 across. */
+const area = { x: t.uint16(), y: t.uint16(), width: t.uint8(), height: t.uint8() };
 
 export const BuildingState = schema({ kind: oneOf<BuildingKind>(), ...area }, "BuildingState");
 

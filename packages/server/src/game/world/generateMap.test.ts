@@ -3,6 +3,7 @@ import {
   createRandom,
   Gun,
   isBlocked,
+  LANDMARKS,
   type PlayerInput,
   packTiles,
   Tile,
@@ -11,7 +12,7 @@ import {
   unpackTiles,
 } from "@deadseed/shared";
 import { expect, test } from "vitest";
-import { LANDMARKS } from "./buildings/plans.ts";
+import { landmarkNeeds } from "./buildings/plans.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
 import { generateMap } from "./generateMap.ts";
 import { contains, tilesIn } from "./grid.ts";
@@ -43,14 +44,14 @@ test("every map has one of each landmark, with what it is for inside, and no two
   const seen = new Set<string>();
   for (let number = 0; number < 200; number++) {
     const { buildings, furniture } = generateMap(`map-${number}`);
-    for (const { kind: landmark, needs } of LANDMARKS) {
+    for (const landmark of LANDMARKS) {
       const [building, another] = buildings.filter(({ kind }) => kind === landmark);
       if (!building || another) throw new Error(`map-${number} should have one ${landmark}`);
       const inside = furniture.filter(({ x, y }) => contains(building, x, y));
       expect(
         inside.map(({ kind }) => kind),
         `map-${number}`,
-      ).toContain(needs);
+      ).toContain(landmarkNeeds[landmark]);
       const { x: left, y: top } = building;
       seen.add(JSON.stringify(inside.map(({ x, y, kind }) => [landmark, kind, x - left, y - top])));
     }

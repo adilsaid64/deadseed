@@ -1,9 +1,9 @@
 import {
   createRandom,
-  Facing,
   type Furniture,
   FurnitureKind,
   type GameMap,
+  isSideways,
   pickFrom,
   type Random,
   tuning,
@@ -179,8 +179,7 @@ function paintPiece(
   pen.fillStyle = palette.shadow;
   pen.fillRect(left + 5, top + 5, across, down);
 
-  const isSideways = facing === Facing.Left || facing === Facing.Right;
-  const [wide, deep] = isSideways ? [down, across] : [across, down];
+  const [wide, deep] = isSideways(facing) ? [down, across] : [across, down];
   pen.save();
   pen.translate(left + across / 2, top + down / 2);
   pen.rotate((facing * Math.PI) / 2);

@@ -23,7 +23,7 @@ export type Step =
 
 export type RoomKind = keyof typeof rooms;
 
-/** Each room picks one of its arrangements, and may flip it over. Important things come first. */
+/** Each room picks one of its arrangements, and may flip it over. The first step is what it is for. */
 export const rooms = {
   ward: [
     [
@@ -222,7 +222,7 @@ export const rooms = {
       { put: "anywhere", kind: Crate, count: 5 },
     ],
   ],
-} as const satisfies Readonly<Record<string, readonly (readonly Step[])[]>>;
+} as const satisfies Readonly<Record<string, readonly (readonly [Step, ...Step[]])[]>>;
 
 /** How many tiles each takes up, when it faces down. */
 export const furnitureSizes: Readonly<

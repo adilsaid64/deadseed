@@ -1,4 +1,13 @@
-import { type Building, BuildingKind, type GameMap, Tile, tileAt, tuning } from "@deadseed/shared";
+import {
+  type Building,
+  BuildingKind,
+  type GameMap,
+  isLandmark,
+  type Landmark,
+  Tile,
+  tileAt,
+  tuning,
+} from "@deadseed/shared";
 import { palette } from "../../palette.ts";
 import { fillOval } from "../canvas.ts";
 import { css } from "../colour.ts";
@@ -10,8 +19,7 @@ const BOARD = 24;
 /** Draws a symbol around 0, 0, inside a board. */
 type PaintSymbol = (pen: CanvasRenderingContext2D) => void;
 
-/** Only landmarks have one. */
-const SYMBOLS: Readonly<Partial<Record<BuildingKind, PaintSymbol>>> = {
+const SYMBOLS: Readonly<Record<Landmark, PaintSymbol>> = {
   [BuildingKind.Hospital]: (pen) => {
     pen.fillStyle = css(signs.hospital);
     pen.fillRect(-3, -9, 6, 18);
@@ -44,11 +52,11 @@ const SYMBOLS: Readonly<Partial<Record<BuildingKind, PaintSymbol>>> = {
   },
 };
 
-/** One in the middle of each side, or as near as there is wall to hang it on. */
+/** Landmarks have one in the middle of each side, or as near as there is wall to hang it on. */
 export function paintSigns(pen: CanvasRenderingContext2D, map: GameMap): void {
   for (const building of map.buildings) {
+    if (!isLandmark(building.kind)) continue;
     const paintSymbol = SYMBOLS[building.kind];
-    if (!paintSymbol) continue;
     for (const side of sidesOf(building)) {
       const spot = side.find(([x, y]) => tileAt(map, x, y) === Tile.Wall);
       if (!spot) continue;

@@ -29,15 +29,15 @@ export function construct(grid: TileGrid, building: Building, random: Random): A
   const rooms = corner ? joinWing(grid, building, corner, random) : [grown(building, -1)];
   const wanted = between(plan.rooms, random);
   while (rooms.length < wanted) {
-    const biggest = rooms.sort((a, b) => sizeOf(b) - sizeOf(a)).find(canSplit);
+    const [biggest] = biggestFirst(rooms.filter(canSplit));
     if (!biggest) break;
     rooms.splice(rooms.indexOf(biggest), 1, ...split(grid, biggest, random));
   }
   return rooms;
 }
 
-export function sizeOf({ width, height }: Area): number {
-  return width * height;
+export function biggestFirst(rooms: readonly Area[]): Area[] {
+  return [...rooms].sort((a, b) => b.width * b.height - a.width * a.height);
 }
 
 /** Less than half of each side, because roads lead to the middle. */

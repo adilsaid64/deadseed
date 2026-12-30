@@ -1,4 +1,4 @@
-import { BuildingKind, FurnitureKind } from "@deadseed/shared";
+import { BuildingKind, FurnitureKind, type Landmark } from "@deadseed/shared";
 import type { RoomKind } from "./rooms.ts";
 
 /** The least and the most. */
@@ -9,7 +9,7 @@ export type Range = readonly [least: number, most: number];
  * shape, rooms and furniture are all picked afresh, within these.
  */
 export interface Plan {
-  /** In tiles, including the walls. */
+  /** In tiles, including the walls. Must have room for everything in `mustHave`. */
   readonly width: Range;
   readonly height: Range;
   /** The share that are missing a corner, if they are big enough. */
@@ -72,7 +72,7 @@ export const plans: Readonly<Record<BuildingKind, Plan>> = {
     isPaved: false,
   },
   [BuildingKind.House]: {
-    width: [7, 12],
+    width: [9, 12],
     height: [6, 10],
     cornerless: 0.5,
     rooms: [2, 3],
@@ -106,18 +106,15 @@ export const plans: Readonly<Record<BuildingKind, Plan>> = {
   },
 };
 
-/**
- * Every map has one of each of these, one to a quarter, so squads can each have their own. Each is
- * no use without one particular thing inside.
- */
-export const LANDMARKS = [
-  { kind: BuildingKind.Hospital, needs: FurnitureKind.Bed },
-  { kind: BuildingKind.Armoury, needs: FurnitureKind.GunRack },
-  { kind: BuildingKind.Garage, needs: FurnitureKind.Car },
-  { kind: BuildingKind.RadioTower, needs: FurnitureKind.Mast },
-] as const;
+/** What each landmark would be no use without. */
+export const landmarkNeeds: Readonly<Record<Landmark, FurnitureKind>> = {
+  [BuildingKind.Hospital]: FurnitureKind.Bed,
+  [BuildingKind.Armoury]: FurnitureKind.GunRack,
+  [BuildingKind.Garage]: FurnitureKind.Car,
+  [BuildingKind.RadioTower]: FurnitureKind.Mast,
+};
 
-/** The rest are picked from these. Being here more than once makes one more common. */
+/** Buildings that aren't landmarks are picked from these. Being here more than once makes one more common. */
 export const ORDINARY = [
   BuildingKind.House,
   BuildingKind.House,

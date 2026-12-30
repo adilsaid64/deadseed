@@ -17,18 +17,38 @@ export function distancesFrom(
   const distances = new Int32Array(size * size).fill(-1);
   const queue = [...starts];
   for (const start of queue) distances[start] = 0;
+  spread(size, queue, (index, from) => {
+    if (distances[index] !== -1 || isBlocking(tiles[index] as Tile)) return false;
+    distances[index] = (distances[from] ?? 0) + 1;
+    return true;
+  });
+  return distances;
+}
+
+/** Whether you can get from any of these places to any other, without leaving them. */
+export function isAllConnected({ size }: TileGrid, places: ReadonlySet<number>): boolean {
+  const unreached = new Set(places);
+  const [start] = unreached;
+  if (start === undefined) return false;
+  unreached.delete(start);
+  spread(size, [start], (index) => unreached.delete(index));
+  return unreached.size === 0;
+}
+
+/** Moves out from each place in the queue to those next to it, and adds any that can be entered. */
+function spread(
+  size: number,
+  queue: number[],
+  enter: (index: number, from: number) => boolean,
+): void {
   for (const current of queue) {
     const x = current % size;
-    const next = (distances[current] ?? 0) + 1;
     const visit = (index: number): void => {
-      if (distances[index] !== -1 || isBlocking(tiles[index] as Tile)) return;
-      distances[index] = next;
-      queue.push(index);
+      if (enter(index, current)) queue.push(index);
     };
     if (x + 1 < size) visit(current + 1);
     if (x > 0) visit(current - 1);
-    if (current + size < tiles.length) visit(current + size);
+    if (current + size < size * size) visit(current + size);
     if (current >= size) visit(current - size);
   }
-  return distances;
 }
