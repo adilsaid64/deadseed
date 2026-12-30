@@ -11,8 +11,8 @@ const DOWN = ["KeyS", "ArrowDown"];
 const LOOK_AHEAD = 0.12;
 
 export class KeyboardAndMouse implements Device {
-  /** Where the mouse is on the page. */
-  #mouse: Point = { x: window.innerWidth / 2 + 80, y: window.innerHeight / 2 };
+  /** Where the mouse is on the page. Browsers don't say until it moves. */
+  #mouse: Point | undefined;
   readonly #held = new Set<string>();
   #wantsDash = false;
   #isTriggerHeld = false;
@@ -44,11 +44,13 @@ export class KeyboardAndMouse implements Device {
     };
   }
 
-  aimFrom(self: Point): number {
+  aimFrom(self: Point): number | undefined {
+    if (!this.#mouse) return undefined;
     return Math.atan2(this.#mouse.y - self.y, this.#mouse.x - self.x);
   }
 
   lookAhead(): Point {
+    if (!this.#mouse) return { x: 0, y: 0 };
     return {
       x: (this.#mouse.x - window.innerWidth / 2) * LOOK_AHEAD,
       y: (this.#mouse.y - window.innerHeight / 2) * LOOK_AHEAD,

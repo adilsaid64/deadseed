@@ -15,10 +15,10 @@ const RIGHT_EDGE = { x: 940, y: 300 };
 
 async function startTogether(browser: Browser): Promise<[Player, Player]> {
   const [first, second] = [await openGame(browser), await openGame(browser)];
-  await createMatch(first);
-  await first.page.mouse.move(RIGHT_EDGE.x, RIGHT_EDGE.y);
-
-  const code = await first.page.locator("#shown-code").innerText();
+  await first.page.goto("/");
+  await first.page.getByRole("button", { name: "Create a match" }).click();
+  await expect(first.page.locator("#waiting-code")).toHaveText(/^\w{5}$/);
+  const code = await first.page.locator("#waiting-code").innerText();
   await second.page.goto("/");
   await second.page.getByRole("button", { name: "Choose a name" }).click();
   const nameBox = second.page.getByRole("textbox", { name: "What should other players call you?" });
@@ -30,7 +30,22 @@ async function startTogether(browser: Browser): Promise<[Player, Player]> {
   await expect(second.page.getByRole("button", { name: `Name: ${SECOND_NAME}` })).toBeVisible();
   await second.page.getByLabel("Or join with a code").fill(code.toLowerCase());
   await second.page.getByRole("button", { name: "Join" }).click();
-  await waitForMatch(second);
+
+  // Friends start in the same squad, and can leave it and come back.
+  const squads = first.page.locator("#squads section");
+  const [firstSquad, secondSquad] = [squads.nth(0), squads.nth(1)];
+  await expect(firstSquad).toContainText(SECOND_NAME);
+  await second.page.getByRole("button", { name: "Join squad 2" }).click();
+  await expect(secondSquad).toContainText(SECOND_NAME);
+  await first.page.screenshot({ path: "test-results/waiting-room.png" });
+  await second.page.getByRole("button", { name: "Join squad 1" }).click();
+  await expect(firstSquad).toContainText(SECOND_NAME);
+  await expect(second.page.getByText("Waiting for Survivor to start")).toBeVisible();
+  await expect(second.page.getByRole("button", { name: "Start" })).toBeHidden();
+
+  await first.page.mouse.move(RIGHT_EDGE.x, RIGHT_EDGE.y);
+  await first.page.getByRole("button", { name: "Start" }).press("Enter");
+  await Promise.all([waitForMatch(first), waitForMatch(second)]);
   await expect(second.page.locator("#shown-code")).toHaveText(code);
   await expect(first.page.locator("#player-count")).toHaveText("2 players here");
   return [first, second];
@@ -44,15 +59,17 @@ test.afterEach(async ({ browser }) => {
 test("two players share a world, and only see each other when they should", async ({ browser }) => {
   const [first, second] = await startTogether(browser);
   const { id } = await debug(second.page);
+  // Everyone knows who is in the match, but being in sight is what gets someone sent again.
+  const sentBefore = first.received.length;
   const mentions = (): boolean =>
-    first.received.some((bytes) => bytes.includes(id) || bytes.includes(SECOND_NAME));
+    first.received.slice(sentBefore).some((bytes) => bytes.includes(id));
 
   // The second player starts behind the first. Moving about must not give them away.
   await second.page.keyboard.down("KeyW");
   await second.page.waitForTimeout(400);
   await second.page.keyboard.up("KeyW");
   await second.page.waitForTimeout(400);
-  expect(first.received.length).toBeGreaterThan(5);
+  expect(first.received.length - sentBefore).toBeGreaterThan(5);
   expect((await debug(first.page)).visible).toHaveLength(0);
   expect(mentions()).toBe(false);
   await first.page.screenshot({ path: "test-results/hidden.png" });
@@ -190,6 +207,54 @@ test("refreshing the page brings you back as the same player, and your stats add
   expect(after.self.coat).toBe(before.self.coat);
   expect(Math.hypot(after.self.x - before.self.x, after.self.y - before.self.y)).toBeLessThan(5);
   expect(player.errors).toEqual([]);
+});
+
+test("you can join a match that has already started, or leave before it does", async ({
+  browser,
+}) => {
+  const [first, late] = [await openGame(browser), await openGame(browser)];
+  await createMatch(first);
+  const code = await first.page.locator("#shown-code").innerText();
+  await late.page.goto(`/#${code}`);
+  await late.page.getByRole("button", { name: "Join" }).click();
+  await waitForMatch(late);
+  await expect(late.page.locator("#waiting-room")).toBeHidden();
+  await expect(late.page.locator("#player-count")).toHaveText("2 players here");
+
+  const leaver = await openGame(browser);
+  await leaver.page.goto("/");
+  await leaver.page.getByRole("button", { name: "Create a match" }).click();
+  await leaver.page.getByRole("button", { name: "Leave" }).click();
+  await expect(leaver.page.getByText("You left the match, or it ended.")).toBeVisible();
+  await expect(leaver.page.locator("#stats")).toBeHidden();
+  expect([...first.errors, ...late.errors, ...leaver.errors]).toEqual([]);
+});
+
+test("a waiting room keeps AWS awake, and doesn't need the first host to start", async ({
+  browser,
+}) => {
+  const [first, second] = [await openGame(browser), await openGame(browser)];
+  await first.page.goto("/");
+  await first.page.getByRole("button", { name: "Create a match" }).click();
+  await expect(first.page.locator("#waiting-code")).toHaveText(/^\w{5}$/);
+  const code = await first.page.locator("#waiting-code").innerText();
+
+  const { page } = second;
+  const sent: string[] = [];
+  page.on("websocket", (socket) =>
+    socket.on("framesent", ({ payload }) => sent.push(payload.toString())),
+  );
+  await page.clock.install();
+  await page.goto(`/#${code}`);
+  await page.getByRole("button", { name: "Join" }).click();
+  await expect(page.getByText("Waiting for Survivor to start")).toBeVisible();
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => sent.some((message) => message.includes("keep-awake"))).toBe(true);
+
+  await first.page.close();
+  await page.getByRole("button", { name: "Start" }).click();
+  await waitForMatch(second);
+  expect(second.errors).toEqual([]);
 });
 
 test("a made-up code gets a clear answer", async ({ page }) => {

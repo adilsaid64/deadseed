@@ -10,6 +10,7 @@ export {
   isSideways,
   LANDMARKS,
   type Landmark,
+  Phase,
   type RealItem,
   ZombieKind,
 } from "./kinds.ts";

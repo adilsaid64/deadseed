@@ -5,12 +5,23 @@ import type {
   Facing,
   FurnitureKind,
   Item,
+  Phase,
   RealItem,
   ZombieKind,
 } from "./kinds.ts";
 
 /** Why a match closed someone's connection, or never let them in. */
 export const CloseReason = { Full: 4100, PlayingElsewhere: 4101 } as const;
+
+/** What browsers send from the waiting room. After that they only send `InputState`. */
+export const Ask = {
+  /** Sent with the number of the squad they want to be in, from 0. */
+  ChangeSquad: "change-squad",
+  /** Only the host can. */
+  Start: "start",
+  /** Sent now and then, because AWS shuts down a match that nothing is sent to. */
+  KeepAwake: "keep-awake",
+} as const;
 
 /** Marks fields that only the player they belong to is sent. */
 export const OWNER_ONLY = 1;
@@ -38,15 +49,27 @@ export const InputState = schema(
 );
 export type InputState = SchemaType<typeof InputState>;
 
-/** Full-size numbers, so the browser's prediction and the server agree exactly. */
+/** Who someone is. Everyone is told this about everyone, so nothing here may hint at where they are. */
+export const MemberState = schema(
+  {
+    name: t.string(),
+    /** Which squad they are in, from 0. */
+    squad: t.uint8(),
+    /** Which coat they wear, from 0. No two people in a match share one. */
+    coat: t.uint8(),
+    /** The connection they are playing through. It is how a browser knows which player is its own. */
+    sessionId: t.string().view(OWNER_ONLY),
+  },
+  "MemberState",
+);
+export type MemberState = SchemaType<typeof MemberState>;
+
+/** Someone out in the world. Full-size numbers, so the browser's prediction and the server agree exactly. */
 export const PlayerState = schema(
   {
     x: t.float64(),
     y: t.float64(),
     aim: t.float64(),
-    name: t.string(),
-    /** Which coat they wear, from 0. No two people in a match share one. */
-    coat: t.uint8(),
     condition: oneOf<Condition>(),
     /** All that others are told about what you carry. */
     holding: oneOf<Item>(),
@@ -54,8 +77,6 @@ export const PlayerState = schema(
     shots: t.uint8(),
     /** A count, so browsers know when to show them being hurt. */
     hits: t.uint8(),
-    /** The connection they are playing through. It is how a browser knows which player is its own. */
-    sessionId: t.string().view(OWNER_ONLY),
     health: t.uint8().view(OWNER_ONLY),
     headingX: t.float64().view(OWNER_ONLY),
     headingY: t.float64().view(OWNER_ONLY),
@@ -132,7 +153,11 @@ export type MapState = SchemaType<typeof MapState>;
 export const MatchState = schema(
   {
     map: t.ref(MapState),
-    playerCount: t.uint8(),
+    phase: oneOf<Phase>(),
+    /** Everyone in the match, by the same ids as `players`. */
+    roster: t.map(MemberState),
+    /** The id of whoever can start it. */
+    host: t.string(),
     players: t.map(PlayerState).view(),
     zombies: t.map(ZombieState).view(),
     groundItems: t.map(GroundItemState).view(),

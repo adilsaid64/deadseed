@@ -6,6 +6,7 @@
     <title>Deadseed</title>
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/menu.css" />
+    <link rel="stylesheet" href="/src/styles/waitingRoom.css" />
     <link rel="stylesheet" href="/src/styles/hud.css" />
     <link rel="stylesheet" href="/src/styles/bag.css" />
     <link rel="stylesheet" href="/src/styles/touch.css" />
@@ -77,6 +78,19 @@
         </div>
       </form>
     </dialog>
+
+    <main id="waiting-room" hidden>
+      <header>
+        <h2>Waiting room</h2>
+        <p>Anyone with the code <strong id="waiting-code"></strong> can join.</p>
+      </header>
+      <div id="squads"></div>
+      <footer>
+        <p id="waiting-status" role="status"></p>
+        <button id="leave" type="button">Leave</button>
+        <button id="start" class="main-action" type="button" hidden>Start</button>
+      </footer>
+    </main>
 
     <div id="hud" hidden>
       <div id="low-health"><div></div></div>

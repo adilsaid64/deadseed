@@ -57,11 +57,12 @@ export class Seats {
   }
 
   /** The same connection is back, though Colyseus has a new object for it. */
-  resume(client: Client): void {
+  resume(client: Client): Seat | undefined {
     const seat = this.#find(client);
-    if (!seat) return;
+    if (!seat) return undefined;
     seat.client = client;
     seat.stopWaiting = undefined;
+    return seat;
   }
 
   /** The connection a player is using. */

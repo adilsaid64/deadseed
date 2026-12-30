@@ -24,6 +24,10 @@ for (const [held, viewport] of [
     await expect(page.getByText("Right thumb")).toBeVisible();
     await page.screenshot({ path: `test-results/phone-${held}-menu.png` });
     await page.getByRole("button", { name: "Create a match" }).tap();
+    const startButton = page.getByRole("button", { name: "Start" });
+    await expect(startButton).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/phone-${held}-waiting.png` });
+    await startButton.tap();
     await waitForMatch(player);
     const dash = page.getByRole("button", { name: "Dash" });
     await expect(dash).toBeInViewport({ ratio: 1 });

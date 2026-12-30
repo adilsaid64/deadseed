@@ -24,7 +24,7 @@ interface Settings {
 const TOKEN_HEADER = "X-aws-proxy-auth";
 /** A match shuts itself down once it is empty. This catches any that couldn't. */
 const IDLE_POLICY = {
-  /** A match hears from its players many times a second, so this long means nobody is there. */
+  /** Players are heard from all the time, even in the waiting room, so by then nobody is there. */
   maxIdleDurationSeconds: 5 * 60,
   /** AWS pauses it first. It never comes back, so this is only the wait until it is gone. */
   suspendedDurationSeconds: 60,

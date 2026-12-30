@@ -16,7 +16,7 @@ import { landmarkNeeds } from "./buildings/plans.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
 import { generateMap } from "./generateMap.ts";
 import { contains, tilesIn } from "./grid.ts";
-import { spawnPoint } from "./spawnPoint.ts";
+import { townSquare } from "./starts.ts";
 
 /** 1,000 maps, in blocks so that none of them takes long. */
 const BLOCKS = [0, 200, 400, 600, 800];
@@ -87,7 +87,7 @@ test("nobody ends up inside a wall, whatever they press", () => {
   const choose = (): number => Math.floor(random() * 3) - 1;
   for (let number = 0; number < 40; number++) {
     const map = generateMap(`walk-${number}`);
-    const spawn = spawnPoint(map, number % 12);
+    const spawn = townSquare(map);
     const body = {
       ...spawn,
       aim: 0,

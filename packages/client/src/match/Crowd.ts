@@ -1,5 +1,6 @@
 import { type Condition, canSee, type GameMap, type Item, type Viewer } from "@deadseed/shared";
 import type { Character } from "../art/characters/Character.ts";
+import type { Label } from "../art/characters/NameTag.ts";
 import { postureAt } from "../art/characters/posture.ts";
 import { Counter } from "./Counter.ts";
 import type { Prediction } from "./prediction.ts";
@@ -8,11 +9,13 @@ import type { Prediction } from "./prediction.ts";
 interface Being extends Viewer {
   readonly condition: Condition;
   readonly holding?: Item;
-  readonly name?: string;
 }
 
 /** Someone in view, where they are being drawn. */
 export interface Seen<T> extends Viewer {
+  readonly id: string;
+  /** How close to their middle a shot has to pass. */
+  readonly hitRadius: number;
   readonly being: T;
 }
 
@@ -22,6 +25,9 @@ interface Settings<T extends Being> {
   readonly map: GameMap;
   readonly prediction: Prediction;
   readonly newCharacter: (id: string, being: T) => Character;
+  readonly hitRadius: (being: T) => number;
+  /** What to write above them. */
+  readonly labelFor?: (id: string) => Label;
   readonly watches: readonly Watch<T>[];
 }
 
@@ -53,17 +59,17 @@ export class Crowd<T extends Being> {
    * aren't shown until they do.
    */
   draw(self: Viewer & { readonly id: string }, elapsedMs: number): Seen<T>[] {
-    const { beings, map, prediction, watches } = this.#settings;
+    const { beings, hitRadius, labelFor, map, prediction, watches } = this.#settings;
     this.#removeMissing();
     const inView: Seen<T>[] = [];
     for (const [id, being] of beings) {
       if (id === self.id) continue;
       const { character, counters } = this.#members.get(id) ?? this.#add(id, being);
       const place = prediction.other(being);
-      const seen = { ...place, being };
+      const seen = { ...place, id, hitRadius: hitRadius(being), being };
       const posture = postureAt(map, place, being.condition);
-      const { holding, name } = being;
-      character.place({ ...place, posture, holding, name }, elapsedMs);
+      const { holding } = being;
+      character.place({ ...place, posture, holding, label: labelFor?.(id) }, elapsedMs);
       const isInView = canSee(self, place, map);
       if (isInView) inView.push(seen);
       character.fade(isInView, elapsedMs);

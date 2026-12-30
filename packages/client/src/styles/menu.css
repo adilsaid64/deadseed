@@ -53,12 +53,6 @@ header p {
   width: 100%;
   min-height: 56px;
   margin-bottom: 16px;
-  background: var(--danger);
-  color: var(--on-danger);
-  font-size: 20px;
-}
-#menu .main-action:hover {
-  background: var(--danger-bright);
 }
 .row {
   display: flex;

@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 import { personAt } from "../testing.ts";
 import { horde, zombieKinds } from "../tuning.ts";
 import { generateMap } from "../world/generateMap.ts";
-import { spawnPoint } from "../world/spawnPoint.ts";
+import { townSquare } from "../world/starts.ts";
 import { Horde } from "./Horde.ts";
 
 function startHorde(map: GameMap, seed = 1, mostAlive = 60) {
@@ -36,9 +36,9 @@ function emptyMap(): GameMap {
 test("zombies arrive out of sight, up to the limit, and all reach a player who stands still", () => {
   for (let number = 0; number < 8; number++) {
     const map = generateMap(`map-${number}`);
-    const { x, y } = spawnPoint(map, 0);
+    const { x, y } = townSquare(map);
     const person = personAt(x, y);
-    person.hurt = () => {};
+    person.bite = () => {};
     const { theHorde, zombies } = startHorde(map, number);
     const known = new Set<string>();
     for (let tick = 0; tick < 30 * 90; tick++) {
@@ -94,7 +94,7 @@ test("a body lies there for a while, then goes, and another zombie takes its pla
   while (zombies.size === 0) theHorde.step(people);
   const [first] = zombies.values();
   if (!first) throw new Error("No zombie arrived");
-  for (let shot = 0; shot < 3; shot++) theHorde.living[0]?.hurt(19, 0, map);
+  for (let shot = 0; shot < 3; shot++) theHorde.living[0]?.beShot(19, 0, map);
   expect([first.condition, first.hits]).toEqual([Condition.Dead, 3]);
   const { x } = first;
   for (let tick = 0; tick < horde.ticksBodiesLast; tick++) theHorde.step(people);

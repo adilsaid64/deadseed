@@ -4,29 +4,30 @@ import {
   type GameMap,
   type Gun,
   hashText,
+  Phase,
   type PlayerInput,
   type Point,
   packTiles,
-  pickFrom,
-  traceShots,
-  tuning,
 } from "@deadseed/shared";
 import {
   BuildingState,
   FurnitureState,
   MapState,
   MatchState,
+  type MemberState,
   type PlayerState,
   type ZombieState,
 } from "@deadseed/shared/messages";
 import { Loot } from "./items/Loot.ts";
+import { Roster } from "./Roster.ts";
 import { Survivor } from "./Survivor.ts";
-import { newTally, type Tally } from "./Tally.ts";
-import { fairness, gunDamage } from "./tuning.ts";
+import { type Shootable, shoot } from "./shoot.ts";
+import type { Tally } from "./Tally.ts";
+import { fairness } from "./tuning.ts";
 import { generateMap } from "./world/generateMap.ts";
-import { safestSpawnPoint, spawnPoint } from "./world/spawnPoint.ts";
+import { SquadStarts } from "./world/starts.ts";
 import { Horde } from "./zombies/Horde.ts";
-import type { Zombie } from "./zombies/Zombie.ts";
+import { Zombie } from "./zombies/Zombie.ts";
 
 export interface MatchSettings {
   /** Stays on the server. Browsers are sent the finished map instead. */
@@ -40,8 +41,8 @@ export interface MatchSettings {
 export interface Players {
   /** What someone wants to do next, if they have said. */
   nextInput(id: string): PlayerInput | undefined;
-  /** Where a zombie was on someone's screen when they sent their latest input. */
-  whereSeenBy(id: string, zombie: ZombieState): Point;
+  /** Where someone or something was on a player's screen when they sent their latest input. */
+  whereSeenBy(id: string, target: ZombieState | PlayerState): Point;
 }
 
 /** The game itself. It knows nothing about connections, or about what each player may be sent. */
@@ -51,12 +52,18 @@ export class Match {
   readonly #players: Players;
   readonly #horde: Horde;
   readonly #loot: Loot;
+  readonly #roster: Roster;
+  /** Everyone out in the world. Nobody is until the match starts. */
   readonly #survivors = new Map<string, Survivor>();
-  #joinedSoFar = 0;
+  readonly #starts: SquadStarts;
+  #hasHadPlayers = false;
 
   constructor({ mapCode, secretSeed, mostZombies }: MatchSettings, players: Players) {
     this.#players = players;
     this.map = generateMap(mapCode);
+    this.state.phase = Phase.Waiting;
+    this.#roster = new Roster(this.state);
+    this.#starts = new SquadStarts(this.map, createRandom(hashText(`starts/${secretSeed}`)));
     const { size, artSeed, biome, tiles, buildings, furniture } = this.map;
     this.state.map = new MapState().assign({
       size,
@@ -80,29 +87,42 @@ export class Match {
   }
 
   get isEmpty(): boolean {
-    return this.#survivors.size === 0;
+    return this.#roster.isEmpty;
   }
 
-  get hasStarted(): boolean {
-    return this.#joinedSoFar > 0;
+  /** Whether anyone has ever joined. */
+  get hasHadPlayers(): boolean {
+    return this.#hasHadPlayers;
   }
 
-  join(id: string): PlayerState {
-    const place = spawnPoint(this.map, this.#joinedSoFar++);
-    const survivor = new Survivor({
-      ...place,
-      coat: this.#pickCoat(),
-      onDeath: (dead) => this.#dropBag(dead),
-    });
-    this.#survivors.set(id, survivor);
-    this.state.players.set(id, survivor.state);
-    this.state.playerCount = this.#survivors.size;
-    return survivor.state;
+  /** Before the start they wait with everyone else. After it, they go straight in. */
+  join(id: string, name: string): MemberState {
+    this.#hasHadPlayers = true;
+    const member = this.#roster.add(id, name);
+    if (this.#isPlaying) this.#enter(id);
+    return member;
   }
 
-  /** What someone has done since this was last asked for. */
-  takeTally(id: string): Tally {
-    return this.#survivors.get(id)?.takeTally() ?? newTally();
+  /** For when someone's connection drops, and when it is back. They keep their place. */
+  setAway(id: string, isAway: boolean): void {
+    this.#roster.setAway(id, isAway);
+  }
+
+  /** Squads are settled once the match starts. */
+  changeSquad(id: string, squad: number): void {
+    if (!this.#isPlaying) this.#roster.changeSquad(id, squad);
+  }
+
+  /** Only the host can, and only once. */
+  start(id: string): void {
+    if (this.#isPlaying || id !== this.state.host) return;
+    this.state.phase = Phase.Playing;
+    for (const each of this.#roster.ids) this.#enter(each);
+  }
+
+  /** What someone has done since this was last asked for. Nothing if they haven't played. */
+  takeTally(id: string): Tally | undefined {
+    return this.#survivors.get(id)?.takeTally();
   }
 
   /** What they carried stays behind, so nobody can leave with the only rifle. */
@@ -111,11 +131,12 @@ export class Match {
     if (survivor) this.#dropBag(survivor);
     this.#survivors.delete(id);
     this.state.players.delete(id);
-    this.state.playerCount = this.#survivors.size;
+    this.#roster.remove(id);
   }
 
   /** Moves the whole game forward by one tick. */
   step(): void {
+    if (!this.#isPlaying) return;
     for (const [id, survivor] of this.#survivors) this.#act(id, survivor);
     const survivors = [...this.#survivors.values()];
     this.#horde.step(survivors);
@@ -150,43 +171,56 @@ export class Match {
     this.#loot.drop(survivor.loseEverything(), survivor.state);
   }
 
-  /** Judged by where the shooter saw each zombie, so good aim counts on a slow connection. */
+  /** Bullets don't care whose side anyone is on. */
   #shoot(id: string, shooter: Survivor, gun: Gun): void {
-    const targets = this.#horde.living.map((zombie) => ({
-      ...this.#players.whereSeenBy(id, zombie.state),
-      hitRadius: tuning.zombies[zombie.state.kind].hitRadius,
-      zombie,
-    }));
-    // Several pellets hitting the same zombie count as one bigger hit.
-    const damage = new Map<Zombie, number>();
-    for (const { target } of traceShots(this.map, shooter.state, gun, targets)) {
-      if (!target) continue;
-      damage.set(target.zombie, (damage.get(target.zombie) ?? 0) + gunDamage[gun]);
+    const targets: Shootable[] = [
+      ...this.#living.filter((person) => person !== shooter),
+      ...this.#horde.living,
+    ];
+    const hit = shoot({
+      map: this.map,
+      from: shooter.state,
+      gun,
+      targets,
+      whereSeen: ({ state }) => this.#players.whereSeenBy(id, state),
+    });
+    for (const victim of hit) {
+      if (victim instanceof Zombie && !victim.isAlive) shooter.countKill();
     }
-    for (const [zombie, total] of damage) {
-      zombie.hurt(total, shooter.state.aim, this.map);
-      if (!zombie.isAlive) shooter.countKill();
-    }
+  }
+
+  get #living(): Survivor[] {
+    return [...this.#survivors.values()].filter(({ isAlive }) => isAlive);
+  }
+
+  get #isPlaying(): boolean {
+    return this.state.phase === Phase.Playing;
+  }
+
+  #enter(id: string): void {
+    const squad = this.#roster.squadOf(id);
+    const survivor = new Survivor({
+      ...this.#placeFor(squad),
+      squad,
+      onDeath: (dead) => this.#dropBag(dead),
+    });
+    this.#survivors.set(id, survivor);
+    this.state.players.set(id, survivor.state);
   }
 
   #bringBackTheDead(): void {
     for (const survivor of this.#survivors.values()) {
-      if (!survivor.canReturn) continue;
-      const living = [...this.#survivors.values()].filter(({ isAlive }) => isAlive);
-      const place = safestSpawnPoint(this.map, {
-        people: living.map(({ state }) => state),
-        dangers: this.#horde.living.map(({ state }) => state),
-      });
-      survivor.returnAt(place);
+      if (survivor.canReturn) survivor.returnAt(this.#placeFor(survivor.squad));
     }
   }
 
-  /** Picked at random, so a coat says nothing about when someone joined. */
-  #pickCoat(): number {
-    const taken = new Set([...this.state.players.values()].map(({ coat }) => coat));
-    const free = Array.from({ length: tuning.match.mostPlayers }, (_, coat) => coat).filter(
-      (coat) => !taken.has(coat),
-    );
-    return pickFrom(free, Math.random());
+  /** Away from zombies and enemies, but not from friends. */
+  #placeFor(squad: number): Point {
+    const people = this.#living;
+    const enemies = people.filter((person) => person.squad !== squad);
+    return this.#starts.placeFor(squad, {
+      people: people.map(({ state }) => state),
+      dangers: [...enemies, ...this.#horde.living].map(({ state }) => state),
+    });
   }
 }

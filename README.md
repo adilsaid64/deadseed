@@ -26,8 +26,8 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
 
 - `packages/shared`: only the rules both sides need. Browsers download this, so nothing private. No screen, network, clock or `Math.random()`
 - `packages/server`: runs a match and decides everything, in three parts
-  - `game`: the match, map, zombies and health. Knows nothing about the network. Its `tuning.ts` holds
-    the numbers browsers shouldn't see
+  - `game`: the match, squads, map, zombies and health. Knows nothing about the network. Its
+    `tuning.ts` holds the numbers browsers shouldn't see
   - `connection`: lets players in with Colyseus, gives each account one place, and sends each one
     only what they can see
   - `hosting`: starts and stops a match when AWS, or the local lobby, says so
@@ -35,8 +35,9 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
   None of this, `players` or `lobby` can reach a browser: the build fails if it does
 - `packages/players`: remembers everyone's name and stats, from one match to the next. The lobby and
   matches both use it
-- `packages/lobby`: creates matches, lets players in, and answers for their name and stats. `local` runs matches as processes on your
-  machine, and `aws` runs them in MicroVMs. Both use the same `LobbyService`
+- `packages/lobby`: creates matches, lets players in, and answers for their name and stats. `local`
+  runs matches as processes on your machine, and `aws` runs them in MicroVMs. Both use the same
+  `LobbyService`
 - `packages/client`: the browser game, made with Phaser. All art is drawn by code
 - `infra` and `sst.config.ts`: everything the game uses on AWS
 

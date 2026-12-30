@@ -4,12 +4,14 @@ import {
   slide,
   stanceAt,
   TICKS_PER_SECOND,
+  tuning,
   turnTowards,
   type ZombieKind,
 } from "@deadseed/shared";
 import { ZombieState } from "@deadseed/shared/messages";
 import { Life } from "../Life.ts";
 import type { Survivor } from "../Survivor.ts";
+import type { Shootable } from "../shoot.ts";
 import { horde, zombieKinds } from "../tuning.ts";
 import type { ChaseMap } from "./ChaseMap.ts";
 
@@ -20,7 +22,7 @@ interface Beginning extends Point {
 }
 
 /** One zombie. Browsers are only ever sent its `state`. */
-export class Zombie {
+export class Zombie implements Shootable {
   readonly state: ZombieState;
   readonly #kind: (typeof zombieKinds)[ZombieKind];
   readonly #life: Life;
@@ -32,6 +34,10 @@ export class Zombie {
     this.#kind = zombieKinds[kind];
     this.#speed = speed;
     this.#life = new Life(this.state, this.#kind.health);
+  }
+
+  get hitRadius(): number {
+    return tuning.zombies[this.state.kind].hitRadius;
   }
 
   get isAlive(): boolean {
@@ -53,11 +59,11 @@ export class Zombie {
     if (goal) this.#face(goal);
     if (canCharge && distance < horde.bitesWithin && this.#ticksUntilBite === 0) {
       this.#ticksUntilBite = this.#kind.ticksBetweenBites;
-      prey.hurt(this.#kind.biteDamage);
+      prey.bite(this.#kind.biteDamage);
     }
   }
 
-  hurt(damage: number, shotAim: number, map: GameMap): void {
+  beShot(damage: number, shotAim: number, map: GameMap): void {
     this.#life.lose(damage);
     const { pushedBackByShot } = horde;
     const [across, down] = [Math.cos(shotAim), Math.sin(shotAim)];

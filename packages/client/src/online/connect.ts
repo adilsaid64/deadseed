@@ -2,7 +2,7 @@ import { Client, type Room, ServerError } from "@colyseus/sdk";
 import type { Seat } from "@deadseed/shared/lobby";
 import { CloseReason, MatchState } from "@deadseed/shared/messages";
 import { joinLobby, LobbyProblem } from "./lobby.ts";
-import { findSelf } from "./self.ts";
+import { hasArrived } from "./self.ts";
 import { useSubprotocols } from "./subprotocols.ts";
 
 export type MatchConnection = Room<unknown, MatchState>;
@@ -57,7 +57,7 @@ function waitForSelf(room: MatchConnection): Promise<void> {
       room.onLeave.remove(fail);
     };
     const check = (): void => {
-      if (!findSelf(room)) return;
+      if (!hasArrived(room)) return;
       stop();
       resolve();
     };

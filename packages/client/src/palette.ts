@@ -21,7 +21,7 @@ export interface BiomeColours {
  */
 export const palette = {
   offMap: "#0a0f0e",
-  name: { letters: "#efe8d4", edge: "#0a0f0e" },
+  name: { friend: "#a9c653", other: "#efe8d4", edge: "#0a0f0e" },
   night: "rgba(8, 16, 30, 0.72)",
   shadow: "rgba(10, 15, 18, 0.33)",
   ripple: "rgba(222, 240, 246, 0.8)",
