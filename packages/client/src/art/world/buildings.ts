@@ -1,4 +1,13 @@
-import { type GameMap, pickFrom, pointNoise, Tile, tileAt, tuning } from "@deadseed/shared";
+import {
+  type Building,
+  BuildingKind,
+  type GameMap,
+  pickFrom,
+  pointNoise,
+  Tile,
+  tileAt,
+  tuning,
+} from "@deadseed/shared";
 import { palette } from "../../palette.ts";
 import { brighten, css, type Rgb } from "../colour.ts";
 import { Seed } from "../seeds.ts";
@@ -12,71 +21,59 @@ type FloorKind = keyof typeof palette.floors;
 export interface BuildingStyle {
   readonly wall: WallKind;
   readonly floor: FloorKind;
-  readonly rug: Rgb;
+  /** Only some kinds of building have them. */
+  readonly rug: Rgb | undefined;
   /** Some buildings are a little darker or lighter than others. */
   readonly brightness: number;
 }
 
-const WALL_KINDS = Object.keys(palette.walls) as WallKind[];
-const FLOOR_KINDS = Object.keys(palette.floors) as FloorKind[];
+interface BuildingLook {
+  readonly walls: readonly WallKind[];
+  readonly floors: readonly FloorKind[];
+  readonly hasRugs?: boolean;
+}
 
-/** The eight tiles touching a tile. */
-const AROUND = [
-  [-1, -1],
-  [0, -1],
-  [1, -1],
-  [-1, 0],
-  [1, 0],
-  [-1, 1],
-  [0, 1],
-  [1, 1],
-] as const;
+/** What each kind can be made of. Landmarks have walls nothing else uses, so you know them. */
+const LOOKS: Readonly<Record<BuildingKind, BuildingLook>> = {
+  [BuildingKind.Hospital]: { walls: ["clinic"], floors: ["lino"] },
+  [BuildingKind.Armoury]: { walls: ["steel"], floors: ["concrete"] },
+  [BuildingKind.Garage]: { walls: ["painted"], floors: ["concrete"] },
+  [BuildingKind.RadioTower]: { walls: ["panel"], floors: ["concrete", "tiles"] },
+  [BuildingKind.House]: {
+    walls: ["brick", "timber", "plaster"],
+    floors: ["planks", "tiles"],
+    hasRugs: true,
+  },
+  [BuildingKind.Shop]: { walls: ["plaster", "brick"], floors: ["tiles"] },
+  [BuildingKind.Warehouse]: { walls: ["stone"], floors: ["concrete"] },
+};
 
-/** Finds each separate building, and gives it a style. Holds one entry for each tile. */
+/** Gives each building its own style. Holds one entry for each tile. */
 export function styleBuildings(map: GameMap): (BuildingStyle | undefined)[] {
   const styles: (BuildingStyle | undefined)[] = new Array(map.tiles.length).fill(undefined);
-  map.tiles.forEach((tile, start) => {
-    if (!isBuilding(tile as Tile) || styles[start]) return;
-    const style = makeStyle(map.artSeed + Seed.Building, start);
-    const waiting = [start];
-    styles[start] = style;
-    for (const index of waiting) {
-      for (const next of buildingTilesAround(map, index)) {
-        if (styles[next]) continue;
-        styles[next] = style;
-        waiting.push(next);
-      }
+  for (const building of map.buildings) {
+    const style = makeStyle(map, building);
+    for (let y = building.y; y < building.y + building.height; y++) {
+      const row = y * map.size;
+      styles.fill(style, row + building.x, row + building.x + building.width);
     }
-  });
+  }
   return styles;
 }
 
-function buildingTilesAround(map: GameMap, index: number): number[] {
-  const x = index % map.size;
-  const y = Math.floor(index / map.size);
-  return AROUND.map(([across, down]) => [x + across, y + down] as const)
-    .filter(
-      ([nextX, nextY]) => isInside(map, nextX, nextY) && isBuilding(tileAt(map, nextX, nextY)),
-    )
-    .map(([nextX, nextY]) => nextY * map.size + nextX);
-}
-
-function isInside(map: GameMap, x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x < map.size && y < map.size;
-}
-
 export function isBuilding(tile: Tile): boolean {
-  return tile === Tile.Floor || tile === Tile.Wall;
+  return tile === Tile.Floor || tile === Tile.Wall || tile === Tile.Furniture;
 }
 
-function makeStyle(seed: number, place: number): BuildingStyle {
-  const choose = <T>(items: readonly T[], which: number): T =>
-    pickFrom(items, pointNoise(place, which, seed));
+function makeStyle({ artSeed, size }: GameMap, { kind, x, y }: Building): BuildingStyle {
+  const random = (which: number): number =>
+    pointNoise(y * size + x, which, artSeed + Seed.Building);
+  const { walls, floors, hasRugs } = LOOKS[kind];
   return {
-    wall: choose(WALL_KINDS, 1),
-    floor: choose(FLOOR_KINDS, 2),
-    rug: choose(palette.rug, 3),
-    brightness: 0.9 + pointNoise(place, 4, seed) * 0.2,
+    wall: pickFrom(walls, random(1)),
+    floor: pickFrom(floors, random(2)),
+    rug: hasRugs ? pickFrom<Rgb>(palette.rug, random(3)) : undefined,
+    brightness: 0.9 + random(4) * 0.2,
   };
 }
 
@@ -91,6 +88,8 @@ export function floorColour(style: BuildingStyle, x: number, y: number, perTile:
       const isGap = (x + plank * 7) % 13 === 0;
       return brighten(base, isGap ? 0.78 : 0.9 + pointNoise(plank, 0, 5) * 0.2);
     }
+    case "lino":
+      return brighten(base, (Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0 ? 0.93 : 1.03);
     case "concrete":
       return brighten(base, 0.96 + pointNoise(x >> 2, y >> 2, 9) * 0.08);
   }
@@ -110,7 +109,7 @@ export function paintFurnishings(
     const isOpen = [0, 1].every((down) =>
       [0, 1, 2].every((across) => tileAt(map, x + across, y + down) === Tile.Floor),
     );
-    if (roll > 0.97 && isOpen) paintRug(pen, style.rug, left + 8, top + 6);
+    if (roll > 0.95 && isOpen && style.rug) paintRug(pen, style.rug, left + 8, top + 6);
     else if (roll < 0.1) paintRubble(pen, map, style, x, y);
   });
 }
@@ -175,6 +174,21 @@ function paintFace(
     case "plaster":
       pen.fillRect(left, top + 11, tileSize, 3);
       if (wear > 0.7) pen.fillRect(left + 14, top + 3, 9, 5);
+      return;
+    case "clinic":
+      pen.fillRect(left, top + 5, tileSize, 3);
+      return;
+    case "steel":
+      for (const x of [4, 34]) {
+        for (const y of [3, 9]) pen.fillRect(left + x, top + y, 2, 2);
+      }
+      return;
+    case "painted":
+      pen.fillRect(left, top + 8, tileSize, 6);
+      return;
+    case "panel":
+      pen.fillRect(left, top + 6, tileSize, 1);
+      pen.fillRect(left + 19, top, 2, 14);
   }
 }
 

@@ -12,14 +12,16 @@ import {
   paintWalls,
   styleBuildings,
 } from "./buildings.ts";
+import { paintFurniture } from "./furniture.ts";
 import { paintGroundDetails } from "./plants.ts";
+import { paintSigns } from "./signs.ts";
 
 const { shoreWidth, tileSize } = tuning.world;
 /** The ground is made of chunky squares this wide. */
 const SQUARE = 5;
 const SQUARES_PER_TILE = tileSize / SQUARE;
 
-/** Paints the whole map's ground and walls once. A much bigger world will need painting in parts. */
+/** Paints the whole map's ground and buildings once. A much bigger world will need painting in parts. */
 export function paintGround(scene: Scene, key: string, map: GameMap): void {
   const width = map.size * tileSize;
   const texture = newCanvas(scene, key, width, width);
@@ -30,7 +32,9 @@ export function paintGround(scene: Scene, key: string, map: GameMap): void {
   pen.drawImage(paintSquares(map, colours, styles), 0, 0, width, width);
   paintGroundDetails(pen, map, colours);
   paintFurnishings(pen, map, styles);
+  paintFurniture(pen, map);
   paintWalls(pen, map, styles);
+  paintSigns(pen, map);
   texture.refresh();
 }
 
@@ -109,7 +113,8 @@ function squareColour(
       }
       case Tile.Wall:
         return palette.underWall;
-      case Tile.Floor: {
+      case Tile.Floor:
+      case Tile.Furniture: {
         const style = styles[Math.floor(tileY) * map.size + Math.floor(tileX)];
         return style ? floorColour(style, x, y, SQUARES_PER_TILE) : palette.floors.tiles;
       }

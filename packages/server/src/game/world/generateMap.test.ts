@@ -2,7 +2,6 @@ import {
   Condition,
   createRandom,
   Gun,
-  hashText,
   isBlocked,
   type PlayerInput,
   packTiles,
@@ -12,80 +11,60 @@ import {
   unpackTiles,
 } from "@deadseed/shared";
 import { expect, test } from "vitest";
-import { BIOMES } from "./biomes.ts";
+import { LANDMARKS } from "./buildings/plans.ts";
 import { blocksWalking, distancesFrom } from "./distances.ts";
 import { generateMap } from "./generateMap.ts";
+import { contains, tilesIn } from "./grid.ts";
 import { spawnPoint } from "./spawnPoint.ts";
 
-/** Fingerprints made by running the prototype's own generator in deadseed.html. */
-const PROTOTYPE_MAPS = [
-  {
-    code: "map-0",
-    name: "Ravenford",
-    biome: "Overgrown town",
-    tiles: 899221139,
-  },
-  {
-    code: "map-1",
-    name: "Coldstead",
-    biome: "Drowned marsh",
-    tiles: 2473870965,
-  },
-  {
-    code: "map-2",
-    name: "Coldhaven",
-    biome: "Dust bowl",
-    tiles: 2026340581,
-  },
-  {
-    code: "map-3",
-    name: "Ravenstead",
-    biome: "Frozen outpost",
-    tiles: 3197240700,
-  },
-  {
-    code: "map-4",
-    name: "Millwick",
-    biome: "Overgrown town",
-    tiles: 307901877,
-  },
-  {
-    code: "deadseed",
-    name: "Thorngate",
-    biome: "Dust bowl",
-    tiles: 1121383486,
-  },
-  {
-    code: "k7x2",
-    name: "Ashgate",
-    biome: "Frozen outpost",
-    tiles: 4026418863,
-  },
-  {
-    code: "hollow-4821",
-    name: "Hollowfield",
-    biome: "Overgrown town",
-    tiles: 4140424235,
-  },
-];
+/** 1,000 maps, in blocks so that none of them takes long. */
+const BLOCKS = [0, 200, 400, 600, 800];
 
-test("grows exactly the same maps as the prototype", () => {
-  for (const { code, name, biome, tiles } of PROTOTYPE_MAPS) {
-    const map = generateMap(code);
-    const biomeName = BIOMES.find(({ id }) => id === map.biome)?.name;
-    expect([map.name, biomeName, hashText(packTiles(map.tiles))]).toEqual([name, biome, tiles]);
-  }
-});
-
-test("1,000 maps can each be walked around, and come out the same twice", () => {
-  for (let number = 0; number < 1000; number++) {
+test.each(BLOCKS)("200 maps from map-%i can each be walked around", (first) => {
+  for (let number = first; number < first + 200; number++) {
     const map = generateMap(`map-${number}`);
-    expect(generateMap(`map-${number}`).tiles).toEqual(map.tiles);
-
     const distances = distancesFrom(map, [((map.size + 1) * map.size) / 2], blocksWalking);
     const open = map.tiles.reduce((n, tile) => n + (blocksWalking(tile as TileType) ? 0 : 1), 0);
     const reachable = distances.reduce((count, distance) => count + (distance >= 0 ? 1 : 0), 0);
     expect(reachable / open, `map-${number}`).toBeGreaterThanOrEqual(0.8);
+
+    const cutOff = map.tiles.findIndex((tile, at) => tile === Tile.Floor && distances[at] === -1);
+    expect(cutOff, `a floor in map-${number}`).toBe(-1);
+  }
+});
+
+test("the same code always grows the same map", () => {
+  for (let number = 0; number < 100; number++) {
+    expect(generateMap(`map-${number}`)).toEqual(generateMap(`map-${number}`));
+  }
+});
+
+test("every map has one of each landmark, with what it is for inside, and no two alike", () => {
+  const seen = new Set<string>();
+  for (let number = 0; number < 200; number++) {
+    const { buildings, furniture } = generateMap(`map-${number}`);
+    for (const { kind: landmark, needs } of LANDMARKS) {
+      const [building, another] = buildings.filter(({ kind }) => kind === landmark);
+      if (!building || another) throw new Error(`map-${number} should have one ${landmark}`);
+      const inside = furniture.filter(({ x, y }) => contains(building, x, y));
+      expect(
+        inside.map(({ kind }) => kind),
+        `map-${number}`,
+      ).toContain(needs);
+      const { x: left, y: top } = building;
+      seen.add(JSON.stringify(inside.map(({ x, y, kind }) => [landmark, kind, x - left, y - top])));
+    }
+  }
+  expect(seen.size).toBeGreaterThan(200 * LANDMARKS.length * 0.95);
+});
+
+test("furniture fills exactly the tiles it says, and nothing overlaps", () => {
+  for (let number = 0; number < 50; number++) {
+    const { tiles, size, furniture } = generateMap(`map-${number}`);
+    const taken = furniture.flatMap((piece) => [...tilesIn(piece)].map(([x, y]) => y * size + x));
+    expect(new Set(taken).size).toBe(taken.length);
+    const solid = [...tiles.keys()].filter((index) => tiles[index] === Tile.Furniture);
+    expect(taken.sort((a, b) => a - b)).toEqual(solid);
   }
 });
 

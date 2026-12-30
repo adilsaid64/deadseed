@@ -31,9 +31,9 @@ test("dashes once, then has to wait", () => {
   expect(body.x - 200).toBeCloseTo(oneDash);
 });
 
-test("stops at a wall and slides along it", () => {
+test.each([Tile.Wall, Tile.Furniture])("stops at tile %i and slides along it", (tile) => {
   const map = openField();
-  for (let y = 0; y < map.size; y++) map.tiles[y * map.size + 12] = Tile.Wall;
+  for (let y = 0; y < map.size; y++) map.tiles[y * map.size + 12] = tile;
   const body = bodyAt(440, 400);
   for (let tick = 0; tick < 60; tick++) takeTurn(body, { ...still, moveX: 1, moveY: 1 }, map);
   expect(body.x).toBeLessThan(12 * 40 - player.bodyRadius);

@@ -11,6 +11,8 @@ import {
   tuning,
 } from "@deadseed/shared";
 import {
+  BuildingState,
+  FurnitureState,
   MapState,
   MatchState,
   type PlayerState,
@@ -50,12 +52,14 @@ export class Match {
   constructor({ mapCode, secretSeed, mostZombies }: MatchSettings, players: Players) {
     this.#players = players;
     this.map = generateMap(mapCode);
-    const { size, artSeed, biome, tiles } = this.map;
+    const { size, artSeed, biome, tiles, buildings, furniture } = this.map;
     this.state.map = new MapState().assign({
       size,
       artSeed,
       biome: BIOME_IDS.indexOf(biome),
       tiles: packTiles(tiles),
+      buildings: buildings.map((building) => new BuildingState().assign(building)),
+      furniture: furniture.map((piece) => new FurnitureState().assign(piece)),
     });
     this.#horde = new Horde({
       map: this.map,
