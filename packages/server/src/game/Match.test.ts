@@ -127,3 +127,20 @@ test("someone's bag lands where they die, once", () => {
   for (let tick = 0; tick < 60; tick++) match.step();
   expect(rifles()).toBe(before + 1);
 });
+
+test("kills, deaths and time alive are counted, and handed over once", () => {
+  const match = startMatch(defend);
+  const player = match.join("one");
+  let deadZombies = 0;
+  while (deadZombies === 0) {
+    match.step();
+    deadZombies = [...match.state.zombies.values()].filter(
+      ({ condition }) => condition === Condition.Dead,
+    ).length;
+  }
+  const { kills, deaths, ticksAlive } = match.takeTally("one");
+  expect([kills, deaths]).toEqual([deadZombies, 0]);
+  expect(ticksAlive).toBeGreaterThan(30);
+  expect(match.takeTally("one")).toEqual({ kills: 0, deaths: 0, ticksAlive: 0 });
+  expect(player.condition).toBe(Condition.Up);
+});

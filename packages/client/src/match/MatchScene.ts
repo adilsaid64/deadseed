@@ -26,6 +26,7 @@ import { personOutfit } from "../art/people/personOutfit.ts";
 import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
+import { findSelf } from "../online/self.ts";
 import { Depth } from "../scene/Depth.ts";
 import { drawWorld } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
@@ -67,6 +68,7 @@ export class MatchScene extends Scene {
   readonly #bagBar = new BagBar();
   readonly #pickUpButton = new PickUpButton();
   readonly #healingBar = new HealingBar();
+  #id!: string;
   /** What the server says about you. */
   #own!: PlayerState;
   #self!: Character;
@@ -77,14 +79,16 @@ export class MatchScene extends Scene {
   create({ room, minimap }: MatchSceneData): void {
     this.#room = room;
     this.#map = readMap(room.state.map);
-    const own = room.state.players.get(room.sessionId);
-    if (!own) throw new Error("You aren't in this match");
+    const found = findSelf(room);
+    if (!found) throw new Error("You aren't in this match");
+    const { id, player: own } = found;
+    this.#id = id;
     this.#own = own;
     this.#prediction = startPrediction(room, own, this.#map);
     this.#controls = new Controls();
 
     this.#trees = drawWorld(this, this.#map);
-    this.#self = this.#newPerson(room.sessionId, own);
+    this.#self = this.#newPerson(id, own);
     this.#shots = new Counter(own.shots);
     this.#hits = new Counter(own.hits);
     this.#gunfire = new Gunfire(this, Depth.Gunfire);
@@ -137,8 +141,7 @@ export class MatchScene extends Scene {
     const body = this.#prediction.selfNow();
     const { shots, holding, condition } = body;
     this.#controls.showDash(canDash(body, this.#map));
-    const { sessionId } = this.#room;
-    const self = { ...position, aim: this.#aim, coat: this.#own.coat, id: sessionId };
+    const self = { ...position, aim: this.#aim, coat: this.#own.coat, id: this.#id };
     const posture = postureAt(this.#map, position, condition);
     this.#self.place({ ...self, posture, holding }, elapsedMs);
     this.#camera.follow(self, this.#controls.lookAhead(), elapsedMs);
@@ -148,7 +151,7 @@ export class MatchScene extends Scene {
     this.#zombiesInView = this.#zombies.draw(self, elapsedMs);
     const visible = this.#others
       .draw(self, elapsedMs)
-      .map(({ x, y, being }) => ({ x, y, coat: being.coat }));
+      .map(({ x, y, being }) => ({ x, y, coat: being.coat, name: being.name }));
     if (this.#shots.hasMoved(shots)) this.#showShot(self, holding);
     if (this.#hits.hasMoved(this.#own.hits)) {
       this.#showHurt("person", { ...self, being: this.#own }, this.#self);
@@ -160,7 +163,7 @@ export class MatchScene extends Scene {
 
     if (import.meta.env.DEV) {
       exposeToTests({
-        sessionId,
+        id: this.#id,
         self,
         own: this.#own,
         people: visible,
@@ -206,9 +209,9 @@ export class MatchScene extends Scene {
     this.#blood.spill({ x, y, aim, owner, isFatal: being.condition === Condition.Dead });
   }
 
-  #newPerson(sessionId: string, { coat }: PlayerState): Character {
-    const look = lookOf(sessionId, coat, this.#map.artSeed);
-    return new Character(this, personOutfit(sessionId, look), Depth.People);
+  #newPerson(id: string, { coat }: PlayerState): Character {
+    const look = lookOf(id, coat, this.#map.artSeed);
+    return new Character(this, personOutfit(id, look), Depth.People);
   }
 
   /** Turns at the same limited speed as the server allows, so the torch shows the truth. */

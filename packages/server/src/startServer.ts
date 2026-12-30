@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { matchMaker, Server } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { type MatchOptions, MatchRoom } from "./connection/MatchRoom.ts";
+import type { StatsSaver } from "./connection/Scorekeeper.ts";
 import { TicketCheck } from "./connection/ticket.ts";
 import { horde } from "./game/tuning.ts";
 import { createLifecycleServer } from "./hosting/lifecycle.ts";
@@ -10,6 +11,8 @@ import { readStartMessage } from "./hosting/startMessage.ts";
 interface Settings {
   readonly gamePort: number;
   readonly lifecyclePort: number;
+  /** Where to save what players do. Only called once a match starts. */
+  readonly openPlayers: () => StatsSaver;
   /** Pretend network delay, for testing. */
   readonly addedDelayMs?: number;
   /** Shuts down wherever this is running. Without it, the program just ends. */
@@ -18,7 +21,7 @@ interface Settings {
 
 /** Waits to be told to run its one match, then ends along with it. */
 export async function startServer(settings: Settings): Promise<void> {
-  const { addedDelayMs = 0, gamePort, lifecyclePort, shutDownHost } = settings;
+  const { addedDelayMs = 0, gamePort, lifecyclePort, openPlayers, shutDownHost } = settings;
   const game = new Server({ transport: new WebSocketTransport(), greet: false });
   game.define("match", MatchRoom);
   if (addedDelayMs > 0) game.simulateLatency(addedDelayMs);
@@ -26,10 +29,11 @@ export async function startServer(settings: Settings): Promise<void> {
   // Joining an existing match is the only thing anyone can ask for, and it takes a ticket.
   matchMaker.controller.exposedMethods = ["join"];
 
-  // Shutting down the host makes AWS ask for this too, and it only works once.
+  // Also saves everyone's stats. Shutting down the host makes AWS ask for this too, and it only
+  // works once.
   let closing: Promise<void> | undefined;
   const close = (): Promise<void> => {
-    closing ??= game.gracefullyShutdown();
+    closing ??= game.gracefullyShutdown(false);
     return closing;
   };
 
@@ -40,6 +44,7 @@ export async function startServer(settings: Settings): Promise<void> {
       console.error("Couldn't shut down the host", error);
     }
     await close();
+    process.exit();
   }
 
   const lifecycle = createLifecycleServer({
@@ -51,14 +56,14 @@ export async function startServer(settings: Settings): Promise<void> {
         mapCode: randomBytes(6).toString("base64url"),
         secretSeed: randomBytes(4).readUInt32LE(),
         mostZombies: horde.mostAlive,
+        players: openPlayers(),
         onOver: () => void end(matchId),
       };
       await matchMaker.createRoom("match", options);
       console.log(`Match started on port ${gamePort}`);
     },
-    async onTerminate() {
-      setImmediate(() => void close());
-    },
+    // AWS stops everything once this has been answered, so it has to finish first.
+    onTerminate: close,
   });
 
   await game.listen(gamePort);

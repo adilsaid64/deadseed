@@ -1,6 +1,7 @@
 import { ports } from "../packages/server/src/hosting/ports";
 import { functionDefaults } from "./functionDefaults";
 import { uploadMatchCode } from "./matchCode";
+import type { PlayersTable } from "./players";
 
 export type MatchServer = ReturnType<typeof createMatchServer>;
 type MatchCode = ReturnType<typeof uploadMatchCode>;
@@ -15,7 +16,7 @@ const BASE_IMAGE_VERSION = "4";
 const MEMORY_MIB = 1024;
 
 /** Everything needed to run matches. The lobby starts them. */
-export function createMatchServer() {
+export function createMatchServer(players: PlayersTable) {
   const logs = new aws.cloudwatch.LogGroup("MatchLogs", {
     name: `/${$app.name}/${$app.stage}/matches`,
     retentionInDays: 1,
@@ -25,14 +26,33 @@ export function createMatchServer() {
     ingress: connector(region, "HTTP_INGRESS"),
     egress: connector(region, "INTERNET_EGRESS"),
   };
-  const image = createImage({ code: uploadMatchCode(), logs, region, egress: connectors.egress });
+  const image = createImage({
+    code: uploadMatchCode(),
+    logs,
+    region,
+    egress: connectors.egress,
+    players,
+  });
   removeOldImagesDaily(image);
 
-  /** All a running match may do on AWS: write its logs, and shut itself down once it is over. */
-  const executionRole = createRole("MatchRole", logs, {
-    actions: ["lambda:TerminateMicrovm"],
-    resources: [image.imageArn],
-  });
+  /** All a running match may do on AWS: write its logs, add to players' stats, and shut down. */
+  const executionRole = createRole("MatchRole", logs, [
+    { actions: ["lambda:TerminateMicrovm"], resources: [image.imageArn] },
+    {
+      actions: ["dynamodb:UpdateItem"],
+      resources: [players.arn],
+      // Nothing else about a player, such as their name.
+      conditions: [
+        {
+          test: "ForAllValues:StringEquals",
+          variable: "dynamodb:Attributes",
+          values: ["id", "matches", "kills", "deaths", "secondsAlive"],
+        },
+        // Otherwise an update could ask for the rest of the item back.
+        { test: "StringEqualsIfExists", variable: "dynamodb:ReturnValues", values: ["NONE"] },
+      ],
+    },
+  ]);
   return { image, executionRole, logs, connectors };
 }
 
@@ -46,14 +66,14 @@ interface ImageSettings {
   readonly logs: aws.cloudwatch.LogGroup;
   readonly region: $util.Output<string>;
   readonly egress: $util.Output<string>;
+  readonly players: PlayersTable;
 }
 
 /** The saved copy of the running match server that every match starts from. */
-function createImage({ code, logs, region, egress }: ImageSettings) {
-  const buildRole = createRole("MatchBuildRole", logs, {
-    actions: ["s3:GetObject"],
-    resources: [$interpolate`${code.bucket.arn}/*`],
-  });
+function createImage({ code, logs, region, egress, players }: ImageSettings) {
+  const buildRole = createRole("MatchBuildRole", logs, [
+    { actions: ["s3:GetObject"], resources: [$interpolate`${code.bucket.arn}/*`] },
+  ]);
   return new awsnative.lambda.MicrovmImage("MatchImage", {
     name: `${$app.name}-${$app.stage}-match`,
     description: "Runs one Deadseed match",
@@ -65,7 +85,8 @@ function createImage({ code, logs, region, egress }: ImageSettings) {
     cpuConfigurations: [{ architecture: "ARM_64" }],
     resources: [{ minimumMemoryInMiB: MEMORY_MIB }],
     additionalOsCapabilities: [],
-    environmentVariables: [],
+    // Read by packages/server/src/aws/main.ts.
+    environmentVariables: [{ key: "PLAYERS_TABLE", value: players.name }],
     egressNetworkConnectors: [egress],
     logging: { cloudWatch: { logGroup: logs.name } },
     hooks: {
@@ -81,11 +102,11 @@ function createImage({ code, logs, region, egress }: ImageSettings) {
   });
 }
 
-/** A role for a MicroVM. It can write to the match logs, and do the one other thing it needs. */
+/** A role for a MicroVM. It can write to the match logs, and do whatever else it is allowed. */
 function createRole(
   name: string,
   logs: aws.cloudwatch.LogGroup,
-  permission: aws.types.input.iam.GetPolicyDocumentStatementArgs,
+  permissions: aws.types.input.iam.GetPolicyDocumentStatementArgs[],
 ) {
   const trust = aws.iam.getPolicyDocumentOutput({
     statements: [
@@ -97,7 +118,7 @@ function createRole(
   });
   const allowed = aws.iam.getPolicyDocumentOutput({
     statements: [
-      permission,
+      ...permissions,
       {
         actions: ["logs:CreateLogStream", "logs:PutLogEvents"],
         resources: [$interpolate`${logs.arn}:*`],

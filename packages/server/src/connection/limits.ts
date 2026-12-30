@@ -9,9 +9,10 @@ export const limits = {
    * furthest back they may claim to have been looking, however slow their connection.
    */
   furthestRewindMs: 400,
-  /** How long a dropped player's place is kept. */
-  rejoinSeconds: 20,
+  /** How long a player's place is kept once they drop out, or close or refresh the page. */
+  rejoinSeconds: 60,
   /** A match nobody has joined yet waits longer, for slow browsers. */
   neverJoinedSeconds: 120,
-  emptySeconds: 60,
+  /** Counted from when the last player's place has gone. */
+  emptySeconds: 20,
 } as const;

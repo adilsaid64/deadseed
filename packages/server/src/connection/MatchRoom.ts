@@ -2,6 +2,7 @@ import { type Client, Room, ServerError } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
 import { canSee, TICKS_PER_SECOND, tuning } from "@deadseed/shared";
 import {
+  CloseReason,
   type GroundItemState,
   InputState,
   type MatchState,
@@ -12,12 +13,16 @@ import {
 import { Match, type MatchSettings } from "../game/Match.ts";
 import { fairness } from "../game/tuning.ts";
 import { limits } from "./limits.ts";
-import type { TicketCheck } from "./ticket.ts";
+import { Scorekeeper, type StatsSaver } from "./Scorekeeper.ts";
+import { type Seat, Seats } from "./Seats.ts";
+import type { Identity, TicketCheck } from "./ticket.ts";
 
 export interface MatchOptions extends MatchSettings {
+  readonly players: StatsSaver;
   readonly onOver: () => void;
 }
 
+const { mostPlayers } = tuning.match;
 const { finestMove } = tuning.player;
 
 /** Connects players to a match, and tells each of them only what they can see. */
@@ -25,12 +30,12 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
   /** One server runs one match, so there is only ever one of these. */
   static tickets: TicketCheck | undefined;
 
-  static override async onAuth(_token: string, options: { ticket?: unknown }): Promise<boolean> {
-    if (!MatchRoom.tickets?.accept(options.ticket)) throw new ServerError(403, "No valid ticket");
-    return true;
+  static override async onAuth(_token: string, options: { ticket?: unknown }): Promise<Identity> {
+    const identity = MatchRoom.tickets?.accept(options.ticket);
+    if (!identity) throw new ServerError(403, "No valid ticket");
+    return identity;
   }
 
-  override maxClients = tuning.match.mostPlayers;
   override autoDispose = false;
   override patchRate = 1000 / TICKS_PER_SECOND;
   override maxMessagesPerSecond = limits.messagesPerSecond;
@@ -46,13 +51,17 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
   });
 
   #match!: Match;
+  #scorekeeper!: Scorekeeper;
+  readonly #seats = new Seats(mostPlayers);
   #ticksEmpty = 0;
 
-  override onCreate({ onOver, ...settings }: MatchOptions): void {
+  override onCreate({ onOver, players, ...settings }: MatchOptions): void {
+    this.#scorekeeper = new Scorekeeper(players);
     const history = this.allowRewindState({ maxRewindMs: limits.furthestRewindMs });
     this.#match = new Match(settings, {
-      nextInput: (id) => this.inputs.get(id).next(),
-      whereSeenBy: (id, zombie) => history.lastSeenBy(id).read(zombie, ["x", "y"]),
+      nextInput: (id) => this.inputs.get(this.#seats.sessionOf(id)).next(),
+      whereSeenBy: (id, zombie) =>
+        history.lastSeenBy(this.#seats.sessionOf(id)).read(zombie, ["x", "y"]),
     });
     this.state = this.#match.state;
     history.attachAll(this.state.zombies, { fields: ["x", "y"] });
@@ -63,25 +72,53 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     }, TICKS_PER_SECOND);
   }
 
-  override onJoin(client: Client): void {
-    const player = this.#match.join(client.sessionId);
+  /** Someone who was already playing carries on as they were. */
+  override onJoin(client: Client, _options: unknown, { account, name }: Identity): void {
+    const seat = this.#seats.take(account, client);
+    if (!seat) throw new ServerError(CloseReason.Full, "The match is full");
+    const player = this.state.players.get(seat.playerId) ?? this.#match.join(seat.playerId);
+    player.assign({ name, sessionId: client.sessionId });
     client.view = new StateView();
     client.view.add(player);
     client.view.add(player, OWNER_ONLY);
   }
 
   override onDrop(client: Client): void {
+    const seat = this.#seats.of(client);
+    if (!seat) return;
     // They are sent everything in their view the moment they rejoin, by when it would be out of date.
-    const own = this.state.players.get(client.sessionId);
+    const own = this.state.players.get(seat.playerId);
     for (const thing of this.#everythingHidden()) {
       if (thing !== own) client.view?.remove(thing);
     }
     // This fails when the time runs out, or the match is closing. Colyseus then calls onLeave.
-    this.allowReconnection(client, limits.rejoinSeconds).catch(() => {});
+    const reconnection = this.allowReconnection(client, limits.rejoinSeconds);
+    reconnection.catch(() => {});
+    this.#seats.hold(client, () => reconnection.reject(new Error("They came back another way")));
+    void this.#saveStats(seat);
   }
 
-  override onLeave(client: Client): void {
-    this.#match.leave(client.sessionId);
+  override onReconnect(client: Client): void {
+    this.#seats.resume(client);
+  }
+
+  override async onLeave(client: Client): Promise<void> {
+    const seat = this.#seats.of(client);
+    if (!seat) return;
+    const saving = this.#saveStats(seat);
+    this.#match.leave(seat.playerId);
+    this.#seats.free(seat);
+    await saving;
+  }
+
+  /** Closing waits for this, so nobody's stats are lost when AWS shuts the match down. */
+  override async onDispose(): Promise<void> {
+    for (const seat of this.#seats.all()) void this.#saveStats(seat);
+    await this.#scorekeeper.finish();
+  }
+
+  #saveStats({ account, playerId }: Seat): Promise<void> {
+    return this.#scorekeeper.save(account, this.#match.takeTally(playerId));
   }
 
   /**
@@ -90,7 +127,8 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
    */
   override onBeforePatch(): void {
     for (const client of this.clients) {
-      const viewer = this.state.players.get(client.sessionId);
+      const seat = this.#seats.of(client);
+      const viewer = seat && this.state.players.get(seat.playerId);
       if (viewer && client.view) this.#showWhatIsVisible(viewer, client.view);
     }
   }

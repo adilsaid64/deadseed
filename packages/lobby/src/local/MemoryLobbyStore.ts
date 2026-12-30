@@ -10,7 +10,7 @@ export class MemoryLobbyStore implements LobbyStore {
 
   async add(lobby: Lobby): Promise<AddResult> {
     if (this.#lobbies.has(lobby.code)) return { status: "code-taken" };
-    const own = lobby.owner && [...this.#lobbies.values()].find((l) => l.owner === lobby.owner);
+    const own = [...this.#lobbies.values()].find((l) => l.owner === lobby.owner);
     if (own) return { status: "has-one", code: own.code };
     if (this.#lobbies.size >= this.#mostLobbies) return { status: "busy" };
     this.#lobbies.set(lobby.code, lobby);

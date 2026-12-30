@@ -8,8 +8,7 @@ export default $config({
     return {
       name: "deadseed",
       home: "aws",
-      // Lobbies only matter for as long as their match, so nothing here is worth keeping. Players'
-      // accounts are, in production.
+      // In production, players' accounts, names and stats are worth keeping.
       removal: isProduction ? "retain" : "remove",
       protect: isProduction,
       providers: {
@@ -22,6 +21,7 @@ export default $config({
   async run() {
     const { limits } = await import("./infra/limits");
     const { createBudgetAlert } = await import("./infra/budget");
+    const { createPlayersTable } = await import("./infra/players");
     const { createMatchServer } = await import("./infra/matchServer");
     const { createSignIn } = await import("./infra/signIn");
     const { createLobby } = await import("./infra/lobby");
@@ -30,8 +30,9 @@ export default $config({
     // One web address for the game and its lobby, so browsers treat them as the same place.
     const router = new sst.aws.Router("Router");
     const signIn = createSignIn(router);
-    const matchServer = createMatchServer();
-    createLobby({ router, signIn, matchServer, limits });
+    const players = createPlayersTable();
+    const matchServer = createMatchServer(players);
+    createLobby({ router, signIn, matchServer, players, limits });
     createSite({ router, signIn });
     createBudgetAlert(limits);
 

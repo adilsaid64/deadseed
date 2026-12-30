@@ -6,7 +6,7 @@ const keepServerCodePrivate: Plugin = {
   generateBundle(_options, bundle) {
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk") continue;
-      const leaked = chunk.moduleIds.find((id) => /\/packages\/(server|lobby)\//.test(id));
+      const leaked = chunk.moduleIds.find((id) => /\/packages\/(server|lobby|players)\//.test(id));
       if (leaked) this.error(`Browsers must never be sent ${leaked}`);
     }
   },

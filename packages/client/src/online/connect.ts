@@ -1,7 +1,8 @@
 import { Client, type Room, ServerError } from "@colyseus/sdk";
 import type { Seat } from "@deadseed/shared/lobby";
-import { MatchState } from "@deadseed/shared/messages";
-import { joinLobby } from "./lobby.ts";
+import { CloseReason, MatchState } from "@deadseed/shared/messages";
+import { joinLobby, LobbyProblem } from "./lobby.ts";
+import { findSelf } from "./self.ts";
 import { useSubprotocols } from "./subprotocols.ts";
 
 export type MatchConnection = Room<unknown, MatchState>;
@@ -33,6 +34,9 @@ async function takeSeat(address: string, seat: Seat): Promise<MatchConnection> {
     try {
       return await new Client(address).consumeSeatReservation<MatchState>(seat, MatchState);
     } catch (error) {
+      if (error instanceof ServerError && error.code === CloseReason.Full) {
+        throw new LobbyProblem("That match is full.");
+      }
       if (wasRefused(error) || Date.now() > giveUpAt) throw error;
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
@@ -53,7 +57,7 @@ function waitForSelf(room: MatchConnection): Promise<void> {
       room.onLeave.remove(fail);
     };
     const check = (): void => {
-      if (!room.state.players?.has(room.sessionId)) return;
+      if (!findSelf(room)) return;
       stop();
       resolve();
     };

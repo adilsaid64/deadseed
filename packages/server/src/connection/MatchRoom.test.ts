@@ -17,7 +17,9 @@ import {
   tuning,
   ZombieKind,
 } from "@deadseed/shared";
+import type { PlayerStats } from "@deadseed/shared/lobby";
 import {
+  CloseReason,
   GroundItemState,
   InputState,
   type MatchState,
@@ -29,6 +31,7 @@ import { fairness } from "../game/tuning.ts";
 import { generateMap } from "../game/world/generateMap.ts";
 import { type MatchOptions, MatchRoom } from "./MatchRoom.ts";
 import { frames } from "./recordFrames.ts";
+import type { StatsSaver } from "./Scorekeeper.ts";
 import { signTicket, TicketCheck } from "./ticket.ts";
 
 const SECRET = "a secret only the lobby and the match know";
@@ -51,27 +54,43 @@ afterAll(() => server.gracefullyShutdown(false));
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+const ticketFor = (account: string, name = "Someone"): string =>
+  signTicket(SECRET, { account, name });
+
+let strangers = 0;
+const saved: { account: string; gained: PlayerStats }[] = [];
+const players: StatsSaver = {
+  addStats: async (account, gained) => void saved.push({ account, gained }),
+};
+
 interface Match {
   readonly room: MatchRoom;
   readonly map: GameMap;
   join(ticket?: string): Promise<ClientRoom<unknown, MatchState>>;
+  joinAs(account: string, name?: string): Promise<ClientRoom<unknown, MatchState>>;
+  /** Which player someone is. Their own browser is told too. */
+  idOf(client: ClientRoom<unknown, MatchState>): string;
   player(client: ClientRoom<unknown, MatchState>): PlayerState;
 }
 
 async function startMatch(mapCode: string, mostZombies = 0): Promise<Match> {
-  const options: MatchOptions = { mapCode, secretSeed: 1, mostZombies, onOver: () => {} };
+  const options: MatchOptions = { mapCode, secretSeed: 1, mostZombies, players, onOver: () => {} };
   const { roomId } = await matchMaker.createRoom("match", options);
   const room = matchMaker.getLocalRoomById(roomId) as unknown as MatchRoom;
+  const entryOf = ({ sessionId }: ClientRoom<unknown, MatchState>): [string, PlayerState] => {
+    const entry = [...room.state.players].find(([, player]) => player.sessionId === sessionId);
+    if (!entry) throw new Error("That player isn't in the match");
+    return entry;
+  };
+  const join: Match["join"] = (ticket = ticketFor(`someone-${strangers++}`)) =>
+    new Client(`http://localhost:${PORT}`).joinById(roomId, { ticket });
   return {
     room,
     map: generateMap(mapCode),
-    join: (ticket = signTicket(SECRET)) =>
-      new Client(`http://localhost:${PORT}`).joinById(roomId, { ticket }),
-    player(client) {
-      const player = room.state.players.get(client.sessionId);
-      if (!player) throw new Error("That player isn't in the match");
-      return player;
-    },
+    join,
+    joinAs: (account, name) => join(ticketFor(account, name)),
+    player: (client) => entryOf(client)[1],
+    idOf: (client) => entryOf(client)[0],
   };
 }
 
@@ -92,6 +111,7 @@ test("a hidden player never appears in the messages sent to someone else's brows
   const [watcher, other] = [await match.join(), await match.join()];
   await wait(100);
   const [viewer, target] = [match.player(watcher), match.player(other)];
+  const otherId = match.idOf(other);
   const random = createRandom(7);
   let hidden = 0;
   let hiddenByWallOnly = 0;
@@ -120,13 +140,11 @@ test("a hidden player never appears in the messages sent to someone else's brows
     const received = framesFor(watcher, since);
     const wasSent = received.some(
       (bytes) =>
-        bytes.includes(asBytes(to.x)) ||
-        bytes.includes(asBytes(to.y)) ||
-        bytes.includes(other.sessionId),
+        bytes.includes(asBytes(to.x)) || bytes.includes(asBytes(to.y)) || bytes.includes(otherId),
     );
     const isVisible = canSee({ ...from, aim }, to, match.map, fairness.earlySend);
     expect(wasSent, `scene ${scene}`).toBe(isVisible);
-    expect(watcher.state.players.has(other.sessionId), `scene ${scene}`).toBe(isVisible);
+    expect(watcher.state.players.has(match.idOf(other)), `scene ${scene}`).toBe(isVisible);
 
     if (isVisible) shown++;
     else {
@@ -182,13 +200,13 @@ test("a hidden player leaving isn't announced, apart from the number of players"
   const match = await startMatch("map-3");
   const [watcher, other] = [await match.join(), await match.join()];
   await wait(100);
-  expect(watcher.state.players.has(other.sessionId)).toBe(false);
-  const { sessionId } = other;
+  expect(watcher.state.players.has(match.idOf(other))).toBe(false);
+  const [watcherId, otherId] = [match.idOf(watcher), match.idOf(other)];
   await other.leave();
   await wait(150);
   expect(watcher.state.playerCount).toBe(1);
-  expect(framesFor(watcher, 0).some((bytes) => bytes.includes(watcher.sessionId))).toBe(true);
-  expect(framesFor(watcher, 0).some((bytes) => bytes.includes(sessionId))).toBe(false);
+  expect(framesFor(watcher, 0).some((bytes) => bytes.includes(watcherId))).toBe(true);
+  expect(framesFor(watcher, 0).some((bytes) => bytes.includes(otherId))).toBe(false);
 });
 
 test("nobody is told another player's dash is ready", async () => {
@@ -197,10 +215,10 @@ test("nobody is told another player's dash is ready", async () => {
   await wait(100);
   match.player(watcher).aim = Math.PI;
   await wait(100);
-  const seen = watcher.state.players.get(other.sessionId);
+  const seen = watcher.state.players.get(match.idOf(other));
   expect(seen?.x).toBe(match.player(other).x);
   expect(seen?.dashCooldownTicks).toBeUndefined();
-  expect(watcher.state.players.get(watcher.sessionId)?.dashCooldownTicks).toBe(0);
+  expect(watcher.state.players.get(match.idOf(watcher))?.dashCooldownTicks).toBe(0);
 });
 
 test("flooding or faking inputs never makes a player faster", async () => {
@@ -254,12 +272,13 @@ test("sending far too many messages gets a player cut off", async () => {
 
 test("tickets are needed, work once, and can't be forged", async () => {
   const match = await startMatch("map-3");
-  const ticket = signTicket(SECRET);
+  const ann = { account: "ann", name: "Ann" };
+  const ticket = signTicket(SECRET, ann);
   await match.join(ticket);
   await expect(match.join(ticket)).rejects.toThrow("No valid ticket");
   await expect(match.join("")).rejects.toThrow("No valid ticket");
-  await expect(match.join(signTicket("some other secret"))).rejects.toThrow("No valid ticket");
-  await expect(match.join(signTicket(SECRET, Date.now() - 60_000))).rejects.toThrow("ticket");
+  await expect(match.join(signTicket("some other secret", ann))).rejects.toThrow("No valid ticket");
+  await expect(match.join(signTicket(SECRET, ann, Date.now() - 60_000))).rejects.toThrow("ticket");
 });
 
 test("a dropped player gets the same place back", async () => {
@@ -275,7 +294,7 @@ test("a dropped player gets the same place back", async () => {
   await wait(100);
   expect(match.room.state.playerCount).toBe(1);
   expect(match.player(client).x).toBe(x);
-  expect(client.state.players.get(client.sessionId)?.x).toBe(x);
+  expect(client.state.players.get(match.idOf(client))?.x).toBe(x);
 }, 10_000);
 
 test("rejoining doesn't reveal where someone went in the meantime", async () => {
@@ -286,7 +305,7 @@ test("rejoining doesn't reveal where someone went in the meantime", async () => 
   const target = match.player(other);
   match.player(watcher).aim = Math.PI;
   await wait(100);
-  expect(watcher.state.players.has(other.sessionId)).toBe(true);
+  expect(watcher.state.players.has(match.idOf(other))).toBe(true);
 
   const rejoined = new Promise<void>((resolve) => watcher.onReconnect(() => resolve()));
   match.room.clients.find(({ sessionId }) => sessionId === watcher.sessionId)?.leave(4010);
@@ -299,7 +318,7 @@ test("rejoining doesn't reveal where someone went in the meantime", async () => 
   const received = framesFor(watcher, since);
   expect(received.some((bytes) => bytes.includes(asBytes(match.player(watcher).x)))).toBe(true);
   expect(received.some((bytes) => bytes.includes(asBytes(target.x)))).toBe(false);
-  expect(watcher.state.players.has(other.sessionId)).toBe(false);
+  expect(watcher.state.players.has(match.idOf(other))).toBe(false);
 }, 10_000);
 
 function asSmallBytes(value: number): Buffer {
@@ -417,9 +436,9 @@ test("only you are told your health", async () => {
   await wait(100);
   match.player(watcher).aim = Math.PI;
   await wait(100);
-  expect(watcher.state.players.get(watcher.sessionId)?.health).toBe(100);
-  expect(watcher.state.players.get(other.sessionId)?.condition).toBe(Condition.Up);
-  expect(watcher.state.players.get(other.sessionId)?.health).toBeUndefined();
+  expect(watcher.state.players.get(match.idOf(watcher))?.health).toBe(100);
+  expect(watcher.state.players.get(match.idOf(other))?.condition).toBe(Condition.Up);
+  expect(watcher.state.players.get(match.idOf(other))?.health).toBeUndefined();
 });
 
 test("a hidden item never appears in the messages sent to a browser", async () => {
@@ -457,11 +476,132 @@ test("only you are told what is in your bag, and others only what you are holdin
   target.ammoGained = 40;
   match.player(watcher).aim = Math.PI;
   await wait(150);
-  const seen = watcher.state.players.get(other.sessionId);
+  const seen = watcher.state.players.get(match.idOf(other));
   expect(seen?.holding).toBe(Item.Pistol);
   expect(seen?.bag?.length ?? 0).toBe(0);
   expect(seen?.ammoGained).toBeUndefined();
-  const own = other.state.players.get(other.sessionId);
+  const own = other.state.players.get(match.idOf(other));
   expect([...(own?.bag ?? [])].slice(0, 2)).toEqual([Item.Pistol, Item.Medkit]);
   expect(own?.ammoGained).toBe(40);
 });
+
+/** Waits to be told why the match closed a connection. */
+const closed = (client: ClientRoom): Promise<number> =>
+  new Promise((resolve) => client.onLeave((code) => resolve(code)));
+
+test("joining again takes over the same player, and closes the old connection", async () => {
+  const match = await startMatch("map-3");
+  const [first, watcher] = [await match.joinAs("ann"), await match.join()];
+  await wait(100);
+  const id = match.idOf(first);
+  const player = match.player(first);
+  player.bag[1] = Item.Rifle;
+  const { x, y, coat } = player;
+  const reason = closed(first);
+
+  const second = await match.joinAs("ann");
+  expect(await reason).toBe(CloseReason.PlayingElsewhere);
+  await wait(100);
+  expect(match.idOf(second)).toBe(id);
+  expect(match.room.state.playerCount).toBe(2);
+  const own = second.state.players.get(id);
+  expect(own).toMatchObject({ x, y, coat, health: 100, sessionId: second.sessionId });
+  expect([...(own?.bag ?? [])].slice(0, 2)).toEqual([Item.Pistol, Item.Rifle]);
+
+  const sender = second.input({ type: InputState });
+  sender.data.moveX = 1;
+  for (let sent = 0; sent < 20; sent++) {
+    sender.send();
+    await wait(TICK_MS);
+  }
+  expect(Math.abs(match.player(second).x - x)).toBeGreaterThan(20);
+  // Neither the account nor either connection is any of the others' business.
+  const mentions = (text: string): boolean =>
+    framesFor(watcher, 0).some((bytes) => bytes.includes(text));
+  for (const secret of ["ann", first.sessionId, second.sessionId]) {
+    expect(mentions(secret)).toBe(false);
+  }
+}, 10_000);
+
+test("someone who refreshed the page carries on, but not someone who left for good", async () => {
+  const match = await startMatch("map-3");
+  const first = await match.joinAs("ann");
+  first.reconnection.enabled = false;
+  await wait(100);
+  const id = match.idOf(first);
+  match.player(first).bag[1] = Item.Medkit;
+  match.room.clients[0]?.leave(1001);
+  await wait(100);
+  expect(match.room.clients.length).toBe(0);
+  expect(match.room.state.playerCount).toBe(1);
+
+  const second = await match.joinAs("ann");
+  await wait(150);
+  expect(match.idOf(second)).toBe(id);
+  expect(second.state.players.get(id)?.bag[1]).toBe(Item.Medkit);
+  expect(match.room.state.playerCount).toBe(1);
+
+  await second.leave();
+  await wait(100);
+  expect(match.room.state.playerCount).toBe(0);
+  const third = await match.joinAs("ann");
+  await wait(100);
+  expect(match.idOf(third)).not.toBe(id);
+}, 10_000);
+
+test("a full match turns strangers away, but still lets its own players back in", async () => {
+  const match = await startMatch("map-3");
+  const accounts = Array.from({ length: tuning.match.mostPlayers }, (_, index) => `full-${index}`);
+  await Promise.all(accounts.map((account) => match.joinAs(account)));
+  await expect(match.joinAs("a-stranger")).rejects.toMatchObject({ code: CloseReason.Full });
+  await match.joinAs("full-3");
+  await wait(100);
+  expect(match.room.state.playerCount).toBe(tuning.match.mostPlayers);
+}, 10_000);
+
+test("a new name is only sent to others once they see you", async () => {
+  const match = await startMatch("map-3");
+  const [watcher, first] = [await match.join(), await match.joinAs("named", "Zelda")];
+  await wait(100);
+  const id = match.idOf(first);
+  const [viewer, target] = [match.player(watcher), match.player(first)];
+  const { x, y } = viewer;
+  target.assign({ x: x + 220, y });
+  viewer.aim = 0;
+  await wait(100);
+  expect(watcher.state.players.get(id)?.name).toBe("Zelda");
+
+  viewer.aim = Math.PI;
+  await wait(100);
+  expect(watcher.state.players.has(id)).toBe(false);
+  await match.joinAs("named", "Link");
+  await wait(100);
+  expect(framesFor(watcher, 0).some((bytes) => bytes.includes("Link"))).toBe(false);
+  viewer.aim = 0;
+  await wait(100);
+  expect(watcher.state.players.get(id)?.name).toBe("Link");
+}, 10_000);
+
+test("stats are saved when someone drops out, leaves or the match is shut down", async () => {
+  const match = await startMatch("map-3");
+  const [client, leaver] = [await match.joinAs("saver"), await match.joinAs("leaver")];
+  client.reconnection.minUptime = 0;
+  const gainsOf = (name: string): PlayerStats[] =>
+    saved.filter(({ account }) => account === name).map(({ gained }) => gained);
+  await wait(1100);
+  const rejoined = new Promise<void>((resolve) => client.onReconnect(() => resolve()));
+  match.room.clients.find(({ sessionId }) => sessionId === client.sessionId)?.leave(4010);
+  await rejoined;
+  const oneSecond = { matches: 1, kills: 0, deaths: 0, secondsAlive: 1 };
+  expect(gainsOf("saver")).toEqual([oneSecond]);
+  await leaver.leave();
+  await wait(100);
+  expect(gainsOf("leaver")).toEqual([oneSecond]);
+
+  await wait(1000);
+  client.reconnection.enabled = false;
+  await match.room.disconnect();
+  // However often it is saved, it is still one match.
+  expect(gainsOf("saver")).toEqual([oneSecond, { ...oneSecond, matches: 0 }]);
+  expect(gainsOf("leaver")).toHaveLength(1);
+}, 10_000);

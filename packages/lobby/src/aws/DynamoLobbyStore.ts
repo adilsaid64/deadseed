@@ -47,16 +47,15 @@ export class DynamoLobbyStore implements LobbyStore {
   }
 
   async add(lobby: Lobby): Promise<AddResult> {
-    if (!lobby.owner) throw new Error("A lobby on AWS needs an owner");
     for (let place = 1; place <= this.#settings.mostLobbies; place++) {
-      const result = await this.#addAt(place, lobby, lobby.owner);
+      const result = await this.#addAt(place, lobby);
       if (result !== "place-taken") return result;
     }
     return { status: "busy" };
   }
 
-  async #addAt(place: number, lobby: Lobby, owner: string): Promise<AddResult | "place-taken"> {
-    const claims = this.#claimsOn(place, lobby, owner);
+  async #addAt(place: number, lobby: Lobby): Promise<AddResult | "place-taken"> {
+    const claims = this.#claimsOn(place, lobby);
     for (let attempt = 1; attempt <= TRIES; attempt++) {
       const reasons = await this.#saveAll(claims);
       if (!reasons) return { status: "added" };
@@ -69,9 +68,9 @@ export class DynamoLobbyStore implements LobbyStore {
   }
 
   /** In the order that `refusalFrom` reads the answers. */
-  #claimsOn(place: number, lobby: Lobby, owner: string): Changes {
+  #claimsOn(place: number, lobby: Lobby): Changes {
     const { lifeSeconds, table } = this.#settings;
-    const { code } = lobby;
+    const { code, owner } = lobby;
     const now = secondsNow();
     const putIfFree = (id: string, item: object) => ({
       Put: {
@@ -139,7 +138,7 @@ export class DynamoLobbyStore implements LobbyStore {
   async remove(code: string): Promise<void> {
     const { table } = this.#settings;
     const lobby = await this.#findSaved(code);
-    if (!lobby?.owner) return;
+    if (!lobby) return;
     const ids = [lobbyId(code), ownerId(lobby.owner), placeId(lobby.place)];
     // Refused if someone else has just removed it, as its place may already belong to a new lobby.
     await this.#saveAll(

@@ -2,9 +2,9 @@ import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
 
 /** What the game shows the tests. See `exposeToTests`. */
 export interface Debug {
-  sessionId: string;
+  id: string;
   self: { x: number; y: number; aim: number; coat: number };
-  visible: { x: number; y: number; coat: number }[];
+  visible: { x: number; y: number; coat: number; name: string }[];
   zombies: { x: number; y: number; isDead: boolean; hits: number }[];
   bloodDrops: number;
   items: { item: number; count: number; x: number; y: number }[];

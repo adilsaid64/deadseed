@@ -9,6 +9,9 @@ import type {
   ZombieKind,
 } from "./kinds.ts";
 
+/** Why a match closed someone's connection, or never let them in. */
+export const CloseReason = { Full: 4100, PlayingElsewhere: 4101 } as const;
+
 /** Marks fields that only the player they belong to is sent. */
 export const OWNER_ONLY = 1;
 
@@ -41,6 +44,7 @@ export const PlayerState = schema(
     x: t.float64(),
     y: t.float64(),
     aim: t.float64(),
+    name: t.string(),
     /** Which coat they wear, from 0. No two people in a match share one. */
     coat: t.uint8(),
     condition: oneOf<Condition>(),
@@ -50,6 +54,8 @@ export const PlayerState = schema(
     shots: t.uint8(),
     /** A count, so browsers know when to show them being hurt. */
     hits: t.uint8(),
+    /** The connection they are playing through. It is how a browser knows which player is its own. */
+    sessionId: t.string().view(OWNER_ONLY),
     health: t.uint8().view(OWNER_ONLY),
     headingX: t.float64().view(OWNER_ONLY),
     headingY: t.float64().view(OWNER_ONLY),

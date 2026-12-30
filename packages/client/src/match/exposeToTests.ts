@@ -5,10 +5,10 @@ import type { Seen } from "./Crowd.ts";
 import type { Prediction } from "./prediction.ts";
 
 interface Inside {
-  readonly sessionId: string;
+  readonly id: string;
   readonly self: Marker;
   readonly own: PlayerState;
-  readonly people: readonly Marker[];
+  readonly people: readonly (Marker & { readonly name: string })[];
   readonly zombies: readonly Seen<ZombieState>[];
   readonly items: readonly GroundItemState[];
   /** How many are flying through the air. */

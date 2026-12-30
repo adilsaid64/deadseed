@@ -8,10 +8,29 @@ test("the menu fits a phone held either way", async ({ browser }) => {
   ]) {
     const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
     const page = await context.newPage();
+    await page.route("**/api/player", (route) =>
+      route.fulfill({
+        json: {
+          name: "Wwwwwwwwwwwwwwww",
+          stats: { matches: 140, kills: 35_200, deaths: 1290, secondsAlive: 442_100 },
+        },
+      }),
+    );
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Deadseed" })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Join" })).toBeInViewport({ ratio: 1 });
     await expect(page.getByText("Dash button")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#stats")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#stats div").last()).toBeInViewport({ ratio: 1 });
+    const nameButton = page.getByRole("button", { name: "Name: " });
+    // Only there on AWS, where it needs room too.
+    await page.locator("#sign-out").evaluate((button) => button.removeAttribute("hidden"));
+    await expect(page.locator("#sign-out")).toBeInViewport({ ratio: 1 });
+    await expect(nameButton).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/menu-${viewport.width}.png` });
+    await nameButton.tap();
+    await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/name-${viewport.width}.png` });
     await context.close();
   }
 });

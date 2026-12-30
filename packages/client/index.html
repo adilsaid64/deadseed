@@ -38,6 +38,12 @@
           </div>
         </form>
         <p id="message" role="status"></p>
+        <dl id="stats" aria-label="Your stats" hidden>
+          <div><dt>Matches</dt><dd id="stat-matches"></dd></div>
+          <div><dt>Kills</dt><dd id="stat-kills"></dd></div>
+          <div><dt>Deaths</dt><dd id="stat-deaths"></dd></div>
+          <div><dt>Time alive</dt><dd id="stat-alive"></dd></div>
+        </dl>
       </div>
       <dl class="controls for-keyboard">
         <div><dt>WASD</dt><dd>move</dd></div>
@@ -54,8 +60,23 @@
         <div><dt>Dash button</dt><dd>dash</dd></div>
         <div><dt>Bag</dt><dd>tap to choose, hold to drop</dd></div>
       </dl>
-      <button id="sign-out" type="button" hidden>Sign out</button>
+      <div id="corner">
+        <button id="name" type="button" hidden></button>
+        <button id="sign-out" type="button" hidden>Sign out</button>
+      </div>
     </main>
+
+    <dialog id="name-dialog" aria-labelledby="name-label">
+      <form id="name-form">
+        <label id="name-label" for="name-box">What should other players call you?</label>
+        <input id="name-box" required autocomplete="off" spellcheck="false" />
+        <p id="name-problem" role="alert"></p>
+        <div class="row">
+          <button type="submit">Save</button>
+          <button id="name-cancel" type="button">Not now</button>
+        </div>
+      </form>
+    </dialog>
 
     <div id="hud" hidden>
       <div id="low-health"><div></div></div>

@@ -9,10 +9,13 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1196.0",
     "@aws-sdk/client-lambda-microvms": "3.1196.0",
+    "@aws-sdk/lib-dynamodb": "3.1196.0",
     "@colyseus/core": "0.18.31",
     "@colyseus/schema": "5.0.53",
     "@colyseus/ws-transport": "^0.18.6",
+    "@deadseed/players": "workspace:*",
     "@deadseed/shared": "workspace:*",
     "tsx": "4.23.16"
   },

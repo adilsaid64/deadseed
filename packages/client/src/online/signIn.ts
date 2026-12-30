@@ -1,3 +1,4 @@
+import { LOCAL_PLAYER_HEADER } from "@deadseed/shared/lobby";
 import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 
 /** Who can play. There is no signing in on your own machine, only on AWS. */
@@ -34,8 +35,17 @@ function notNeeded(): SignIn {
     start: async () => {},
     end: async () => {},
     forget: async () => {},
-    headers: async () => ({}),
+    headers: async () => ({ [LOCAL_PLAYER_HEADER]: localPlayer() }),
   };
+}
+
+/** Made up for each tab, so two of them are two players. Refreshing one doesn't change it. */
+function localPlayer(): string {
+  const saved = sessionStorage.getItem(LOCAL_PLAYER_HEADER);
+  if (saved) return saved;
+  const made = crypto.randomUUID();
+  sessionStorage.setItem(LOCAL_PLAYER_HEADER, made);
+  return made;
 }
 
 function withCognito(issuer: string, client: string, page: string): SignIn {

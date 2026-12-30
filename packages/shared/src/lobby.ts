@@ -6,6 +6,43 @@ export type CreateReply =
   /** Each player can have one match running. This is the code of theirs. */
   | { readonly status: "has-one"; readonly code: string };
 
+/** What someone has done in every match they have played, added together. */
+export interface PlayerStats {
+  readonly matches: number;
+  readonly kills: number;
+  readonly deaths: number;
+  readonly secondsAlive: number;
+}
+
+/** What the game knows about someone, for them alone. */
+export interface PlayerProfile {
+  /** Missing until they pick one. */
+  readonly name?: string;
+  readonly stats: PlayerStats;
+}
+
+export type RenameReply =
+  { readonly status: "saved"; readonly name: string } | { readonly status: "not-allowed" };
+
+/** What others see until someone picks a name. */
+export const UNNAMED = "Survivor";
+export const NAME_LENGTH = { least: 2, most: 16 } as const;
+
+/** Tidies a name someone typed. Nothing if it can't be used. */
+export function readName(typed: unknown): string | undefined {
+  if (typeof typed !== "string") return undefined;
+  const name = typed.normalize("NFC").trim().replace(/\s+/g, " ");
+  const { least, most } = NAME_LENGTH;
+  if (name.length < least || name.length > most) return undefined;
+  return /^[\p{L}\p{M}\p{N} _'-]+$/u.test(name) ? name : undefined;
+}
+
+/**
+ * Who is asking, when playing on your own machine, where there is no signing in. Ignored on AWS,
+ * which only believes Cognito.
+ */
+export const LOCAL_PLAYER_HEADER = "x-local-player";
+
 export type JoinReply =
   /** The match is still starting. Ask again shortly. */
   | { readonly status: "starting" }
@@ -17,8 +54,7 @@ export type JoinReply =
       readonly protocols: readonly string[];
       readonly seat: Seat;
     }
-  | { readonly status: "not-found" }
-  | { readonly status: "full" };
+  | { readonly status: "not-found" };
 
 /** A place held in a match for one player, as Colyseus describes it. */
 export interface Seat {

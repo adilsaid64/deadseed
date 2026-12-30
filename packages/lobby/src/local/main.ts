@@ -1,3 +1,4 @@
+import { FilePlayerStore } from "@deadseed/players/file";
 import { LobbyService } from "../LobbyService.ts";
 import { LocalMatchHost } from "./LocalMatchHost.ts";
 import { MemoryLobbyStore } from "./MemoryLobbyStore.ts";
@@ -8,7 +9,9 @@ const host = new LocalMatchHost();
 const store = new MemoryLobbyStore(Number(process.env.MOST_MATCHES ?? 6));
 const lobby = new LobbyService({ host, store });
 
-serve(lobby).listen(port, () => console.log(`Lobby ready on port ${port}`));
+serve({ lobby, players: new FilePlayerStore() }).listen(port, () =>
+  console.log(`Lobby ready on port ${port}`),
+);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
