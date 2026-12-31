@@ -24,15 +24,18 @@ import { Depth } from "../scene/Depth.ts";
 import { drawWorld } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
 import { BaseNews } from "./BaseNews.ts";
+import { baseAround, middleOfBase } from "./baseAreas.ts";
 import { CaptureBar } from "./CaptureBar.ts";
 import { Crowd, type Seen } from "./Crowd.ts";
 import { Controls } from "./controls/Controls.ts";
 import { Zoom } from "./controls/Zoom.ts";
+import { type Danger, Dangers } from "./Dangers.ts";
 import { Doors } from "./Doors.ts";
 import { exposeToTests } from "./exposeToTests.ts";
 import { Fight } from "./Fight.ts";
 import { GroundItems } from "./GroundItems.ts";
 import { type Prediction, startPrediction } from "./prediction.ts";
+import { Waypoints } from "./Waypoints.ts";
 import { You } from "./You.ts";
 
 /** Trees this close to you turn see-through, so they never hide you from yourself. */
@@ -59,8 +62,10 @@ export class MatchScene extends Scene {
   #fight!: Fight;
   #groundItems!: GroundItems;
   #doors!: Doors;
+  #dangers!: Dangers;
   #baseNews!: BaseNews;
   #captureBar!: CaptureBar;
+  #waypoints!: Waypoints;
   #trees: GameObjects.Image[] = [];
   #camera!: FollowCamera;
   #night!: Night;
@@ -103,8 +108,15 @@ export class MatchScene extends Scene {
     this.#zombies = this.#newZombies();
     this.#groundItems = new GroundItems(this, this.#map, groundItems);
     this.#doors = new Doors(this, { map: this.#map, squad, bases, doors });
-    this.#baseNews = new BaseNews({ map: this.#map, squad, squads, bases, wave, doors });
-    this.#captureBar = new CaptureBar(this.#map, bases, squad);
+    this.#dangers = new Dangers({ map: this.#map, squad, bases, wave, doors });
+    this.#baseNews = new BaseNews({ map: this.#map, squad, squads, bases });
+    this.#captureBar = new CaptureBar(this.#map, wave, squad);
+    this.#waypoints = new Waypoints({
+      map: this.#map,
+      squad,
+      bases,
+      onPage: (place) => this.#camera.onPage(place),
+    });
     this.#night = new Night(this, this.#map, Depth.Night);
     this.#minimap = new Minimap(minimap, this.#map);
 
@@ -131,11 +143,14 @@ export class MatchScene extends Scene {
     this.#night.draw(you, this.cameras.main.worldView, elapsedMs);
     const [self, others] = [this.#markerFor(you), people.map((each) => this.#markerFor(each))];
     this.#baseNews.update(elapsedMs);
-    this.#captureBar.draw(you);
+    const inside = baseAround(this.#map, this.#room.state.bases, you);
+    const dangers = this.#dangers.update(elapsedMs);
+    this.#captureBar.draw(inside);
+    this.#waypoints.draw({ you, inside, dangers });
     this.#minimap.draw({
       self,
       others,
-      alarms: this.#baseNews.alarms,
+      alarms: dangers.flatMap((danger) => this.#placesOf(danger)),
       territories: this.#territories(),
     });
 
@@ -209,6 +224,11 @@ export class MatchScene extends Scene {
   #markerFor({ id, x, y }: Seen<PlayerState>): Marker & { readonly name: string } {
     const { coat, name } = this.#memberAt(id);
     return { x, y, coat, name };
+  }
+
+  /** Its doors that are being damaged, or else all of it. */
+  #placesOf({ building, doors }: Danger): readonly Point[] {
+    return doors.length > 0 ? doors : [middleOfBase(this.#map, building)];
   }
 
   #territories(): Territory[] {

@@ -201,7 +201,7 @@ export const nests = {
 export const waves = {
   firstAfter: 90 * TICKS_PER_SECOND,
   ticksBetween: 90 * TICKS_PER_SECOND,
-  /** Everyone is told where this long before. Enough to cross the map. */
+  /** The squad there is warned this long before. Enough to cross the map. */
   warning: 20 * TICKS_PER_SECOND,
   /** How many come. Being further in front, or having more people, brings more. */
   size: { startWith: 6, perWave: 2, perExtraBase: 2, perExtraPerson: 3, most: 40 },

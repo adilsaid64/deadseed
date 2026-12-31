@@ -1,0 +1,82 @@
+/* Arrows stay inside the biggest oval that fits here, so its corners are free for everything else. */
+#waypoints {
+  position: absolute;
+  inset: calc(var(--top) + 118px) calc(var(--right) + 44px) calc(var(--bottom) + 128px)
+    calc(var(--left) + 44px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Beside the thumbs when sideways, and above them when upright. */
+#hud.touch #waypoints {
+  inset: calc(var(--top) + 100px) calc(var(--right) + 176px) calc(var(--bottom) + 92px);
+}
+@media (orientation: portrait) {
+  #waypoints,
+  #hud.touch #waypoints {
+    inset: calc(var(--top) + 230px) calc(var(--right) + 24px) calc(var(--bottom) + 190px)
+      calc(var(--left) + 24px);
+  }
+}
+.waypoint {
+  --colour: var(--holder);
+  position: absolute;
+  width: 72px;
+  /* Its circle is centred on where it is moved to. */
+  margin: -36px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.waypoint svg {
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+.waypoint span {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  translate: -50%;
+}
+.waypoint.points-down span {
+  top: -3px;
+}
+.waypoint circle {
+  fill: rgb(var(--shade) / 45%);
+  stroke: var(--colour);
+  stroke-width: 3;
+}
+.waypoint .tip {
+  fill: var(--colour);
+  rotate: var(--turn);
+}
+.waypoint .sign {
+  fill: var(--colour);
+}
+.waypoint[data-purpose="protect"] {
+  --colour: var(--danger-bright);
+  z-index: 1;
+}
+.waypoint[data-purpose="protect"] .flag,
+.waypoint[data-purpose="capture"] .shield {
+  display: none;
+}
+.waypoint[data-purpose="protect"] svg {
+  animation: call-for-help 0.9s ease-in-out infinite;
+}
+.waypoint[data-purpose="capture"] {
+  opacity: 0.75;
+}
+@keyframes call-for-help {
+  50% {
+    scale: 1.16;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waypoint[data-purpose="protect"] svg {
+    animation: none;
+  }
+}
