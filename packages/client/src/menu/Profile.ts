@@ -30,6 +30,6 @@ export class Profile {
 
   /** On your own machine every new tab is someone new, so being asked each time would only annoy. */
   askNewcomerForName(): void {
-    if (signIn.isNeeded && this.#isNameless) this.#name.open();
+    if (signIn.accounts && this.#isNameless) this.#name.open();
   }
 }

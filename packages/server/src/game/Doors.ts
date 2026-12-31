@@ -28,6 +28,8 @@ interface Door {
   /** How many ticks of repair it can still take. Slow phones send several at once. */
   repairsOwed: number;
   ticksLeftOpen: number;
+  /** How long it has been broken with no enemy near its base. */
+  ticksSafe: number;
 }
 
 interface Holdings {
@@ -39,7 +41,7 @@ interface Holdings {
 
 /**
  * The doors of every base. They open for the squad that holds it, or for anyone if
- * nobody does, and shut again behind them.
+ * nobody does, and shut again behind them. A broken one is replaced once its base is safe.
  */
 export class Doors {
   readonly #map: GameMap;
@@ -54,7 +56,14 @@ export class Doors {
     this.#doors = map.doors.map((doorway, index) => {
       const state = new DoorState().assign({ health: 100, isOpen: false });
       states.set(doorId(index), state);
-      return { doorway, state, health: rules.health, repairsOwed: 1, ticksLeftOpen: 0 };
+      return {
+        doorway,
+        state,
+        health: rules.health,
+        repairsOwed: 1,
+        ticksLeftOpen: 0,
+        ticksSafe: 0,
+      };
     });
   }
 
@@ -66,7 +75,10 @@ export class Doors {
     const bodies = [...people.map(({ state }) => state), ...zombies];
     for (const door of this.#doors) {
       door.repairsOwed = Math.min(door.repairsOwed + 1, fairness.catchUpTicks);
-      if (isBroken(door)) continue;
+      if (isBroken(door)) {
+        this.#replaceOnceSafe(door, people, zombies);
+        continue;
+      }
       const isWanted = people.some((person) => this.#isWalkingInto(person, door));
       door.ticksLeftOpen = isWanted ? rules.staysOpenForTicks : door.ticksLeftOpen - 1;
       const isBlocked =
@@ -110,6 +122,22 @@ export class Doors {
     return new Set(known.map(({ state }) => state));
   }
 
+  #replaceOnceSafe(door: Door, people: readonly Survivor[], zombies: readonly Point[]): void {
+    const { building } = door.doorway;
+    const enemies = people.filter(({ squad }) => !this.#bases.of(squad).has(building));
+    const isSafe = [...enemies.map(({ state }) => state), ...zombies].every(
+      (enemy) => !this.#isNear(building, enemy),
+    );
+    door.ticksSafe = isSafe ? door.ticksSafe + 1 : 0;
+    if (door.ticksSafe >= rules.safeForTicks) this.#setHealth(door, rules.health);
+  }
+
+  /** Whether someone is in a building, or close to it. */
+  #isNear(building: number, person: Point): boolean {
+    const area = this.#map.buildings[building];
+    return area !== undefined && distanceToArea(person, area) < rules.safeDistance;
+  }
+
   /** Standing beside a door, or walking past, leaves it shut. */
   #isWalkingInto({ squad, state, walking }: Survivor, { doorway }: Door): boolean {
     if (!this.#bases.openTo(squad).has(doorway.building)) return false;
@@ -123,7 +151,9 @@ export class Doors {
   #setHealth(door: Door, health: number): void {
     door.health = Math.max(0, Math.min(rules.health, health));
     door.state.health = percentOf(door.health);
-    if (isBroken(door)) this.#setOpen(door, true);
+    if (!isBroken(door)) return;
+    door.ticksSafe = 0;
+    this.#setOpen(door, true);
   }
 
   #setOpen({ doorway, state }: Door, isOpen: boolean): void {

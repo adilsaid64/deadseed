@@ -1,6 +1,8 @@
+import { SHORTEST_PASSWORD } from "../packages/shared/src/lobby";
+
 export type SignIn = ReturnType<typeof createSignIn>;
 
-/** Accounts for players. Nobody can make their own: you add them in the AWS console. */
+/** Accounts for players. Anyone with an email address can make one, from the game's own menu. */
 export function createSignIn(router: sst.aws.Router) {
   const region = aws.getRegionOutput().region;
 
@@ -8,16 +10,23 @@ export function createSignIn(router: sst.aws.Router) {
     usernameAttributes: ["email"],
     autoVerifiedAttributes: ["email"],
     adminCreateUserConfig: {
-      allowAdminCreateUserOnly: true,
+      allowAdminCreateUserOnly: false,
       inviteMessageTemplate: {
         emailSubject: "You're invited to play Deadseed",
         emailMessage: $interpolate`Play at ${router.url}<br><br>Sign in as {username}<br>Temporary password: {####}`,
         smsMessage: "Deadseed: sign in as {username} with {####}",
       },
     },
+    // For new accounts, and for forgotten passwords.
+    verificationMessageTemplate: {
+      defaultEmailOption: "CONFIRM_WITH_CODE",
+      emailSubject: "Your Deadseed code",
+      emailMessage:
+        "Your Deadseed code is <b>{####}</b>.<br><br>If you didn't ask for it, you can ignore this email.",
+    },
     accountRecoverySetting: { recoveryMechanisms: [{ name: "verified_email", priority: 1 }] },
     passwordPolicy: {
-      minimumLength: 12,
+      minimumLength: SHORTEST_PASSWORD,
       requireLowercase: false,
       requireNumbers: false,
       requireSymbols: false,
@@ -27,26 +36,14 @@ export function createSignIn(router: sst.aws.Router) {
     deletionProtection: $app.protect ? "ACTIVE" : "INACTIVE",
   });
 
-  // The page's address must be unique across all of AWS. The end of the pool's id already is.
-  const uniqueEnding = accounts.id.apply((id) => id.split("_")[1]?.toLowerCase() ?? "");
-  const page = new aws.cognito.UserPoolDomain("SignInPage", {
-    userPoolId: accounts.id,
-    domain: $interpolate`${$app.name}-${uniqueEnding}`,
-  });
-
-  const home = $interpolate`${router.url}/`;
   const browser = new aws.cognito.UserPoolClient("Browser", {
     userPoolId: accounts.id,
-    // Browsers can't keep a secret. A one-off code made for each sign-in (PKCE) does its job.
+    // Browsers can't keep a secret.
     generateSecret: false,
-    allowedOauthFlowsUserPoolClient: true,
-    allowedOauthFlows: ["code"],
-    allowedOauthScopes: ["openid"],
-    supportedIdentityProviders: ["COGNITO"],
-    explicitAuthFlows: ["ALLOW_REFRESH_TOKEN_AUTH"],
-    callbackUrls: [home],
-    logoutUrls: [home],
+    explicitAuthFlows: ["ALLOW_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"],
     preventUserExistenceErrors: "ENABLED",
+    // Minutes that someone who was invited has to choose their password. It can't be any longer.
+    authSessionValidity: 15,
     accessTokenValidity: 60,
     idTokenValidity: 60,
     refreshTokenValidity: 30,
@@ -56,8 +53,7 @@ export function createSignIn(router: sst.aws.Router) {
   return {
     clientId: browser.id,
     issuer: $interpolate`https://${accounts.endpoint}`,
-    page: $interpolate`https://${page.domain}.auth.${region}.amazoncognito.com`,
-    /** Where you add players. */
+    /** Where you see and remove players. */
     consoleUrl: $interpolate`https://${region}.console.aws.amazon.com/cognito/v2/idp/user-pools/${accounts.id}/user-management/users?region=${region}`,
   };
 }

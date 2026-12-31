@@ -4,7 +4,7 @@ import type { Area, Doorway } from "../world/map.ts";
 import { Tile, type TileGrid } from "../world/tiles.ts";
 import type { PlayerBody } from "./player.ts";
 
-/** How strong a door is, from 100 for a sound one to 0 for one that is broken for good. */
+/** How strong a door is, from 100 for a sound one to 0 for one that is broken. */
 interface Strength {
   readonly health: number;
 }

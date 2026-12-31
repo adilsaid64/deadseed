@@ -1,42 +1,32 @@
 import { signIn } from "../online/signIn.ts";
 import { find } from "../page.ts";
+import { SignInDialog } from "./SignInDialog.ts";
 
-/** The menu's buttons for signing in and out. */
+/** The menu's buttons for signing in and out, and for making an account. */
 export class Account {
   readonly #signInButton = find("sign-in", HTMLButtonElement);
+  readonly #signUpButton = find("sign-up", HTMLButtonElement);
   readonly #signOutButton = find("sign-out", HTMLButtonElement);
-  readonly #report: (problem: string) => void;
 
-  /** Reports any problem in words for the player. */
-  constructor(report: (problem: string) => void) {
-    this.#report = report;
-    this.#signInButton.addEventListener("click", () => void this.#leaveTo(signIn.start));
-    this.#signOutButton.addEventListener("click", () => void this.#leaveTo(signIn.end));
+  /** Calls back whenever someone has signed in or out. */
+  constructor(onChange: () => void) {
+    const { accounts } = signIn;
+    if (!accounts) return;
+    const dialog = new SignInDialog(accounts, onChange);
+    this.#signInButton.addEventListener("click", () => dialog.open("signIn"));
+    this.#signUpButton.addEventListener("click", () => dialog.open("signUp"));
+    this.#signOutButton.addEventListener("click", () => {
+      void accounts.session.end();
+      onChange();
+    });
   }
 
-  /** Finishes signing in, if they have just come back from the sign-in page. */
-  async resume(): Promise<void> {
-    await this.#attempt(signIn.resume, "Couldn't sign you in. Try again.");
-  }
-
-  /** Shows whichever button they need. Returns whether they can play. */
+  /** Shows whichever buttons they need. Returns whether they can play. */
   async refresh(): Promise<boolean> {
     const isSignedIn = await signIn.isSignedIn();
     this.#signInButton.hidden = isSignedIn;
-    this.#signOutButton.hidden = !(signIn.isNeeded && isSignedIn);
+    this.#signUpButton.hidden = isSignedIn;
+    this.#signOutButton.hidden = !(signIn.accounts && isSignedIn);
     return isSignedIn;
-  }
-
-  async #leaveTo(leave: () => Promise<void>): Promise<void> {
-    await this.#attempt(leave, "Can't reach the sign-in page right now. Try again.");
-  }
-
-  async #attempt(action: () => Promise<void>, problem: string): Promise<void> {
-    try {
-      await action();
-    } catch (error) {
-      console.error(error);
-      this.#report(problem);
-    }
   }
 }

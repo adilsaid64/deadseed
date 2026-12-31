@@ -6,7 +6,8 @@ export const SHORT_LOBBY_PORT = 28_082;
 const GAME_PORT = 25_173;
 /** The same game, set up the way it is on AWS, where players sign in. */
 export const SIGN_IN_PORT = 25_174;
-export const SIGN_IN_PAGE = "https://sign-in.test";
+/** Nothing is really there. The tests answer for it. */
+export const COGNITO = "https://cognito.test";
 
 /** Two real browsers against the real lobby and match servers, with a slow connection. */
 export default defineConfig({
@@ -39,9 +40,8 @@ export default defineConfig({
       env: {
         LOBBY_PORT: String(LOBBY_PORT),
         VITE_CACHE_DIR: "node_modules/.vite-sign-in-tests",
-        VITE_SIGN_IN_ISSUER: SIGN_IN_PAGE,
+        VITE_SIGN_IN_ISSUER: `${COGNITO}/players`,
         VITE_SIGN_IN_CLIENT: "the-game",
-        VITE_SIGN_IN_PAGE: SIGN_IN_PAGE,
       },
       port: SIGN_IN_PORT,
     },

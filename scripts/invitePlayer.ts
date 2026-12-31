@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 /** Lets someone play the version you last deployed. Cognito emails them a temporary password. */
-const [email] = process.argv.slice(2);
+// The game signs everyone in with small letters, because accounts treat capitals as different.
+const email = process.argv[2]?.toLowerCase();
 if (!email?.includes("@")) fail("Say who to invite: pnpm invite someone@example.com");
 
 const poolId = findPlayerPool();

@@ -32,6 +32,8 @@ export type RenameReply =
 /** What others see until someone picks a name. */
 export const UNNAMED = "Survivor";
 export const NAME_LENGTH = { least: 2, most: 16 } as const;
+/** Cognito enforces this. Length matters far more than odd symbols do. */
+export const SHORTEST_PASSWORD = 12;
 
 /** Tidies a name someone typed. Nothing if it can't be used. */
 export function readName(typed: unknown): string | undefined {

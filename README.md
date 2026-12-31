@@ -50,8 +50,8 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
 
 ## Put it on AWS
 
-Everything runs in London, and costs next to nothing while nobody plays. Only people you add can
-sign in. `infra/limits.ts` caps how many matches can run, and for how long.
+Everything runs in London, and costs next to nothing while nobody plays. Anyone with an email address
+can make an account. `infra/limits.ts` caps how many matches can run, and for how long.
 
 1. Log in to the right AWS account, and check which one it is:
 
@@ -66,20 +66,20 @@ sign in. `infra/limits.ts` caps how many matches can run, and for how long.
    pnpm sst secret set AlertEmail you@example.com --stage dev
    ```
 
-3. Deploy. It prints two addresses: `game`, and `players`, where you add people:
+3. Deploy. It prints two addresses: `game`, and `players`, where you can see and remove people:
 
    ```sh
    pnpm sst deploy --stage dev
    ```
 
-4. Invite yourself, and anyone else who should play. They get an email with a temporary password, and
-   choose their own the first time they sign in:
+4. Open the `game` address and make an account. Amazon emails a code to check the address, and sends at
+   most 50 emails a day, so on a busy day some people will have to wait for the next one.
+
+   You can also invite someone, who gets a temporary password by email:
 
    ```sh
    pnpm invite someone@example.com
    ```
-
-   To see or remove players, open the `players` address.
 
 Someone who refreshes the page or loses their connection has a minute to come back as the same player.
 A match shuts down 45 seconds after it ends, soon after everyone has gone, or after two minutes if nobody ever joined. AWS ends any

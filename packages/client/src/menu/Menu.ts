@@ -19,9 +19,7 @@ export class Menu {
   readonly #message = find("message", HTMLElement);
   readonly #backdrop = new Backdrop();
   readonly #profile = new Profile();
-  readonly #account = new Account((problem) => {
-    this.#message.textContent = problem;
-  });
+  readonly #account = new Account(() => void this.#welcome());
 
   /** Calls back once someone has joined a match. */
   constructor(onMatch: OnMatch) {
@@ -36,17 +34,22 @@ export class Menu {
   /** For when the page first loads. */
   async open(): Promise<void> {
     this.#appear("");
-    await this.#account.resume();
     this.#codeBox.value = codeInLink();
-    await this.#showWhatTheyCanDo();
-    // They may already be on their way into a match.
-    if (!this.#menu.hidden && !this.#menu.inert) this.#profile.askNewcomerForName();
+    await this.#welcome();
   }
 
   /** For when they come back from a match. */
   async reopen(message: string): Promise<void> {
     this.#appear(message);
     await this.#showWhatTheyCanDo();
+  }
+
+  /** For whoever is here now, or nobody. */
+  async #welcome(): Promise<void> {
+    this.#message.textContent = "";
+    await this.#showWhatTheyCanDo();
+    // They may already be on their way into a match.
+    if (!this.#menu.hidden && !this.#menu.inert) this.#profile.askNewcomerForName();
   }
 
   #appear(message: string): void {

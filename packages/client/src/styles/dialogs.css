@@ -1,0 +1,84 @@
+/* The boxes that open over the menu: for accounts, and for choosing a name. */
+dialog {
+  width: min(400px, 100vw - 32px);
+  padding: 20px;
+  border: 2px solid var(--box-edge);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--light);
+}
+dialog::backdrop {
+  background: rgb(var(--shade) / 70%);
+}
+dialog form > input,
+.field > input {
+  width: 100%;
+  margin-top: 8px;
+  border: 2px solid var(--box-edge);
+  background: var(--box);
+}
+dialog [role="alert"] {
+  min-height: 1.5em;
+  margin: 8px 0;
+}
+#account-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+#account-hint {
+  margin: 8px 0 0;
+  color: var(--dim);
+}
+#account-problem {
+  color: var(--danger-bright);
+}
+.field:not([hidden]) {
+  display: block;
+  margin-top: 16px;
+}
+#account-code {
+  font-size: 22px;
+  letter-spacing: 0.3em;
+}
+.reveal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.reveal input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--good);
+}
+#account-submit {
+  width: 100%;
+  min-height: 52px;
+}
+#account-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+#account-links button {
+  padding: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#account-links button:hover {
+  color: var(--good);
+}
+#account-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  padding: 0;
+  background: none;
+  font-size: 24px;
+}

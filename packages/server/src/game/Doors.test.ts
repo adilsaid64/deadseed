@@ -136,7 +136,7 @@ function secondsToBreak(doors: Doors, eachTick: () => void): number | undefined 
   return undefined;
 }
 
-test("breaking in alone takes over a minute, and then the door is gone until someone takes the base", () => {
+test("breaking in alone takes over a minute, and then the door is beyond repair until someone takes the base", () => {
   const { map, doors, state } = lockedBase();
   const friend = resident(inside.x, inside.y);
   expect(secondsToBreak(doors, () => doors.step([friend], []))).toBeGreaterThan(60);
@@ -150,6 +150,34 @@ test("breaking in alone takes over a minute, and then the door is gone until som
   doors.step([friend], []);
   expect(state).toMatchObject({ health: 100, isOpen: false });
   expect(isBlocked(map, middle.x, middle.y)).toBe(true);
+});
+
+test("a broken door comes back once its base has been safe for a while", () => {
+  const { map, doors, state } = lockedBase();
+  const friend = resident(inside.x, inside.y);
+  const wait = (ticks: number, people: readonly Survivor[], zombies: readonly Point[]): void => {
+    for (let tick = 0; tick < ticks; tick++) doors.step([friend, ...people], zombies);
+  };
+  doors.damageAt(middle, rules.health);
+  // Not while an enemy is in there or at the door, however long that is.
+  wait(rules.safeForTicks * 2, [stranger(inside.x, inside.y)], []);
+  expect(state.health).toBe(0);
+  wait(rules.safeForTicks * 2, [], [outside]);
+  expect(state.health).toBe(0);
+  // Coming back starts the wait again.
+  wait(rules.safeForTicks - 1, [], []);
+  wait(1, [], [outside]);
+  wait(rules.safeForTicks - 1, [], []);
+  expect(state.health).toBe(0);
+
+  const farAway = { x: middle.x, y: middle.y + rules.safeDistance + 2 * tileSize };
+  wait(2, [], [farAway]);
+  expect(state).toMatchObject({ health: 100, isOpen: false });
+  expect(isBlocked(map, middle.x, middle.y)).toBe(true);
+  // The new one can be broken like the first.
+  doors.damageAt(middle, rules.health);
+  wait(rules.safeForTicks - 1, [], []);
+  expect(state).toMatchObject({ health: 0, isOpen: true });
 });
 
 test("someone who keeps repairing holds off a pistol", () => {
