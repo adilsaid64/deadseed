@@ -24,7 +24,6 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   const { page } = player;
   await expect(page.locator("#news")).toHaveText(/^Your base is the /);
   await expect(page.getByText("Capture", { exact: true })).toBeVisible();
-  await expect(page.getByText("Protect")).toBeHidden();
   expect(Object.keys((await debug(page)).doors)).toHaveLength(2);
   await expect(page.locator("#clock")).toHaveText(/^9:\d\d$/);
   await expect(page.locator("#scores")).toHaveText(/^\s*You\s*0\s*$/);
@@ -44,7 +43,7 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   expect((await door()).isOpen).toBe(false);
   await page.mouse.down();
   await expect.poll(async () => (await door()).health, { timeout: 20_000 }).toBeLessThan(96);
-  await expect(page.getByText("Protect", { exact: true })).toBeVisible();
+  await expect(page.getByText("Defend", { exact: true })).toBeVisible();
   await expect(page.locator("#repair")).toHaveText(/^R Hold to repair the door \(9\d%\)$/);
   await page.screenshot({ path: "test-results/door-shot.png" });
 

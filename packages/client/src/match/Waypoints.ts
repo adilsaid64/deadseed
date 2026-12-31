@@ -10,7 +10,12 @@ import { type Destination, whereToGo } from "./whereToGo.ts";
 /** Floats this far above the place itself, so that you can still see it. */
 const ABOVE = 44;
 
-const CAPTIONS = { protect: "Protect", capture: "Capture" } as const;
+const CAPTIONS: Readonly<Record<Destination["purpose"], string>> = {
+  protect: "Protect",
+  defend: "Defend",
+  save: "Losing base",
+  capture: "Capture",
+};
 
 interface Settings {
   readonly map: GameMap;
@@ -102,6 +107,8 @@ class Arrow {
     style.translate = `${x - area.left}px ${y - area.top}px`;
     style.setProperty("--turn", `${turn}rad`);
     style.setProperty("--holder", colour);
-    write(this.#caption, `${CAPTIONS[purpose]}${secondsLeft > 0 ? ` ${secondsLeft}` : ""}`);
+    // Once a base is under attack, when more will come matters less.
+    const countdown = purpose === "protect" && secondsLeft > 0 ? ` ${secondsLeft}` : "";
+    write(this.#caption, CAPTIONS[purpose] + countdown);
   }
 }

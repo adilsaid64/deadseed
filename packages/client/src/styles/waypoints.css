@@ -1,6 +1,8 @@
 /* Arrows stay inside the biggest oval that fits here, so its corners are free for everything else. */
 #waypoints {
   position: absolute;
+  /* So that none of them are above the buttons. */
+  isolation: isolate;
   inset: calc(var(--top) + 118px) calc(var(--right) + 44px) calc(var(--bottom) + 128px)
     calc(var(--left) + 44px);
   margin: 0;
@@ -19,8 +21,9 @@
   }
 }
 .waypoint {
-  --colour: var(--holder);
+  --colour: var(--danger-bright);
   position: absolute;
+  z-index: 1;
   width: 72px;
   /* Its circle is centred on where it is moved to. */
   margin: -36px;
@@ -56,19 +59,35 @@
 .waypoint .sign {
   fill: var(--colour);
 }
-.waypoint[data-purpose="protect"] {
-  --colour: var(--danger-bright);
-  z-index: 1;
+.waypoint .flag {
+  display: none;
 }
-.waypoint[data-purpose="protect"] .flag,
+.waypoint[data-purpose="capture"] {
+  --colour: var(--holder);
+  z-index: 0;
+  opacity: 0.75;
+}
+.waypoint[data-purpose="capture"] .flag {
+  display: inline;
+}
 .waypoint[data-purpose="capture"] .shield {
   display: none;
 }
-.waypoint[data-purpose="protect"] svg {
+/* The worse it is, the more it asks for you. */
+.waypoint[data-purpose="defend"] svg {
   animation: call-for-help 0.9s ease-in-out infinite;
 }
-.waypoint[data-purpose="capture"] {
-  opacity: 0.75;
+.waypoint[data-purpose="save"] {
+  z-index: 2;
+}
+.waypoint[data-purpose="save"] svg {
+  animation: call-for-help 0.45s ease-in-out infinite;
+}
+.waypoint[data-purpose="save"] circle {
+  fill: var(--colour);
+}
+.waypoint[data-purpose="save"] .shield {
+  fill: rgb(var(--shade));
 }
 @keyframes call-for-help {
   50% {
@@ -76,7 +95,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .waypoint[data-purpose="protect"] svg {
+  .waypoint[data-purpose="defend"] svg,
+  .waypoint[data-purpose="save"] svg {
     animation: none;
   }
 }

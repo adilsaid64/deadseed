@@ -1,7 +1,7 @@
 import { type GameMap, NOBODY, type Point } from "@deadseed/shared";
 import type { BaseState } from "@deadseed/shared/messages";
 import { middleOfBase } from "./baseAreas.ts";
-import type { Danger } from "./Dangers.ts";
+import type { Danger, Need } from "./Dangers.ts";
 
 /** How much nearer another base must be to point there instead, so the arrow never flickers. */
 const CLEARLY_NEARER = 120;
@@ -9,7 +9,7 @@ const CLEARLY_NEARER = 120;
 /** Somewhere that is worth pointing out. */
 export interface Destination {
   readonly building: number;
-  readonly purpose: "protect" | "capture";
+  readonly purpose: Need | "capture";
   readonly at: Point;
   readonly secondsLeft: number;
 }
@@ -29,10 +29,11 @@ interface Situation {
 /** Your bases that need you, then the nearest one to capture. Never the base you are already in. */
 export function whereToGo(situation: Situation): Destination[] {
   const { map, dangers, inside } = situation;
-  const destinations = dangers.flatMap(({ building, doors, secondsLeft }): Destination[] => {
-    // From inside, you still need to know which door it is.
-    const at = doors[0] ?? (building === inside ? undefined : middleOfBase(map, building));
-    return at ? [{ building, purpose: "protect", at, secondsLeft }] : [];
+  const destinations = dangers.flatMap(({ building, need, doors, secondsLeft }): Destination[] => {
+    const middle = building === inside ? undefined : middleOfBase(map, building);
+    // Whoever is taking it is past the doors. Otherwise, even from inside you need to know which.
+    const at = need === "save" ? middle : (doors[0] ?? middle);
+    return at ? [{ building, purpose: need, at, secondsLeft }] : [];
   });
   const building = nearestToCapture(situation);
   if (building !== NOBODY && building !== inside) {
