@@ -52,9 +52,9 @@ test("an enemy with a base to themselves for long enough takes it", () => {
   const { bases, changed, first, wait } = startBases();
   const enemy = inside(1);
   wait([enemy], half);
-  expect(first).toMatchObject({ holder: 0, taker: 1, taken: 50 });
+  expect(first).toMatchObject({ holder: 0, taker: 1, isBeingTaken: true, taken: 50 });
   wait([enemy], half);
-  expect(first).toMatchObject({ holder: 1, taker: NOBODY, taken: 0 });
+  expect(first).toMatchObject({ holder: 1, taker: NOBODY, isBeingTaken: false, taken: 0 });
   expect(changed).toEqual([first.building]);
   expect([bases.of(0).size, bases.of(1).size]).toEqual([0, 2]);
   wait([enemy], half);
@@ -67,9 +67,9 @@ test("nobody gets anywhere while there is someone to fight, and it drains away a
   wait([enemy], half);
   wait([enemy, inside(0)], TICKS_PER_SECOND);
   wait([enemy, inside(2)], TICKS_PER_SECOND);
-  expect(first).toMatchObject({ taker: 1, taken: 50 });
+  expect(first).toMatchObject({ taker: 1, isBeingTaken: false, taken: 50 });
   wait([], half / 2);
-  expect(first).toMatchObject({ taker: 1, taken: 25 });
+  expect(first).toMatchObject({ taker: 1, isBeingTaken: false, taken: 25 });
   // Someone else has to start again.
   wait([inside(2)], half);
   expect(first).toMatchObject({ taker: 2, taken: 50 });
@@ -94,7 +94,7 @@ test("zombies with a base to themselves take it for the horde, slower than peopl
   wait([inside(0)], conquest.ticksForHordeToTake, [zombie]);
   expect(first).toMatchObject({ holder: 0, taken: 0 });
   wait([], conquest.ticksForHordeToTake / 2, [zombie]);
-  expect(first).toMatchObject({ holder: 0, taker: HORDE, taken: 50 });
+  expect(first).toMatchObject({ holder: 0, taker: HORDE, isBeingTaken: true, taken: 50 });
   wait([], conquest.ticksForHordeToTake / 2, [zombie]);
   expect(first).toMatchObject({ holder: NOBODY, taker: NOBODY, taken: 0 });
   expect(changed).toEqual([first.building]);

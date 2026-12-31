@@ -6,12 +6,13 @@ import {
   type GameMap,
   Item,
   isBlocked,
+  NOBODY,
   packTiles,
   stanceAt,
   tuning,
   ZombieKind,
 } from "@deadseed/shared";
-import { GroundItemState, type PlayerState, ZombieState } from "@deadseed/shared/messages";
+import { Ask, GroundItemState, type PlayerState, ZombieState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
 import { fairness } from "../game/tuning.ts";
 import { generateMap } from "../game/world/generateMap.ts";
@@ -311,3 +312,53 @@ test("you are told about your own base's doors, and others' only while you see t
   await wait(100);
   expect(known()).toEqual(doorsOf(base.building));
 });
+
+test("only the squad whose base a wave is after is told about it", async () => {
+  const match = await startMatch("map-3");
+  const [ann, bob] = [await match.wait("ann"), await match.wait("bob")];
+  bob.send(Ask.ChangeSquad, 1);
+  await wait(50);
+  ann.send(Ask.Start);
+  await wait(150);
+  const { bases, wave } = match.room.state;
+  const base = bases.find(({ holder }) => holder === 0);
+  if (!base) throw new Error("The first squad has no base");
+  const told = () => [ann, bob].map(({ state }) => state.wave.secondsLeft);
+  expect(told()).toEqual([undefined, undefined]);
+
+  wave.assign({ building: base.building, secondsLeft: 20 });
+  await wait(100);
+  expect(told()).toEqual([20, undefined]);
+  wave.secondsLeft = 19;
+  await wait(100);
+  expect(told()).toEqual([19, undefined]);
+  // It changes hands, so now it is someone else's problem.
+  base.holder = 1;
+  await wait(100);
+  expect(told()).toEqual([undefined, 19]);
+  base.holder = 0;
+  await wait(100);
+  expect(told()).toEqual([19, undefined]);
+  wave.assign({ building: NOBODY, secondsLeft: 0 });
+  await wait(100);
+  expect(told()).toEqual([undefined, undefined]);
+});
+
+test("a wave that ends while you are disconnected is gone when you come back", async () => {
+  const match = await startMatch("map-3");
+  const client = await match.join();
+  client.reconnection.minUptime = 0;
+  const { bases, wave } = match.room.state;
+  const own = bases.find(({ holder }) => holder === match.member(client).squad);
+  if (!own) throw new Error("They have no base");
+  wave.assign({ building: own.building, secondsLeft: 5 });
+  await wait(100);
+  expect(client.state.wave.building).toBe(own.building);
+
+  const rejoined = new Promise<void>((resolve) => client.onReconnect(() => resolve()));
+  match.room.clients[0]?.leave(4010);
+  wave.assign({ building: NOBODY, secondsLeft: 0 });
+  await rejoined;
+  await wait(100);
+  expect(client.state.wave.building).not.toBe(own.building);
+}, 10_000);

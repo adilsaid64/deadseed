@@ -50,6 +50,7 @@ export class Bases {
         building: shelter.index,
         holder: NOBODY,
         taker: NOBODY,
+        isBeingTaken: false,
         taken: 0,
         zombies: 0,
       }),
@@ -115,9 +116,10 @@ export class Bases {
       const { holder } = base.state;
       const isDefended = sides.delete(holder === NOBODY ? HORDE : holder);
       const [taker, another] = sides;
-      if (taker === undefined) this.#slipBack(base);
       // Nobody gets anywhere while there is another side to fight.
-      else if (!isDefended && another === undefined) this.#take(base, taker);
+      base.state.isBeingTaken = taker !== undefined && another === undefined && !isDefended;
+      if (taker === undefined) this.#slipBack(base);
+      else if (base.state.isBeingTaken) this.#take(base, taker);
     }
   }
 
@@ -170,6 +172,7 @@ export class Bases {
 
   #setHolder({ state }: Base, holder: number): void {
     state.holder = holder;
+    state.isBeingTaken = false;
     this.#onNewHolder(state.building, holder);
   }
 

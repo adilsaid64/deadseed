@@ -23,6 +23,7 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   if (!spot) throw new Error("There is nowhere to stand");
   const { page } = player;
   await expect(page.locator("#news")).toHaveText(/^Your base is the /);
+  await expect(page.getByText("Capture", { exact: true })).toBeVisible();
   expect(Object.keys((await debug(page)).doors)).toHaveLength(2);
   await expect(page.locator("#clock")).toHaveText(/^9:\d\d$/);
   await expect(page.locator("#scores")).toHaveText(/^\s*You\s*0\s*$/);
@@ -42,7 +43,7 @@ test("your base's doors open for you, and can be shot at and repaired", async ({
   expect((await door()).isOpen).toBe(false);
   await page.mouse.down();
   await expect.poll(async () => (await door()).health, { timeout: 20_000 }).toBeLessThan(96);
-  await expect(page.locator("#news")).toHaveText(/^A door of your .+ is being damaged!$/);
+  await expect(page.getByText("Defend", { exact: true })).toBeVisible();
   await expect(page.locator("#repair")).toHaveText(/^R Hold to repair the door \(9\d%\)$/);
   await page.screenshot({ path: "test-results/door-shot.png" });
 
@@ -111,7 +112,7 @@ test("a base that nobody holds is full of zombies, and yours once they are dead"
     await page.screenshot({ path: "test-results/capturing.png" });
     await expect.poll(held, { timeout: 15_000 }).toBe(2);
   }).toPass({ timeout: 150_000 });
-  await expect(page.locator("#news")).toHaveText(/^You have the .+!/);
+  await expect(page.locator("#news")).toHaveText(/^You captured the .+!$/);
   await expect(page.locator("#capture")).toBeHidden();
   await expect(page.getByLabel("2 bases")).toBeVisible();
   await expect.poll(async () => (await debug(page)).points[0]).toBeGreaterThan(1);
@@ -119,53 +120,36 @@ test("a base that nobody holds is full of zombies, and yours once they are dead"
   expect(errors.filter((line) => !line.includes(DISAGREEMENT))).toEqual([]);
 });
 
-test("you are warned about waves, and told how they end", async ({ page }) => {
+test("you are told how it ends for your bases, but not for anyone else's", async ({ page }) => {
   await page.goto("/");
-  /** What the news says after each change to who holds a hospital, and what zombies are doing. */
   const news = await page.evaluate(async () => {
-    const [NOBODY, HORDE, HOSPITAL] = [-1, -2, 0];
+    const [NOBODY, YOU, THEM, HOSPITAL] = [-1, 0, 1, 0];
     const file = "/src/match/BaseNews.ts";
     const { BaseNews } = await import(file);
-    const base = { building: 0, holder: 0, taker: NOBODY, taken: 0 };
-    const wave = { building: NOBODY, secondsLeft: 0 };
+    const base = { building: 0, holder: YOU };
     const own = { wavesBeaten: 0 };
-    const squads = [own, { wavesBeaten: 0 }];
-    const map = { buildings: [{ kind: HOSPITAL, x: 0, y: 0, width: 9, height: 9 }], doors: [] };
-    const watch = (squad: number) => {
-      const shown = new BaseNews({ map, squad, squads, bases: [base], wave, doors: new Map() });
-      return (change: Partial<typeof base>, next: typeof wave): string => {
-        Object.assign(base, change);
-        Object.assign(wave, next);
-        shown.update(0);
-        return `${document.querySelector("#news")?.textContent} ${shown.alarms.length}`;
-      };
+    const map = { buildings: [{ kind: HOSPITAL }] };
+    const shown = new BaseNews({ map, squad: YOU, squads: [own], bases: [base] });
+    const after = (elapsedMs: number): string => {
+      shown.update(elapsedMs);
+      const line = document.querySelector<HTMLElement>("#news");
+      return line?.hidden ? "" : (line?.textContent ?? "");
     };
-    const yours = watch(0);
-    const beatIt = (): string => {
-      own.wavesBeaten++;
-      return yours({}, { building: NOBODY, secondsLeft: 0 });
+    const heldBy = (holder: number): string => {
+      base.holder = holder;
+      return after(0);
     };
-    const heard = [
-      yours({}, { building: 0, secondsLeft: 20 }),
-      yours({}, { building: 0, secondsLeft: 1 }),
-      yours({}, { building: 0, secondsLeft: 0 }),
-      beatIt(),
-      yours({}, { building: 0, secondsLeft: 0 }),
-      yours({ taker: HORDE, taken: 5 }, { building: 0, secondsLeft: 0 }),
-      yours({ holder: NOBODY, taker: NOBODY, taken: 0 }, { building: NOBODY, secondsLeft: 0 }),
-    ];
-    base.holder = 1;
-    return [...heard, watch(0)({}, { building: 0, secondsLeft: 20 })];
+    own.wavesBeaten++;
+    const heard = [after(0), heldBy(NOBODY), heldBy(YOU), heldBy(THEM)];
+    return [...heard, after(5000), heldBy(NOBODY)];
   });
   expect(news).toEqual([
-    "Zombies are coming in 20 seconds to take your hospital! 1",
-    "Zombies are coming in 1 second to take your hospital! 1",
-    "Zombies are on the way to take your hospital! 1",
-    "You beat the wave! Bonus points. 0",
-    "Zombies are on the way to take your hospital! 1",
-    "The horde is taking your hospital! 1",
-    "You lost the hospital to the horde! 0",
-    "Zombies are coming for Squad 2's hospital. 0",
+    "You beat the wave! Bonus points.",
+    "You lost the hospital to the horde!",
+    "You captured the hospital!",
+    "You lost the hospital to squad 2!",
+    "",
+    "",
   ]);
 });
 

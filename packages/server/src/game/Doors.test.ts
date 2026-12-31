@@ -191,3 +191,21 @@ test("a repair needs someone from that base, close by, and more hands are no fas
   expect(healthAfter([friend])).toBe(60);
   expect(healthAfter([friend, resident(outside.x, outside.y)])).toBe(60);
 });
+
+test("a slow phone repairs as fast as any other, though its inputs arrive in batches", () => {
+  const healthAfter = (people: number, batch: number): number => {
+    const { doors, state } = lockedBase();
+    const friend = resident(inside.x, inside.y);
+    doors.damageAt(middle, 3000);
+    for (let tick = 1; tick <= 150; tick++) {
+      const repairs = tick % batch === 0 ? batch * people : 0;
+      for (let repair = 0; repair < repairs; repair++) doors.repair(friend);
+      doors.step([], []);
+    }
+    return state.health;
+  };
+  expect(healthAfter(1, 1)).toBe(60);
+  expect(healthAfter(1, 3)).toBe(60);
+  // Taking turns to send them doesn't help either.
+  expect(healthAfter(2, 3)).toBe(60);
+});

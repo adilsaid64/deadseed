@@ -158,8 +158,10 @@ export const BaseState = schema(
     building: t.uint8(),
     /** A squad, or `NOBODY`. */
     holder: t.int8(),
-    /** The squad that is taking it, `HORDE` or `NOBODY`. */
+    /** Whoever has got somewhere with taking it: a squad, `HORDE` or `NOBODY`. */
     taker: t.int8(),
+    /** If they are getting further right now, and not being fought off or gone. */
+    isBeingTaken: t.boolean(),
     /** How far they have got, as a percentage. */
     taken: t.uint8(),
     /** How many are in there. No squad can take it until they are dead. */
@@ -169,13 +171,16 @@ export const BaseState = schema(
 );
 export type BaseState = SchemaType<typeof BaseState>;
 
-/** The zombies that are about to attack a base, or are at it now. */
+/**
+ * The zombies that are about to attack a base, or are at it now. Only the squad that holds it is told,
+ * so for everyone else these are missing.
+ */
 export const WaveState = schema(
   {
     /** Which of the map's buildings they are after, or `NOBODY` when there is no wave. */
-    building: t.int16(),
+    building: t.int16().view(),
     /** Until more of them set out. 0 once they have. */
-    secondsLeft: t.uint8(),
+    secondsLeft: t.uint8().view(),
   },
   "WaveState",
 );

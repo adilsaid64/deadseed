@@ -6,7 +6,7 @@ import { waves } from "../tuning.ts";
 import type { Horde } from "./Horde.ts";
 
 interface Settings {
-  /** Everyone is told this. */
+  /** The squad that holds the base is told this. */
   readonly state: WaveState;
   readonly bases: Pick<Bases, "of" | "holderOf" | "middleOf">;
   readonly horde: Pick<Horde, "isRaiding" | "raid">;

@@ -25,7 +25,8 @@ interface Door {
   readonly doorway: Doorway;
   readonly state: DoorState;
   health: number;
-  isBeingRepaired: boolean;
+  /** How many ticks of repair it can still take. Slow phones send several at once. */
+  repairsOwed: number;
   ticksLeftOpen: number;
 }
 
@@ -53,7 +54,7 @@ export class Doors {
     this.#doors = map.doors.map((doorway, index) => {
       const state = new DoorState().assign({ health: 100, isOpen: false });
       states.set(doorId(index), state);
-      return { doorway, state, health: rules.health, isBeingRepaired: false, ticksLeftOpen: 0 };
+      return { doorway, state, health: rules.health, repairsOwed: 1, ticksLeftOpen: 0 };
     });
   }
 
@@ -64,8 +65,7 @@ export class Doors {
   step(people: readonly Survivor[], zombies: readonly Point[]): void {
     const bodies = [...people.map(({ state }) => state), ...zombies];
     for (const door of this.#doors) {
-      if (door.isBeingRepaired) this.#setHealth(door, door.health + rules.repairedPerTick);
-      door.isBeingRepaired = false;
+      door.repairsOwed = Math.min(door.repairsOwed + 1, fairness.catchUpTicks);
       if (isBroken(door)) continue;
       const isWanted = people.some((person) => this.#isWalkingInto(person, door));
       door.ticksLeftOpen = isWanted ? rules.staysOpenForTicks : door.ticksLeftOpen - 1;
@@ -75,12 +75,14 @@ export class Doors {
     }
   }
 
-  /** Works on whichever door is in reach, if any needs it. */
+  /** One tick of work on whichever door is in reach, if any needs it. More hands are no faster. */
   repair({ squad, state }: Survivor): void {
     const { doors } = this.#map;
     const next = nextRepair(state, this.#bases.of(squad), doors, this.#states);
     const door = next === undefined ? undefined : this.#doors[next];
-    if (door) door.isBeingRepaired = true;
+    if (!door || door.repairsOwed === 0) return;
+    door.repairsOwed--;
+    this.#setHealth(door, door.health + rules.repairedPerTick);
   }
 
   /** Returns whether there was a shut door there to damage. */
