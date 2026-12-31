@@ -13,6 +13,8 @@ export interface Debug {
   squad: number;
   /** Each says which of the map's buildings it is. -1 is nobody. */
   bases: { building: number; holder: number; taker: number; taken: number; zombies: number }[];
+  /** Which base zombies are attacking, or about to. -1 is none. */
+  wave: { building: number; secondsLeft: number };
   /** By squad. */
   points: number[];
   /** The doors you know about, by their place in the map's list. */

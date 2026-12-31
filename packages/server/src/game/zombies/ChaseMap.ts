@@ -7,8 +7,8 @@ const UNREACHABLE = -1;
 const LOOK_EVERY = 8;
 
 /**
- * The way to the nearest person from everywhere on the map, worked out once for all zombies. It goes
- * through shut doors, because zombies can break them down.
+ * The way to the nearest of some places from everywhere on the map, worked out once for all zombies.
+ * It goes through shut doors, because zombies can break them down.
  */
 export class ChaseMap {
   readonly #map: GameMap;
@@ -19,14 +19,18 @@ export class ChaseMap {
     this.#steps = new Int32Array(map.tiles.length).fill(UNREACHABLE);
   }
 
-  update(people: Iterable<Point>): void {
-    const starts = new Set([...people].map(({ x, y }) => this.#indexAt(x, y)));
+  update(goals: Iterable<Point>): void {
+    const starts = new Set([...goals].map(({ x, y }) => this.#indexAt(x, y)));
     this.#steps = distancesFrom(this.#map, starts, blocksForGood);
   }
 
-  /** Walks or swims this many tiles to reach someone. -1 means there is no way. */
+  /** Walks or swims this many tiles to get there. -1 means there is no way. */
   stepsAt(index: number): number {
     return this.#steps[index] ?? UNREACHABLE;
+  }
+
+  stepsFrom({ x, y }: Point): number {
+    return this.stepsAt(this.#indexAt(x, y));
   }
 
   /** The middle of the next tile on the way, or nothing if it is already there or there's no way. */

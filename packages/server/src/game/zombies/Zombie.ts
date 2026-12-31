@@ -16,7 +16,7 @@ import type { Shootable } from "../shoot.ts";
 import { horde, zombieKinds } from "../tuning.ts";
 import type { ChaseMap } from "./ChaseMap.ts";
 
-interface Beginning extends Point {
+export interface Beginning extends Point {
   readonly kind: ZombieKind;
   /** 1 is as fast as its kind usually is. */
   readonly speed: number;
@@ -63,6 +63,15 @@ export class Zombie implements Shootable {
     this.#isAsleep = false;
   }
 
+  /** For one that has got what it came for. */
+  sleep(): void {
+    this.#isAsleep = true;
+  }
+
+  get distractedWithin(): number {
+    return this.#kind.distractedWithin;
+  }
+
   get isAlive(): boolean {
     return !this.#life.isOver;
   }
@@ -72,22 +81,24 @@ export class Zombie implements Shootable {
     return this.#life.ticksDead > horde.ticksBodiesLast;
   }
 
-  /** Moves one tick towards a person, and bites them or whatever door is in the way if it can. */
+  /** Moves one tick towards a person, or along its way, and bites them or any door it meets. */
   chase(prey: Survivor | undefined, { map, doors, ways }: Surroundings): void {
-    if (!prey || this.#isAsleep) return;
-    const distance = distanceBetween(this.state, prey.state);
-    const canCharge = distance < horde.chargesWithin && ways.isStraight(this.state, prey.state);
-    const goal = canCharge ? prey.state : ways.nextStop(this.state);
+    if (this.#isAsleep) return;
+    const distance = prey ? distanceBetween(this.state, prey.state) : Infinity;
+    const isClose = distance < horde.chargesWithin;
+    const target = prey && isClose && ways.isStraight(this.state, prey.state) ? prey : undefined;
+    const goal = target ? target.state : ways.nextStop(this.state);
     if (goal && distance > horde.stopsAt) this.#walkTowards(goal, map);
     if (goal) this.#face(goal);
     if (!goal || this.#ticksUntilBite > 0) return;
-    const { biteDamage, ticksBetweenBites } = this.#kind;
-    if (canCharge) {
-      if (distance >= horde.bitesWithin) return;
-      prey.bite(biteDamage);
+    const { biteDamage, doorDamage, ticksBetweenBites } = this.#kind;
+    const reach = this.hitRadius + horde.bitesWithin;
+    if (target) {
+      if (distance >= reach) return;
+      target.bite(biteDamage);
     } else {
-      if (distanceBetween(this.state, goal) >= horde.bitesWithin + HALF_TILE) return;
-      if (!doors.damageAt(goal, biteDamage)) return;
+      if (distanceBetween(this.state, goal) >= reach + HALF_TILE) return;
+      if (!doors.damageAt(goal, doorDamage)) return;
     }
     this.#ticksUntilBite = ticksBetweenBites;
   }

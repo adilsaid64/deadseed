@@ -1,4 +1,11 @@
-import { BuildingKind, type GameMap, isLandmark, type Landmark } from "@deadseed/shared";
+import {
+  BuildingKind,
+  type GameMap,
+  HORDE,
+  isLandmark,
+  type Landmark,
+  NOBODY,
+} from "@deadseed/shared";
 
 const LANDMARK_NAMES: Readonly<Record<Landmark, string>> = {
   [BuildingKind.Hospital]: "hospital",
@@ -17,6 +24,11 @@ export function baseName(map: GameMap, building: number): string {
 /** People count from one. */
 export function squadName(squad: number): string {
   return `Squad ${squad + 1}`;
+}
+
+/** Whoever holds a base, or is taking one. */
+export function sideName(side: number): string {
+  return side === NOBODY || side === HORDE ? "The horde" : squadName(side);
 }
 
 export function counted(count: number, thing: string): string {

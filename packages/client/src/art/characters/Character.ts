@@ -38,6 +38,7 @@ export class Character {
       fallen: new Fallen(scene, outfit),
     };
     const parts = Object.values(this.#figures).flatMap(({ below, turning }) => [below, turning]);
+    for (const part of parts) part.setScale(outfit.size);
     this.#nameTag = new NameTag(scene);
     this.#container = scene.add.container(0, 0, [...parts, this.#nameTag.text]).setDepth(depth);
     if (outfit.isShared) return;

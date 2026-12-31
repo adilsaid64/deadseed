@@ -1,5 +1,6 @@
-import { type BrowserContext, expect, test } from "@playwright/test";
+import { type BrowserContext, expect } from "@playwright/test";
 import { SIGN_IN_PAGE, SIGN_IN_PORT } from "../playwright.config.ts";
+import { test } from "./test.ts";
 
 const CLIENT = "the-game";
 

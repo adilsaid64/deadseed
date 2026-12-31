@@ -5,6 +5,7 @@ import {
   type Healer,
   Item,
   type RealItem,
+  type Stance,
   TICKS_PER_SECOND,
   ZombieKind,
 } from "@deadseed/shared";
@@ -119,6 +120,16 @@ export const stocks: Readonly<Record<BuildingKind, Stock>> = {
   },
 };
 
+interface ZombieRules {
+  readonly health: number;
+  readonly biteDamage: number;
+  readonly ticksBetweenBites: number;
+  readonly speedPerSecond: Readonly<Record<Stance, number>>;
+  readonly doorDamage: number;
+  /** One in a wave goes after anyone this many tiles away, instead of its base. */
+  readonly distractedWithin: number;
+}
+
 export const zombieKinds = {
   [ZombieKind.Walker]: {
     health: 42,
@@ -126,6 +137,8 @@ export const zombieKinds = {
     ticksBetweenBites: 24,
     /** Much slower than people on land, but slightly faster in water. */
     speedPerSecond: { walking: 62, swimming: 105 },
+    doorDamage: 10,
+    distractedWithin: 8,
   },
   /** Weak, but only just slower than people, so walking away from it doesn't work for long. */
   [ZombieKind.Runner]: {
@@ -133,8 +146,19 @@ export const zombieKinds = {
     biteDamage: 8,
     ticksBetweenBites: 20,
     speedPerSecond: { walking: 160, swimming: 105 },
+    doorDamage: 8,
+    distractedWithin: 10,
   },
-} as const satisfies Record<ZombieKind, object>;
+  /** Slow, and hard to kill. One does as much to a door as one person can repair. */
+  [ZombieKind.Brute]: {
+    health: 300,
+    biteDamage: 24,
+    ticksBetweenBites: 40,
+    speedPerSecond: { walking: 54, swimming: 80 },
+    doorDamage: 160,
+    distractedWithin: 2,
+  },
+} as const satisfies Record<ZombieKind, ZombieRules>;
 
 export const doors = {
   /** A pistol needs over a minute. Other guns are faster, but nobody can carry enough rounds. */
@@ -152,10 +176,14 @@ export const conquest = {
   secondsLong: 10 * 60,
   /** How long a squad has to have a base to itself to take it. */
   ticksToTake: 10 * TICKS_PER_SECOND,
+  /** Longer for zombies, so there is time to get back. */
+  ticksForHordeToTake: 20 * TICKS_PER_SECOND,
   /** Nothing for the first, so staying at home earns nothing. */
   pointsPerSecond: (bases: number): number => Math.max(0, bases - 1),
   /** Much less than a base earns, or people would hunt each other instead. */
   pointsPerKill: 5,
+  /** For still having the base once a whole wave is dead, or it would pay to ignore them. */
+  pointsPerWave: 50,
 } as const;
 
 /** The zombies asleep in every base that nobody holds. */
@@ -163,8 +191,25 @@ export const nests = {
   startWith: 16,
   /** Those left grow each time a base is taken, so the last is always the hardest. */
   growBy: 8,
+  /** Zombies take bases back, so without this they would never stop growing. */
+  most: 32,
   /** One in this many is a runner. */
   runnerEvery: 2,
+} as const;
+
+/** Zombies that go for a base of whoever is in front. */
+export const waves = {
+  firstAfter: 90 * TICKS_PER_SECOND,
+  ticksBetween: 90 * TICKS_PER_SECOND,
+  /** Everyone is told where this long before. Enough to cross the map. */
+  warning: 20 * TICKS_PER_SECOND,
+  /** How many come. Being further in front, or having more people, brings more. */
+  size: { startWith: 6, perWave: 2, perExtraBase: 2, perExtraPerson: 3, most: 40 },
+  /** One in this many. A small wave has no brutes. */
+  runnerEvery: 3,
+  bruteEvery: 8,
+  /** How many tiles they start from the base, along the way they walk. */
+  arriveBetween: { nearest: 15, furthest: 30 },
 } as const;
 
 export const horde = {
@@ -182,10 +227,15 @@ export const horde = {
   chargesWithin: 150,
   /** How close its middle gets to yours. */
   stopsAt: 24,
-  bitesWithin: 31,
+  /** Measured from its edge, so big ones reach further. */
+  bitesWithin: 16,
   turnPerSecond: 8,
-  /** Zombies closer together than this push each other apart. */
-  personalSpace: 25,
+  /** They push each other apart when closer than this share of both their widths. */
+  personalSpace: 5 / 6,
+  /** Gentler than any of them walks, or a few would wedge each other in a narrow gap for ever. */
+  jostlePerSecond: 18,
+  /** They can squeeze to this share of their space. Any closer, and they are pushed hard. */
+  squeezesTo: 0.7,
   pushedBackByShot: 4,
   ticksBodiesLast: 8 * TICKS_PER_SECOND,
 } as const;

@@ -1,5 +1,6 @@
-import { expect, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type WebSocketRoute } from "@playwright/test";
 import { createMatch, openGame } from "./players.ts";
+import { test } from "./test.ts";
 
 test("the menu fits a phone held either way", async ({ browser }) => {
   for (const viewport of [
@@ -98,5 +99,4 @@ test("when a match ends, the menu comes back and the keyboard is yours again", a
   await codeBox.pressSequentially("B");
   await expect(codeBox).toHaveValue("ABC");
   expect(player.errors).toEqual([]);
-  await page.context().close();
 });

@@ -2,6 +2,7 @@ import {
   buildingsOf,
   buildingsOpenTo,
   type GameMap,
+  HORDE,
   isInBuilding,
   NOBODY,
   type Point,
@@ -89,6 +90,18 @@ export class Bases {
     return buildingsOf(NOBODY, this.#states);
   }
 
+  /** The squad that has a building, or `NOBODY`. */
+  holderOf(building: number): number {
+    return this.#baseAt(building).state.holder;
+  }
+
+  /** Somewhere to stand inside a building, with as much room round it as there is. */
+  middleOf(building: number): Point {
+    const [middle] = this.#baseAt(building).shelter.places;
+    if (!middle) throw new Error("There is no room in that base");
+    return middle;
+  }
+
   /** How many there are altogether. */
   get count(): number {
     return this.#bases.length;
@@ -97,14 +110,14 @@ export class Bases {
   step(living: readonly SquadMember[], zombies: readonly Point[]): void {
     for (const base of this.#bases) {
       base.state.zombies = zombies.filter((zombie) => this.#isIn(base, zombie)).length;
-      const inside = new Set(this.#inside(base, living).map(({ squad }) => squad));
-      const isDefended = inside.delete(base.state.holder);
-      const [taker = NOBODY, another] = inside;
-      if (taker === NOBODY) this.#slipBack(base);
-      // Nobody gets anywhere while there is anyone to fight, alive or not.
-      else if (!isDefended && another === undefined && base.state.zombies === 0) {
-        this.#take(base, taker);
-      }
+      const sides = new Set(this.#inside(base, living).map(({ squad }) => squad));
+      if (base.state.zombies > 0) sides.add(HORDE);
+      const { holder } = base.state;
+      const isDefended = sides.delete(holder === NOBODY ? HORDE : holder);
+      const [taker, another] = sides;
+      if (taker === undefined) this.#slipBack(base);
+      // Nobody gets anywhere while there is another side to fight.
+      else if (!isDefended && another === undefined) this.#take(base, taker);
     }
   }
 
@@ -128,6 +141,12 @@ export class Bases {
     return nearest && placeIn(this.#map, nearest.shelter, surroundings);
   }
 
+  #baseAt(building: number): Base {
+    const base = this.#bases.find(({ shelter }) => shelter.index === building);
+    if (!base) throw new Error("That building isn't a base");
+    return base;
+  }
+
   get #states(): BaseState[] {
     return this.#bases.map(({ state }) => state);
   }
@@ -144,8 +163,8 @@ export class Bases {
     if (base.state.taker !== taker) base.ticksTaken = 0;
     base.state.taker = taker;
     this.#setTicks(base, base.ticksTaken + 1);
-    if (base.ticksTaken < conquest.ticksToTake) return;
-    this.#setHolder(base, taker);
+    if (base.ticksTaken < ticksToTake(taker)) return;
+    this.#setHolder(base, taker === HORDE ? NOBODY : taker);
     this.#setTicks(base, 0);
   }
 
@@ -161,9 +180,13 @@ export class Bases {
 
   #setTicks(base: Base, ticks: number): void {
     base.ticksTaken = ticks;
-    base.state.taken = Math.floor((ticks / conquest.ticksToTake) * 100);
+    base.state.taken = Math.floor((ticks / ticksToTake(base.state.taker)) * 100);
     if (ticks === 0) base.state.taker = NOBODY;
   }
+}
+
+function ticksToTake(side: number): number {
+  return side === HORDE ? conquest.ticksForHordeToTake : conquest.ticksToTake;
 }
 
 function distanceTo({ places }: Shelter, { x, y }: Point): number {

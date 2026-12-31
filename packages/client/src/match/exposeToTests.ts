@@ -49,6 +49,7 @@ export function exposeToTests(inside: Inside): void {
       taken,
       zombies,
     })),
+    wave: { building: state.wave.building, secondsLeft: state.wave.secondsLeft },
     points: state.squads.map(({ points }) => points),
     doors: Object.fromEntries(
       [...state.doors].map(([id, { health, isOpen }]) => [id, { health, isOpen }]),

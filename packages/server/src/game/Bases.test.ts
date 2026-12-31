@@ -1,4 +1,4 @@
-import { createRandom, NOBODY, type Point, TICKS_PER_SECOND } from "@deadseed/shared";
+import { createRandom, HORDE, NOBODY, type Point, TICKS_PER_SECOND } from "@deadseed/shared";
 import { MatchState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
 import { Bases } from "./Bases.ts";
@@ -86,6 +86,22 @@ test("a base can't be taken while there is a zombie inside", () => {
   expect(first).toMatchObject({ holder: 0, taken: 50, zombies: 1 });
   wait([enemy], half);
   expect(first).toMatchObject({ holder: 1, zombies: 0 });
+});
+
+test("zombies with a base to themselves take it for the horde, slower than people", () => {
+  const { bases, changed, first, wait } = startBases();
+  const { state: zombie } = inside(0);
+  wait([inside(0)], conquest.ticksForHordeToTake, [zombie]);
+  expect(first).toMatchObject({ holder: 0, taken: 0 });
+  wait([], conquest.ticksForHordeToTake / 2, [zombie]);
+  expect(first).toMatchObject({ holder: 0, taker: HORDE, taken: 50 });
+  wait([], conquest.ticksForHordeToTake / 2, [zombie]);
+  expect(first).toMatchObject({ holder: NOBODY, taker: NOBODY, taken: 0 });
+  expect(changed).toEqual([first.building]);
+  expect(bases.of(0).size).toBe(0);
+  // It is theirs now, so there is nothing more to take.
+  wait([], TICKS_PER_SECOND, [zombie]);
+  expect(first.taker).toBe(NOBODY);
 });
 
 test("you come back in your nearest base, but never with an enemy inside", () => {

@@ -6,12 +6,12 @@ import {
   NOBODY,
   type Point,
 } from "@deadseed/shared";
-import type { BaseState, MatchState } from "@deadseed/shared/messages";
+import type { BaseState, MatchState, SquadState, WaveState } from "@deadseed/shared/messages";
 import { find, write } from "../page.ts";
-import { baseName, squadName } from "./names.ts";
+import { baseName, counted, sideName } from "./names.ts";
 
 /** News never hides anything that matters more. */
-const Importance = { Welcome: 0, Door: 1, Base: 2 } as const;
+const Importance = { Welcome: 0, Door: 1, Wave: 2, Base: 3 } as const;
 type Importance = (typeof Importance)[keyof typeof Importance];
 
 const WELCOME_MS = 7000;
@@ -37,23 +37,33 @@ interface WatchedBase {
 interface Settings {
   readonly map: GameMap;
   readonly squad: number;
+  readonly squads: MatchState["squads"];
   readonly bases: MatchState["bases"];
+  readonly wave: WaveState;
   readonly doors: MatchState["doors"];
 }
 
-/** Tells you which bases are yours, and when something happens to one. */
+/** Tells you which bases are yours, and what is happening to any of them. */
 export class BaseNews {
   readonly #line = find("news", HTMLElement);
   readonly #squad: number;
   readonly #states: MatchState["doors"];
   readonly #bases: readonly WatchedBase[];
+  readonly #wave: WaveState;
+  readonly #own: SquadState | undefined;
+  #wavesBeaten: number;
+  #target = NOBODY;
+  #secondsToWave = 0;
   readonly #doors: readonly WatchedDoor[];
   #msLeft = 0;
   #importance: Importance = Importance.Welcome;
 
-  constructor({ map, squad, bases, doors }: Settings) {
+  constructor({ map, squad, squads, bases, wave, doors }: Settings) {
     this.#squad = squad;
     this.#states = doors;
+    this.#wave = wave;
+    this.#own = squads[squad];
+    this.#wavesBeaten = this.#own?.wavesBeaten ?? 0;
     this.#bases = [...bases].map((state) => ({
       state,
       name: baseName(map, state.building),
@@ -77,10 +87,10 @@ export class BaseNews {
     );
   }
 
-  /** Where your doors are being damaged, and your bases taken. */
+  /** Where your doors are being damaged, and your bases attacked or taken. */
   get alarms(): Point[] {
     const doors = this.#doors.filter(({ alarmMsLeft }) => alarmMsLeft > 0);
-    const bases = this.#bases.filter(({ state }) => this.#isBeingLost(state));
+    const bases = this.#bases.filter(({ state }) => this.#isInDanger(state));
     return [...doors, ...bases].map(({ middle }) => middle);
   }
 
@@ -92,6 +102,7 @@ export class BaseNews {
     );
     for (const door of this.#doors) this.#watchDoor(door, own.has(door.building), elapsedMs);
     for (const base of this.#bases) this.#watchBase(base);
+    this.#watchWave();
     this.#line.hidden = this.#msLeft <= 0;
   }
 
@@ -100,7 +111,7 @@ export class BaseNews {
     door.alarmMsLeft = isYours ? door.alarmMsLeft - elapsedMs : 0;
     if (isYours && health < door.health) {
       door.alarmMsLeft = ALARM_MS;
-      const name = this.#bases.find(({ state }) => state.building === door.building)?.name;
+      const name = this.#baseAt(door.building)?.name;
       const isBroken = health === 0;
       this.#tell(
         `A door of your ${name} is ${isBroken ? "broken" : "being damaged"}!`,
@@ -115,9 +126,9 @@ export class BaseNews {
     const { name, state } = base;
     // It also counts down, once they have gone.
     if (this.#isBeingLost(state) && state.taken > base.taken) {
-      this.#tell(`${squadName(state.taker)} is taking your ${name}!`, ALARM_MS, Importance.Base);
+      this.#tell(`${sideName(state.taker)} is taking your ${name}!`, ALARM_MS, Importance.Base);
     }
-    if (state.holder !== base.holder && state.holder !== NOBODY) {
+    if (state.holder !== base.holder) {
       this.#tell(this.#changeOf(base), ALARM_MS, Importance.Base);
     }
     base.holder = state.holder;
@@ -129,9 +140,39 @@ export class BaseNews {
     if (state.holder === this.#squad) {
       return `You have the ${name}! Its doors are fixed, and only open for your squad.`;
     }
-    const newHolder = squadName(state.holder);
+    const newHolder = sideName(state.holder);
     if (holder === this.#squad) return `You lost the ${name} to ${newHolder.toLowerCase()}!`;
     return `${newHolder} has the ${name}.`;
+  }
+
+  /** Your own counts down. You only hear once about someone else's. */
+  #watchWave(): void {
+    const { building, secondsLeft } = this.#wave;
+    const isNew = building !== this.#target;
+    const base = this.#baseAt(building);
+    if (base?.state.holder === this.#squad && (isNew || secondsLeft !== this.#secondsToWave)) {
+      const when = secondsLeft > 0 ? `coming in ${counted(secondsLeft, "second")}` : "on the way";
+      this.#tell(`Zombies are ${when} to take your ${base.name}!`, ALARM_MS, Importance.Wave);
+    } else if (base && isNew) {
+      const whose = `${sideName(base.state.holder)}'s ${base.name}`;
+      this.#tell(`Zombies are coming for ${whose}.`, ALARM_MS, Importance.Wave);
+    }
+    this.#target = building;
+    this.#secondsToWave = secondsLeft;
+    const { wavesBeaten = 0 } = this.#own ?? {};
+    if (wavesBeaten > this.#wavesBeaten) {
+      this.#tell("You beat the wave! Bonus points.", ALARM_MS, Importance.Wave);
+    }
+    this.#wavesBeaten = wavesBeaten;
+  }
+
+  #baseAt(building: number): WatchedBase | undefined {
+    return this.#bases.find(({ state }) => state.building === building);
+  }
+
+  #isInDanger(state: BaseState): boolean {
+    const isTarget = state.building === this.#wave.building && state.holder === this.#squad;
+    return isTarget || this.#isBeingLost(state);
   }
 
   #isBeingLost({ holder, taker }: BaseState): boolean {

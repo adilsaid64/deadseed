@@ -29,6 +29,7 @@ function startNests(mapCode = "map-3") {
     states: zombies,
     random: createRandom(1),
     mostAlive: 0,
+    hasNests: true,
   });
   const [first, second] = findShelters(map, createRandom(1));
   if (!first || !second) throw new Error("There aren't enough bases");

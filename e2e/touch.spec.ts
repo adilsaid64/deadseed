@@ -1,5 +1,6 @@
-import { type CDPSession, expect, test } from "@playwright/test";
+import { type CDPSession, expect } from "@playwright/test";
 import { debug, openGame, waitForMatch } from "./players.ts";
+import { test } from "./test.ts";
 
 interface Thumb {
   readonly id: number;

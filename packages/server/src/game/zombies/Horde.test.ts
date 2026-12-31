@@ -28,6 +28,7 @@ function startHorde(map: GameMap, seed = 1, mostAlive = 60) {
     states: zombies,
     random: createRandom(seed),
     mostAlive,
+    hasNests: false,
   });
   return { theHorde, zombies, doors, doorStates };
 }

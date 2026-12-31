@@ -5,7 +5,8 @@ random world together, and shoot the zombies that come for them on land and in w
 medkits lie in the buildings. Each player has a bag that holds five things, and collects ammo by walking
 over it. Each squad has a base, whose doors only open for them. Anyone else has to break one down
 while the squad repairs it. Stay inside an enemy's base with none of them in it, and it becomes yours.
-Bases that nobody holds are full of zombies, which have to be cleared out first. Holding more than one
+Bases that nobody holds are full of zombies, which have to be cleared out first. Waves of
+zombies attack the bases of whoever is in front, each one bigger than the last. Holding more than one
 base earns points. A match ends when one squad has every base, or after 10 minutes, when the most
 points wins. A squad with no rivals always plays the full 10 minutes.
 

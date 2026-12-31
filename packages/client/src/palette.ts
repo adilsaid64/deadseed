@@ -212,6 +212,20 @@ export const palette = {
         [88, 62, 50],
       ],
     },
+    /** Bloated and grey, bursting out of its clothes. */
+    brute: {
+      eyes: "#ffb02e",
+      skin: [
+        [122, 132, 126],
+        [134, 126, 118],
+        [108, 124, 112],
+      ],
+      clothes: [
+        [58, 52, 50],
+        [50, 56, 62],
+        [66, 54, 42],
+      ],
+    },
   },
   title: { bone: [239, 232, 212], blood: [196, 44, 34], leaf: [140, 178, 74] },
   icon: { ground: [16, 26, 24], glow: [74, 112, 72], withered: [186, 134, 62] },
@@ -219,6 +233,8 @@ export const palette = {
   squads: {
     /** For bases that nobody holds. */
     nobody: [214, 206, 184],
+    /** For zombies that are taking one. */
+    horde: [196, 52, 46],
     yours: [140, 180, 66],
     others: [
       [232, 128, 46],
