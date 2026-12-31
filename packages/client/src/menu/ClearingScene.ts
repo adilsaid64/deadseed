@@ -13,7 +13,9 @@ import { Character } from "../art/characters/Character.ts";
 import { Night } from "../art/Night.ts";
 import { lookOf } from "../art/people/look.ts";
 import { personOutfit } from "../art/people/personOutfit.ts";
+import type { Waves } from "../art/world/Waves.ts";
 import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
+import { prefersStillness } from "../page.ts";
 import { palette } from "../palette.ts";
 import { Depth } from "../scene/Depth.ts";
 import { drawWorld } from "../scene/drawWorld.ts";
@@ -29,27 +31,26 @@ interface ClearingSceneData {
   readonly seed: number;
   /** The survivor stands in the middle of this part of the page. */
   readonly stage: HTMLElement;
-  readonly isStill: boolean;
 }
 
 /** What is behind the menu: someone alone in the dark. Their torch follows the mouse. */
 export class ClearingScene extends Scene {
   #map!: GameMap;
   #stage!: HTMLElement;
-  #isStill = false;
+  readonly #isStill = prefersStillness();
   #camera!: FollowCamera;
   #night!: Night;
+  #waves!: Waves;
   #survivor!: Character;
   #lurkers: { readonly lurker: Lurker; readonly character: Character }[] = [];
   #mouse: Point | undefined;
   #aim = SWEEP.middle;
   #sweptMs = 0;
 
-  create({ seed, stage, isStill }: ClearingSceneData): void {
+  create({ seed, stage }: ClearingSceneData): void {
     this.#map = growClearing(seed);
     this.#stage = stage;
-    this.#isStill = isStill;
-    drawWorld(this, this.#map);
+    this.#waves = drawWorld(this, this.#map).waves;
 
     const random = createRandom(seed);
     const coat = Math.floor(random() * palette.person.coats.length);
@@ -84,6 +85,7 @@ export class ClearingScene extends Scene {
       character.place({ ...lurker.place, posture: "walking" }, elapsedMs);
       character.fade(isLit, elapsedMs);
     }
+    this.#waves.draw(elapsedMs);
     this.#night.draw(survivor, this.cameras.main.worldView, elapsedMs);
   }
 

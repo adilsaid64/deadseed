@@ -27,6 +27,10 @@ const { shoreWidth, tileSize } = tuning.world;
 /** The ground is made of chunky squares this wide. */
 const SQUARE = 5;
 const SQUARES_PER_TILE = tileSize / SQUARE;
+/** How far from land each part of the water reaches, in tiles. The foam is one square wide. */
+const SHORE = shoreWidth / tileSize;
+const FOAM = SHORE + SQUARE / tileSize;
+const SHALLOWS = 1.2;
 
 /** Paints the whole map's ground and buildings once. A much bigger world will need painting in parts. */
 export function paintGround(scene: Scene, map: GameMap): GameObjects.Image {
@@ -116,8 +120,9 @@ function squareColour(
             ([across = 0, down = 0]) =>
               tileNear(tileX + nudgeX + across, tileY + nudgeY + down) !== Tile.Water,
           );
-        if (near(shoreWidth / tileSize)) return colours.shore;
-        return brighten(colours.water, near(1.2) ? 1.12 : 0.95);
+        if (near(SHORE)) return colours.shore;
+        if (near(FOAM)) return palette.foam;
+        return brighten(colours.water, near(SHALLOWS) ? 1.2 : 0.95);
       }
       case Tile.Wall:
         return palette.underWall;
