@@ -1,9 +1,17 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
+import type { PlayerStore } from "@deadseed/players";
 import { LOCAL_PLAYER_HEADER } from "@deadseed/shared/lobby";
 import { handleRequest } from "../handleRequest.ts";
+import type { LobbyService } from "../LobbyService.ts";
+import { WORLD_HEADER } from "./worldHeader.ts";
+
+interface Services {
+  readonly lobbyIn: (world: string) => LobbyService;
+  readonly players: PlayerStore;
+}
 
 /** Lets an ordinary local web server answer with the same code the function on AWS uses. */
-export function serve(services: Parameters<typeof handleRequest>[1]): Server {
+export function serve({ lobbyIn, players }: Services): Server {
   return createServer(async (incoming, outgoing) => {
     const account = incoming.headers[LOCAL_PLAYER_HEADER];
     if (typeof account !== "string" || !account) {
@@ -15,7 +23,8 @@ export function serve(services: Parameters<typeof handleRequest>[1]): Server {
       method: incoming.method ?? "GET",
       body: await readBody(incoming),
     });
-    const response = await handleRequest(request, services, account);
+    const lobby = lobbyIn(String(incoming.headers[WORLD_HEADER] ?? ""));
+    const response = await handleRequest(request, { lobby, players }, account);
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(await response.text());
   });

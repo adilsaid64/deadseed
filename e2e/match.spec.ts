@@ -17,9 +17,10 @@ const SECOND_NAME = "Bob the 2nd";
 const RIGHT_EDGE = { x: 940, y: 300 };
 
 async function startTogether(browser: Browser): Promise<[Player, Player]> {
-  const [first, second] = [await openGame(browser), await openGame(browser)];
+  const first = await openGame(browser);
+  const second = await openGame(browser, {}, first);
   await first.page.goto("/");
-  await first.page.getByRole("button", { name: "Create a match" }).click();
+  await first.page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(first.page.locator("#waiting-code")).toHaveText(/^\w{5}$/);
   const code = await first.page.locator("#waiting-code").innerText();
   await second.page.goto("/");
@@ -230,44 +231,48 @@ test("refreshing the page brings you back as the same player, and your stats add
 test("you can join a match that has already started, or leave before it does", async ({
   browser,
 }) => {
-  const [first, late] = [await openGame(browser), await openGame(browser)];
+  const first = await openGame(browser);
+  const late = await openGame(browser, {}, first);
   await createMatch(first);
   const code = await first.page.locator("#shown-code").innerText();
+  // Play goes to a friend's match when you have its link, without looking for another.
+  await late.page.route("**/api/play", (route) => route.abort());
   await late.page.goto(`/#${code}`);
-  await late.page.getByRole("button", { name: "Join" }).click();
+  await late.page.getByRole("button", { name: "Play", exact: true }).click();
   await waitForMatch(late);
   await expect(late.page.locator("#waiting-room")).toBeHidden();
   await expect(late.page.locator("#player-count")).toHaveText("2 players here");
 
+  // Play finds them too, without any code.
+  const stranger = await openGame(browser, {}, first);
+  await stranger.page.goto("/");
+  await stranger.page.getByRole("button", { name: "Play", exact: true }).click();
+  await waitForMatch(stranger);
+  await expect(stranger.page.locator("#shown-code")).toHaveText(code);
+  await expect(stranger.page.locator("#player-count")).toHaveText("3 players here");
+
   const leaver = await openGame(browser);
   await leaver.page.goto("/");
-  await leaver.page.getByRole("button", { name: "Create a match" }).click();
+  await leaver.page.getByRole("button", { name: "Play", exact: true }).click();
   await leaver.page.getByRole("button", { name: "Leave" }).click();
   await expect(leaver.page.getByText("You left the match, or it ended.")).toBeVisible();
   await expect(leaver.page.locator("#stats")).toBeHidden();
-  expect([...first.errors, ...late.errors, ...leaver.errors]).toEqual([]);
+  expect([first, late, stranger, leaver].flatMap(({ errors }) => errors)).toEqual([]);
 });
 
-test("a waiting room keeps AWS awake, and doesn't need the first host to start", async ({
-  browser,
-}) => {
-  const [first, second] = [await openGame(browser), await openGame(browser)];
+test("a waiting room doesn't need the first host to start", async ({ browser }) => {
+  const first = await openGame(browser);
+  const second = await openGame(browser, {}, first);
   await first.page.goto("/");
-  await first.page.getByRole("button", { name: "Create a match" }).click();
+  await first.page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(first.page.locator("#waiting-code")).toHaveText(/^\w{5}$/);
   const code = await first.page.locator("#waiting-code").innerText();
 
   const { page } = second;
-  const sent: string[] = [];
-  page.on("websocket", (socket) =>
-    socket.on("framesent", ({ payload }) => sent.push(payload.toString())),
-  );
-  await page.clock.install();
   await page.goto(`/#${code}`);
   await page.getByRole("button", { name: "Join" }).click();
   await expect(page.getByText("Waiting for Survivor to start")).toBeVisible();
-  await page.clock.fastForward(60_000);
-  await expect.poll(() => sent.some((message) => message.includes("keep-awake"))).toBe(true);
+  await expect(page.locator("#starts-in")).toHaveText(/^Starts in [1-5]\ds$/);
 
   await first.page.close();
   await page.getByRole("button", { name: "Start" }).click();
@@ -343,7 +348,7 @@ test("a match that refuses you, or goes quiet, says so instead of hanging", asyn
     [quiet, 10_000],
   ] as const) {
     await page.goto("/");
-    await page.getByRole("button", { name: "Create a match" }).click();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
     const message = page.locator("#message");
     await expect(message).toHaveText("Couldn't join that match. Try again.", {
       timeout: longestMs,

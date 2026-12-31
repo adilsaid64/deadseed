@@ -23,7 +23,7 @@ const lobby = new LobbyService({
   store: new DynamoLobbyStore({
     client: database,
     table: settings.lobbyTable,
-    mostLobbies: settings.mostMatches,
+    places: settings.mostMatches,
     // A minute more than a match can last, so its place is never given away too early.
     lifeSeconds: (settings.mostMinutes + 1) * 60,
   }),

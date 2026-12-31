@@ -1,7 +1,7 @@
 import { Client, type Room, ServerError } from "@colyseus/sdk";
 import type { Seat } from "@deadseed/shared/lobby";
 import { CloseReason, MatchState } from "@deadseed/shared/messages";
-import { joinLobby, LobbyProblem } from "./lobby.ts";
+import { joinLobby, NoWayIn } from "./lobby.ts";
 import { hasArrived } from "./self.ts";
 import { useSubprotocols } from "./subprotocols.ts";
 
@@ -41,7 +41,7 @@ async function takeSeat(address: string, seat: Seat): Promise<MatchConnection> {
     } catch (error) {
       const reason = reasonFor(error);
       const refusal = reason && REFUSALS[reason];
-      if (refusal) throw new LobbyProblem(refusal);
+      if (refusal) throw new NoWayIn(refusal);
       if (reason || Date.now() > giveUpAt) throw error;
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }

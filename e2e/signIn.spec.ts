@@ -34,9 +34,9 @@ async function openMenu(page: Page, address = HOME) {
 
 test("you make an account in the game, and still have the code you were sent", async ({ page }) => {
   const { box, fill, press, cognito } = await openMenu(page, `${HOME}#ABCDE`);
-  const create = page.getByRole("button", { name: "Create a match" });
+  const play = page.getByRole("button", { name: "Play", exact: true });
   await expect(page.getByRole("button", { name: "Sign in to play" })).toBeVisible();
-  await expect(create).toBeHidden();
+  await expect(play).toBeHidden();
   await expect(page.getByLabel("Or join with a code")).toBeHidden();
   await page.screenshot({ path: "test-results/signed-out.png" });
 
@@ -85,9 +85,7 @@ test("you stay signed in until you sign out, or the lobby turns you away", async
   // Each pass has run out by the time it is next needed.
   cognito.passSeconds = 1;
   let status = 200;
-  await page.route("**/api/lobbies", (route) =>
-    route.fulfill({ status, json: { status: "has-one", code: "QWERT" } }),
-  );
+  await page.route("**/api/play", (route) => route.fulfill({ status, json: { status: "busy" } }));
   const signIn = async (): Promise<void> => {
     await page.getByRole("button", { name: "Sign in to play" }).click();
     await fill({ Email: EMAIL, Password: PASSWORD });
@@ -102,16 +100,13 @@ test("you stay signed in until you sign out, or the lobby turns you away", async
   await press("Close");
 
   await signIn();
-  const create = page.getByRole("button", { name: "Create a match" });
-  await create.click();
-  await expect(
-    page.getByText("You already have a match running. Its code is QWERT."),
-  ).toBeVisible();
-
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  // Turned away while waiting for a place, which is when a sign-in is most likely to run out.
+  await expect(page.getByText("Every match is full.")).toBeVisible();
   status = 401;
-  await create.click();
   await expect(page.getByText("Sign in again to keep playing.")).toBeVisible();
-  await expect(create).toBeHidden();
+  await expect(play).toBeHidden();
 
   await signIn();
   await page.getByRole("button", { name: "Sign out" }).click();

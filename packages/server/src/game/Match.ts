@@ -11,6 +11,7 @@ import {
   type PlayerInput,
   type Point,
   packTiles,
+  TICKS_PER_SECOND,
 } from "@deadseed/shared";
 import {
   BuildingState,
@@ -31,7 +32,7 @@ import { Roster } from "./Roster.ts";
 import { Survivor } from "./Survivor.ts";
 import { shoot } from "./shoot.ts";
 import type { Tally } from "./Tally.ts";
-import { fairness, survival } from "./tuning.ts";
+import { conquest, fairness, survival } from "./tuning.ts";
 import { generateMap } from "./world/generateMap.ts";
 import { findOutskirts } from "./world/outskirts.ts";
 import { furthestFrom, townSquare } from "./world/places.ts";
@@ -79,12 +80,14 @@ export class Match {
   readonly #waves: Waves;
   readonly #hasWaves: boolean;
   #hasHadPlayers = false;
+  #ticksWaited = 0;
 
   constructor(settings: MatchSettings, players: Players) {
     const { mapCode, secretSeed, mostZombies, hasNests, hasWaves, secondsLong } = settings;
     this.#players = players;
     this.map = generateMap(mapCode);
     this.state.phase = Phase.Waiting;
+    this.state.startsIn = conquest.longestWaitSeconds;
     this.#roster = new Roster(this.state);
     this.#bases = new Bases({
       map: this.map,
@@ -137,6 +140,12 @@ export class Match {
     return this.state.phase === Phase.Over;
   }
 
+  /** Whether there is enough of it left for someone new. */
+  get isWorthJoining(): boolean {
+    if (this.#isWaiting) return true;
+    return this.#isPlaying && this.state.secondsLeft >= conquest.leastSecondsToJoin;
+  }
+
   /** Whether anyone has ever joined. */
   get hasHadPlayers(): boolean {
     return this.#hasHadPlayers;
@@ -162,7 +171,18 @@ export class Match {
 
   /** Only the host can, and only once. */
   start(id: string): void {
-    if (!this.#isWaiting || id !== this.state.host) return;
+    if (this.#isWaiting && id === this.state.host) this.#begin();
+  }
+
+  /** Strangers wait together, so nobody can hold them all up by not starting it. */
+  #wait(): void {
+    this.#ticksWaited = this.isEmpty ? 0 : this.#ticksWaited + 1;
+    const seconds = Math.floor(this.#ticksWaited / TICKS_PER_SECOND);
+    this.state.startsIn = conquest.longestWaitSeconds - seconds;
+    if (this.state.startsIn === 0) this.#begin();
+  }
+
+  #begin(): void {
     this.state.phase = Phase.Playing;
     for (const each of this.#roster.ids) this.#enter(each);
     for (const building of this.#bases.spare) this.#horde.infest(building, this.#living);
@@ -205,6 +225,7 @@ export class Match {
 
   /** Moves the whole game forward by one tick. */
   step(): void {
+    if (this.#isWaiting) this.#wait();
     if (!this.#isPlaying) return;
     for (const [id, survivor] of this.#survivors) this.#act(id, survivor);
     const survivors = [...this.#survivors.values()];

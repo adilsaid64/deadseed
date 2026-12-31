@@ -24,7 +24,7 @@ for (const [held, viewport] of [
     await page.goto("/");
     await expect(page.getByText("Right thumb")).toBeVisible();
     await page.screenshot({ path: `test-results/phone-${held}-menu.png` });
-    await page.getByRole("button", { name: "Create a match" }).tap();
+    await page.getByRole("button", { name: "Play", exact: true }).tap();
     const startButton = page.getByRole("button", { name: "Start" });
     await expect(startButton).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `test-results/phone-${held}-waiting.png` });

@@ -1,13 +1,16 @@
-import { afterAll, expect, test, vi } from "vitest";
+import { VACANCY_PATH, type Vacancy } from "@deadseed/server/vacancy";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { LobbyService } from "./LobbyService.ts";
+import type { LobbyStore } from "./LobbyStore.ts";
 import { LocalMatchHost } from "./local/LocalMatchHost.ts";
 import { MemoryLobbyStore } from "./local/MemoryLobbyStore.ts";
 import type { MatchHost } from "./MatchHost.ts";
 
 const localHost = new LocalMatchHost();
 afterAll(() => localHost.stopAll());
+afterEach(() => void vi.useRealTimers());
 
-function lobbyOn(host: MatchHost, store = new MemoryLobbyStore(2)): LobbyService {
+function lobbyOn(host: MatchHost, store: LobbyStore = new MemoryLobbyStore(2)): LobbyService {
   return new LobbyService({ host, store, retryDelayMs: 1 });
 }
 
@@ -21,64 +24,118 @@ function fakeHost(changes: Partial<MatchHost> = {}): MatchHost {
   };
 }
 
+/** Matches called m-1, m-2 and so on, which say what the test wants them to. */
+function manyMatches(places = 3) {
+  const vacancies = new Map<string, Vacancy | "starting" | "over" | "silent">();
+  const store = new MemoryLobbyStore(places);
+  let started = 0;
+  const start = vi.fn(async () => {
+    const id = `m-${++started}`;
+    vacancies.set(id, "starting");
+    return id;
+  });
+  const host = fakeHost({
+    start,
+    state: async (id) => {
+      const now = vacancies.get(id);
+      return now === "starting" || now === "over" ? now : "ready";
+    },
+    reach: async (id) => ({ address: `http://${id}.test`, headers: {}, protocols: [] }),
+  });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (address) => {
+    const vacancy = vacancies.get(new URL(String(address)).hostname.replace(".test", ""));
+    return typeof vacancy === "object"
+      ? Response.json(vacancy)
+      : new Response(null, { status: 503 });
+  });
+  return { lobby: lobbyOn(host, store), store, start, vacancies };
+}
+
+const FULL = { isOpen: false, players: 12 };
 const ann = { account: "ann", name: "Ann" };
-let strangers = 0;
-/** An account nobody has used yet. */
-const someone = (): string => `someone-${strangers++}`;
 
 async function codeOf(lobby: LobbyService): Promise<string> {
-  const reply = await lobby.create(someone());
-  if (reply.status !== "created") throw new Error(reply.status);
+  const reply = await lobby.findMatch();
+  if (reply.status !== "found") throw new Error(reply.status);
   return reply.code;
 }
 
-test("starts a real match, and lets two players into it", async () => {
+test("starts a real match, and sends the next person to it", async () => {
   const lobby = lobbyOn(localHost);
   const code = await codeOf(lobby);
   expect((await lobby.join(code, ann)).status).toBe("starting");
   await vi.waitUntil(async () => (await lobby.join(code, ann)).status === "ready", {
     timeout: 15_000,
   });
+  expect(await codeOf(lobby)).toBe(code);
   const reply = await lobby.join(code.toLowerCase(), { account: "bob", name: "Bob" });
-  expect(reply).toMatchObject({ status: "ready", seat: { name: "match" } });
+  if (reply.status !== "ready") throw new Error(reply.status);
+  expect(reply.seat.name).toBe("match");
+  const vacancy = await (await fetch(`${reply.address}${VACANCY_PATH}`)).json();
+  expect(vacancy).toEqual({ isOpen: true, players: 0 });
 }, 20_000);
 
-test("never starts more matches than the limit, even when everyone asks at once", async () => {
-  const start = vi.fn(async () => "match");
-  const lobby = lobbyOn(fakeHost({ start }));
-  const replies = await Promise.all(Array.from({ length: 6 }, () => lobby.create(someone())));
-  expect(replies.filter(({ status }) => status === "created")).toHaveLength(2);
-  expect(replies.filter(({ status }) => status === "busy")).toHaveLength(4);
+test("everyone who asks at the same moment ends up in the same match", async () => {
+  const { lobby, start } = manyMatches();
+  const codes = await Promise.all(Array.from({ length: 10 }, () => codeOf(lobby)));
+  expect(new Set(codes).size).toBe(1);
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
+test("picks the fullest match with room, and starts another only when there is none", async () => {
+  const { lobby, vacancies } = manyMatches();
+  const first = await codeOf(lobby);
+  vacancies.set("m-1", FULL);
+  const second = await codeOf(lobby);
+  expect(second).not.toBe(first);
+  vacancies.set("m-2", { isOpen: true, players: 2 });
+  expect(await codeOf(lobby)).toBe(second);
+  vacancies.set("m-1", { isOpen: true, players: 11 });
+  expect(await codeOf(lobby)).toBe(first);
+  // About to end, so it isn't worth joining.
+  vacancies.set("m-1", { isOpen: false, players: 5 });
+  expect(await codeOf(lobby)).toBe(second);
+});
+
+test("never starts more matches than the limit, and reuses the places of finished ones", async () => {
+  const { lobby, start, vacancies } = manyMatches(2);
+  for (const id of ["m-1", "m-2"]) {
+    await codeOf(lobby);
+    vacancies.set(id, FULL);
+  }
+  const replies = await Promise.all(Array.from({ length: 6 }, () => lobby.findMatch()));
+  expect(replies).toEqual(replies.map(() => ({ status: "busy" })));
   expect(start).toHaveBeenCalledTimes(2);
+  vacancies.set("m-1", "over");
+  await codeOf(lobby);
+  expect(start).toHaveBeenCalledTimes(3);
 });
 
-test("gives a player one match at a time, and tells them its code", async () => {
-  const state = vi.fn<MatchHost["state"]>(async () => "ready");
-  const lobby = lobbyOn(fakeHost({ state }));
-  const first = await lobby.create("ann");
-  if (first.status !== "created") throw new Error(first.status);
-  expect(await lobby.create("ann")).toEqual({ status: "has-one", code: first.code });
-  state.mockResolvedValue("over");
-  expect((await lobby.create("ann")).status).toBe("created");
-});
+test("stops sending people to a match that never got going", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const { lobby, store, vacancies } = manyMatches();
+  // The lobby was cut off before it could say which match this is for.
+  await store.add({ code: "LOST1", place: 1, askedAt: Date.now(), ticketSecret: "secret" });
+  expect(await codeOf(lobby)).toBe("LOST1");
+  vi.advanceTimersByTime(61_000);
+  const stuck = await codeOf(lobby);
+  expect(stuck).not.toBe("LOST1");
+  expect(await store.find("LOST1")).toBeUndefined();
 
-test("gives a finished match's place to someone new", async () => {
-  const state = vi.fn<MatchHost["state"]>(async () => "ready");
-  const lobby = lobbyOn(fakeHost({ state }));
-  await lobby.create(someone());
-  await lobby.create(someone());
-  expect((await lobby.create(someone())).status).toBe("busy");
-  state.mockResolvedValueOnce("over");
-  expect((await lobby.create(someone())).status).toBe("created");
-  expect((await lobby.create(someone())).status).toBe("busy");
+  vacancies.set("m-1", "silent");
+  expect(await codeOf(lobby)).toBe(stuck);
+  vi.advanceTimersByTime(61_000);
+  expect(await codeOf(lobby)).not.toBe(stuck);
+  // AWS might still be running it, so it keeps its place.
+  expect(await store.list()).toHaveLength(2);
 });
 
 test("a match that fails to start doesn't use up a place", async () => {
   const start = vi.fn(async () => "match").mockRejectedValue(new Error("Not today"));
   const lobby = lobbyOn(fakeHost({ start }), new MemoryLobbyStore(1));
-  await expect(lobby.create("ann")).rejects.toThrow("Not today");
+  await expect(lobby.findMatch()).rejects.toThrow("Not today");
   start.mockResolvedValue("match");
-  expect((await lobby.create("ann")).status).toBe("created");
+  expect((await lobby.findMatch()).status).toBe("found");
 });
 
 test("a match whose lobby can't be saved is stopped before its place is given away", async () => {
@@ -92,18 +149,9 @@ test("a match whose lobby can't be saved is stopped before its place is given aw
   });
   const stop = async (matchId: string): Promise<void> => void steps.push(`stop ${matchId}`);
   const lobby = lobbyOn(fakeHost({ stop }), store);
-  await expect(lobby.create("ann")).rejects.toThrow("Not saved");
+  await expect(lobby.findMatch()).rejects.toThrow("Not saved");
   expect(steps).toEqual(["stop match", "free the place"]);
-  expect((await lobby.create("ann")).status).toBe("created");
-});
-
-test("tries another code when one is taken", async () => {
-  const store = new MemoryLobbyStore(2);
-  const add = vi.spyOn(store, "add").mockResolvedValueOnce({ status: "code-taken" });
-  const code = await codeOf(lobbyOn(fakeHost(), store));
-  const [taken, used] = add.mock.calls.map(([saved]) => saved.code);
-  expect(code).toBe(used);
-  expect(code).not.toBe(taken);
+  expect((await lobby.findMatch()).status).toBe("found");
 });
 
 test("doesn't know made-up codes, or matches that are over", async () => {

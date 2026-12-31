@@ -1,15 +1,16 @@
-import { randomBytes, randomInt } from "node:crypto";
 import type { StartMessage } from "@deadseed/server/start-message";
 import { type Identity, signTicket } from "@deadseed/server/ticket";
-import type { CreateReply, JoinReply, Seat } from "@deadseed/shared/lobby";
-import type { LobbyStore } from "./LobbyStore.ts";
-import type { MatchAddress, MatchHost } from "./MatchHost.ts";
+import type { JoinReply, PlayReply } from "@deadseed/shared/lobby";
+import type { Lobby, LobbyStore } from "./LobbyStore.ts";
+import type { MatchHost } from "./MatchHost.ts";
+import { MatchRequests } from "./MatchRequests.ts";
+import { newLobby } from "./newLobby.ts";
+import { pauseAfter } from "./pauseAfter.ts";
 
-/** No 0, O, 1, I or L, which are easy to mix up when read aloud. */
-const CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const CODE_LENGTH = 5;
-const CODE_TRIES = 5;
-const SEAT_TRIES = 5;
+const FIND_TRIES = 5;
+const RETRY_MS = 200;
+/** A match that still isn't ready by then has gone wrong, so nobody else is sent to it. */
+const LONGEST_START_MS = 60_000;
 
 interface Settings {
   readonly host: MatchHost;
@@ -18,112 +19,112 @@ interface Settings {
   readonly retryDelayMs?: number;
 }
 
-/** Creates lobbies and lets players into their matches. Knows nothing about where matches run. */
+/** What someone looking for a match needs to know about one that hasn't finished. */
+interface Running {
+  readonly lobby: Lobby;
+  /** A match that is starting has nobody in it yet, but will take whoever is sent there. */
+  readonly isOpen: boolean;
+  readonly players: number;
+}
+
+/** Finds matches and lets players into them. Knows nothing about where matches run. */
 export class LobbyService {
-  readonly #settings: Settings;
+  readonly #host: MatchHost;
+  readonly #store: LobbyStore;
+  readonly #retryDelayMs: number;
+  readonly #requests: MatchRequests;
 
-  constructor(settings: Settings) {
-    this.#settings = settings;
+  constructor({ host, store, retryDelayMs = RETRY_MS }: Settings) {
+    this.#host = host;
+    this.#store = store;
+    this.#retryDelayMs = retryDelayMs;
+    this.#requests = new MatchRequests(retryDelayMs);
   }
 
-  async create(owner: string): Promise<CreateReply> {
-    const ticketSecret = randomBytes(32).toString("base64url");
-    const lobby = await this.#addLobby(owner, ticketSecret);
-    if (lobby.status !== "created") return lobby;
+  /** The fullest match with room in it, or a new one if there is none. */
+  async findMatch(): Promise<PlayReply> {
+    for (let attempt = 1; attempt <= FIND_TRIES; attempt++) {
+      const running = await this.#running();
+      const [best] = running.filter(({ isOpen }) => isOpen).sort((a, b) => b.players - a.players);
+      if (best) return { status: "found", code: best.lobby.code };
 
-    try {
-      await this.#startMatch(lobby.code, ticketSecret);
-    } catch (error) {
-      await this.#settings.store.remove(lobby.code);
-      throw error;
+      const place = freePlace(running, this.#store.places);
+      if (!place) return { status: "busy" };
+      const lobby = newLobby(place);
+      if (await this.#store.add(lobby)) {
+        await this.#startMatch(lobby);
+        return { status: "found", code: lobby.code };
+      }
+      // Someone else got that place first. Looking again finds their match, so they end up together.
+      await pauseAfter(attempt, this.#retryDelayMs);
     }
-    return lobby;
+    throw new Error("Too many people were looking for a match at once");
   }
 
-  async #startMatch(code: string, ticketSecret: string): Promise<void> {
-    const { host, store } = this.#settings;
-    const matchId = await host.start(JSON.stringify({ ticketSecret } satisfies StartMessage));
-    try {
-      await store.setMatch(code, matchId);
-    } catch (error) {
-      // Nobody could ever find this match, and it would keep running without counting as a place.
-      await host.stop(matchId);
-      throw error;
-    }
-  }
-
-  /** Comes before starting the match, so nothing is ever started that the limits don't allow. */
-  async #addLobby(owner: string, ticketSecret: string): Promise<CreateReply> {
-    let hasTidied = false;
-    for (let attempt = 0; attempt < CODE_TRIES; attempt++) {
-      const code = makeCode();
-      const result = await this.#settings.store.add({ code, owner, ticketSecret });
-      if (result.status === "added") return { status: "created", code };
-      if (result.status === "code-taken") continue;
-      if (hasTidied || !(await this.#removeFinished())) return result;
-      hasTidied = true;
-    }
-    throw new Error("Couldn't find an unused code");
-  }
-
-  /** Matches end on their own. Their places are only needed back once someone is refused one. */
-  async #removeFinished(): Promise<boolean> {
-    const { host, store } = this.#settings;
-    const removed = await Promise.all(
-      (await store.list()).map(async ({ code, matchId }) => {
-        if (!matchId || (await host.state(matchId)) !== "over") return false;
-        await store.remove(code);
-        return true;
+  /** Every match that hasn't finished. Matches end on their own, and leave their places behind. */
+  async #running(): Promise<readonly Running[]> {
+    const running = await Promise.all(
+      (await this.#store.list()).map(async (lobby) => {
+        const found = await this.#look(lobby);
+        if (!found) await this.#store.remove(lobby.code);
+        return found;
       }),
     );
-    return removed.includes(true);
+    return running.filter((each) => each !== undefined);
+  }
+
+  /** Nothing if it is over. */
+  async #look(lobby: Lobby): Promise<Running | undefined> {
+    const isNew = Date.now() - lobby.askedAt < LONGEST_START_MS;
+    const starting = { lobby, isOpen: isNew, players: 0 };
+    // Whoever was starting it must have been cut off, if it has been this long.
+    if (!lobby.matchId) return isNew ? starting : undefined;
+    const state = await this.#host.state(lobby.matchId);
+    if (state === "over") return undefined;
+    if (state === "starting") return starting;
+    const vacancy = await this.#requests.vacancy(await this.#host.reach(lobby.matchId));
+    return vacancy ? { lobby, ...vacancy } : starting;
+  }
+
+  /** Its place is already taken, so nothing is ever started that the limits don't allow. */
+  async #startMatch({ code, ticketSecret }: Lobby): Promise<void> {
+    try {
+      const matchId = await this.#host.start(
+        JSON.stringify({ ticketSecret } satisfies StartMessage),
+      );
+      try {
+        await this.#store.setMatch(code, matchId);
+      } catch (error) {
+        // Nobody could ever find this match, and it would keep running without counting as a place.
+        await this.#host.stop(matchId);
+        throw error;
+      }
+    } catch (error) {
+      await this.#store.remove(code);
+      throw error;
+    }
   }
 
   /** The ticket says who they are, so the match can tell them from everyone else. */
   async join(code: string, player: Identity): Promise<JoinReply> {
-    const { host, store } = this.#settings;
-    const lobby = await store.find(code.trim().toUpperCase());
+    const lobby = await this.#store.find(code.trim().toUpperCase());
     if (!lobby) return { status: "not-found" };
 
     if (!lobby.matchId) return { status: "starting" };
-    const state = await host.state(lobby.matchId);
+    const state = await this.#host.state(lobby.matchId);
     if (state === "over") return { status: "not-found" };
     if (state === "starting") return { status: "starting" };
 
-    const match = await host.reach(lobby.matchId);
-    const seat = await this.#reserveSeat(match, () => signTicket(lobby.ticketSecret, player));
+    const match = await this.#host.reach(lobby.matchId);
+    const seat = await this.#requests.reserveSeat(match, () =>
+      signTicket(lobby.ticketSecret, player),
+    );
     return { status: "ready", address: match.address, protocols: match.protocols, seat };
   }
-
-  /** MicroVMs sometimes turn requests away when busy or just started, so this tries again. */
-  async #reserveSeat(match: MatchAddress, newTicket: () => string): Promise<Seat> {
-    let delay = this.#settings.retryDelayMs ?? 200;
-    for (let attempt = 1; ; attempt++) {
-      const response = await fetch(`${match.address}/matchmake/join/match`, {
-        method: "POST",
-        headers: { ...match.headers, "content-type": "application/json" },
-        body: JSON.stringify({ ticket: newTicket() }),
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => undefined);
-
-      if (response?.ok) return (await response.json()) as Seat;
-      if (response && !isWorthRetrying(response.status)) {
-        const reply = (await response.json().catch(() => ({}))) as { code?: number };
-        throw new Error(`The match refused a seat (${response.status}, ${reply.code})`);
-      }
-      if (attempt === SEAT_TRIES) throw new Error("The match didn't answer");
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      delay *= 2;
-    }
-  }
 }
 
-function isWorthRetrying(status: number): boolean {
-  return status === 429 || (status >= 502 && status <= 504);
-}
-
-function makeCode(): string {
-  return Array.from({ length: CODE_LENGTH }, () =>
-    CODE_LETTERS.charAt(randomInt(CODE_LETTERS.length)),
-  ).join("");
+/** The lowest, so that people looking at the same moment go for the same one. */
+function freePlace(running: readonly Running[], places: number): number | undefined {
+  const taken = new Set(running.map(({ lobby }) => lobby.place));
+  return Array.from({ length: places }, (_, index) => index + 1).find((each) => !taken.has(each));
 }

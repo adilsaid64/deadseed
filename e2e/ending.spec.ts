@@ -13,10 +13,11 @@ async function useShortMatches(page: Page): Promise<void> {
 }
 
 test("when time runs out everyone sees who won, and nobody new can join", async ({ browser }) => {
-  const [desktop, phone] = [await openGame(browser), await openGame(browser, devices["Pixel 7"])];
+  const desktop = await openGame(browser);
+  const phone = await openGame(browser, devices["Pixel 7"], desktop);
   for (const { page } of [desktop, phone]) await useShortMatches(page);
   await desktop.page.goto("/");
-  await desktop.page.getByRole("button", { name: "Create a match" }).click();
+  await desktop.page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(desktop.page.locator("#waiting-code")).toHaveText(/\w/);
   const code = await desktop.page.locator("#waiting-code").innerText();
   const join = async (page: Page): Promise<void> => {
@@ -39,13 +40,13 @@ test("when time runs out everyone sees who won, and nobody new can join", async 
   await desktop.page.screenshot({ path: "test-results/results.png" });
   await phone.page.screenshot({ path: "test-results/results-phone.png" });
 
-  const late = await openGame(browser);
+  const late = await openGame(browser, {}, desktop);
   await useShortMatches(late.page);
   await join(late.page);
   await expect(late.page.locator("#message")).toHaveText("That match has finished.");
 
   await desktop.page.getByRole("button", { name: "Back to the menu" }).click();
-  await expect(desktop.page.getByRole("button", { name: "Create a match" })).toBeVisible();
+  await expect(desktop.page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(desktop.page.locator("#results")).toBeHidden();
 });
 

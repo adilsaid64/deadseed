@@ -20,7 +20,7 @@ export async function handleRequest(
   try {
     if (asked === "GET /api/player") return reply(200, await players.find(account));
     if (asked === "PUT /api/player") return reply(200, await rename(request, players, account));
-    if (asked === "POST /api/lobbies") return reply(200, await lobby.create(account));
+    if (asked === "POST /api/play") return reply(200, await lobby.findMatch());
     const join = /^POST \/api\/lobbies\/([A-Za-z0-9]{1,12})\/join$/.exec(asked);
     if (join?.[1]) {
       const { name = UNNAMED } = await players.find(account);

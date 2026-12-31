@@ -19,8 +19,6 @@ export const Ask = {
   ChangeSquad: "change-squad",
   /** Only the host can. */
   Start: "start",
-  /** Sent now and then, because AWS shuts down a match that nothing is sent to. */
-  KeepAwake: "keep-awake",
 } as const;
 
 /** Marks fields that only the player they belong to is sent. */
@@ -222,6 +220,8 @@ export const MatchState = schema(
     roster: t.map(MemberState),
     /** The id of whoever can start it. */
     host: t.string(),
+    /** Seconds until it starts by itself, if the host hasn't by then. */
+    startsIn: t.uint8(),
     secondsLeft: t.uint16(),
     /** The squad that won, or `NOBODY` until then, or if it was a draw. */
     winner: t.int8(),

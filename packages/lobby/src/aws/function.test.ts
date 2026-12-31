@@ -38,7 +38,7 @@ test("nobody gets in without signing in, even if that check is missing on AWS", 
     { jwt: { claims: {} } },
     { jwt: { claims: { sub: "" } } },
   ]) {
-    expect(await handler(requestBy(authorizer, "/api/lobbies"))).toEqual({ statusCode: 401 });
+    expect(await handler(requestBy(authorizer, "/api/play"))).toEqual({ statusCode: 401 });
   }
   const signedIn = await handler(requestBy({ jwt: { claims: { sub: "ann" } } }));
   expect(signedIn.statusCode).toBe(404);

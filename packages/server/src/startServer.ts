@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { matchMaker, Server } from "@colyseus/core";
-import { type MatchOptions, MatchRoom } from "./connection/MatchRoom.ts";
+import { createEndpoint, createRouter, matchMaker, Server } from "@colyseus/core";
+import { type MatchOptions, MatchRoom, openMatch } from "./connection/MatchRoom.ts";
 import type { StatsSaver } from "./connection/Scorekeeper.ts";
 import { TicketCheck } from "./connection/ticket.ts";
 import { newTransport } from "./connection/transport.ts";
 import { conquest, horde } from "./game/tuning.ts";
 import { createLifecycleServer } from "./hosting/lifecycle.ts";
 import { readStartMessage } from "./hosting/startMessage.ts";
+import { VACANCY_PATH } from "./hosting/vacancy.ts";
 
 interface Settings {
   readonly gamePort: number;
@@ -31,6 +32,13 @@ export async function startServer(settings: Settings): Promise<void> {
 
   // Joining an existing match is the only thing anyone can ask for, and it takes a ticket.
   matchMaker.controller.exposedMethods = ["join"];
+
+  let match: MatchRoom | undefined;
+  game.router = createRouter({
+    vacancy: createEndpoint(VACANCY_PATH, { method: "GET" }, async () =>
+      match ? Response.json(match.vacancy) : new Response(null, { status: 503 }),
+    ),
+  });
 
   // Also saves everyone's stats. Shutting down the host makes AWS ask for this too, and it only
   // works once.
@@ -65,7 +73,7 @@ export async function startServer(settings: Settings): Promise<void> {
         players: openPlayers(),
         onOver: () => void end(matchId),
       };
-      await matchMaker.createRoom("match", options);
+      match = await openMatch(options);
       console.log(`Match started on port ${gamePort}`);
     },
     // AWS stops everything once this has been answered, so it has to finish first.

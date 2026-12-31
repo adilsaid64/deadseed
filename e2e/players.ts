@@ -1,4 +1,5 @@
 import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
+import { WORLD_HEADER } from "../packages/lobby/src/local/worldHeader.ts";
 
 /** What the game shows the tests. See `exposeToTests`. */
 export interface Debug {
@@ -30,6 +31,8 @@ export interface Debug {
 
 export interface Player {
   readonly page: Page;
+  /** Only people in the same one can meet. */
+  readonly world: string;
   /** Every raw message the match has sent this browser. */
   readonly received: Buffer[];
   readonly errors: string[];
@@ -38,11 +41,14 @@ export interface Player {
 /** Part of what Colyseus warns when a browser and the server disagree about where you are. */
 export const DISAGREEMENT = "prediction is diverging";
 
+/** Opens the game for someone new, in a world of their own unless they have a friend to meet. */
 export async function openGame(
   browser: Browser,
   options: BrowserContextOptions = {},
+  { world }: Pick<Player, "world"> = { world: crypto.randomUUID() },
 ): Promise<Player> {
-  const page = await (await browser.newContext(options)).newPage();
+  const extraHTTPHeaders = { [WORLD_HEADER]: world };
+  const page = await (await browser.newContext({ ...options, extraHTTPHeaders })).newPage();
   const received: Buffer[] = [];
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -53,7 +59,7 @@ export async function openGame(
     if (!socket.url().includes("sessionId")) return;
     socket.on("framereceived", ({ payload }) => received.push(Buffer.from(payload)));
   });
-  return { page, received, errors };
+  return { page, world, received, errors };
 }
 
 export const debug = (page: Page): Promise<Debug> =>
@@ -63,7 +69,7 @@ export async function waitForMatch({ page }: Player): Promise<void> {
   await page.waitForFunction(() => "deadseed" in window, undefined, { timeout: 20_000 });
 }
 
-/** Starts matches until one suits the test. Each needs someone new, as people get one at a time. */
+/** Starts matches until one suits the test. */
 export async function playUntil(
   browser: Browser,
   suits: (page: Page) => Promise<boolean>,
@@ -79,7 +85,7 @@ export async function playUntil(
 
 export async function createMatch(player: Player): Promise<void> {
   await player.page.goto("/");
-  await player.page.getByRole("button", { name: "Create a match" }).click();
+  await player.page.getByRole("button", { name: "Play", exact: true }).click();
   await player.page.getByRole("button", { name: "Start" }).click();
   await waitForMatch(player);
 }

@@ -1,6 +1,6 @@
 /** What keeps the bill small. */
 export const limits = {
-  /** Matches running at the same moment, across everyone. Each player can only have one. */
+  /** Matches running at the same moment, across everyone. */
   mostMatches: 3,
   /** AWS shuts a match down after this, even if something has gone wrong with it. */
   mostMinutes: 30,

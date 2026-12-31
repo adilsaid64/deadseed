@@ -1,8 +1,8 @@
 # Deadseed
 
-A top-down online zombie survival game. So far, players can join a match by code, explore a dark,
-random world together, and shoot the zombies that come for them on land and in water. Guns, ammo and
-medkits lie in the buildings. Each player has a bag that holds five things, and collects ammo by walking
+A top-down online zombie survival game. Press Play to join whichever match has room, or
+start a new one. Friends can meet with a code. Players explore a dark, random world together, and shoot
+the zombies that come for them on land and in water. Guns, ammo and medkits lie in the buildings. Each player has a bag that holds five things, and collects ammo by walking
 over it. Each squad has a base, whose doors only open for them. Anyone else has to break one down
 while the squad repairs it. Stay inside an enemy's base with none of them in it, and it becomes yours.
 Bases that nobody holds are full of zombies, which have to be cleared out first. Waves of
@@ -42,7 +42,7 @@ The browser tests need a one-time `pnpm exec playwright install --with-deps --on
   None of this, `players` or `lobby` can reach a browser: the build fails if it does
 - `packages/players`: remembers everyone's name and stats, from one match to the next. The lobby and
   matches both use it
-- `packages/lobby`: creates matches, lets players in, and answers for their name and stats. `local`
+- `packages/lobby`: finds or starts matches, lets players in, and answers for their name and stats. `local`
   runs matches as processes on your machine, and `aws` runs them in MicroVMs. Both use the same
   `LobbyService`
 - `packages/client`: the browser game, made with Phaser. All art is drawn by code

@@ -29,7 +29,7 @@
       <div id="actions">
         <button id="sign-in" class="main-action" type="button" hidden>Sign in to play</button>
         <button id="sign-up" type="button" hidden>Create an account</button>
-        <button id="create" class="main-action" type="button" hidden>Create a match</button>
+        <button id="play" class="main-action" type="button" hidden>Play</button>
         <form id="join" hidden>
           <label for="code">Or join with a code</label>
           <div class="row">
@@ -45,6 +45,7 @@
           </div>
         </form>
         <p id="message" role="status"></p>
+        <button id="give-up" type="button" hidden>Stop waiting</button>
         <dl id="stats" aria-label="Your stats" hidden>
           <div><dt>Matches</dt><dd id="stat-matches"></dd></div>
           <div><dt>Kills</dt><dd id="stat-kills"></dd></div>
@@ -122,7 +123,7 @@
     <main id="waiting-room" hidden>
       <header>
         <h2>Waiting room</h2>
-        <p>Anyone with the code <strong id="waiting-code"></strong> can join.</p>
+        <p>Anyone can join. Friends can find you with the code <strong id="waiting-code"></strong>.</p>
         <p>
           Take bases by staying inside with no enemies left. Empty ones are full of zombies, and other
           squads' have to be broken into. Waves of zombies try to take them back, from whoever is in
@@ -132,6 +133,7 @@
       </header>
       <div id="squads"></div>
       <footer>
+        <p id="starts-in" role="timer"></p>
         <p id="waiting-status" role="status"></p>
         <button id="leave" type="button">Leave</button>
         <button id="start" class="main-action" type="button" hidden>Start</button>
