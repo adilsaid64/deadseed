@@ -8,7 +8,7 @@ import {
   tuning,
 } from "@deadseed/shared";
 import type { MemberState, PlayerState, ZombieState } from "@deadseed/shared/messages";
-import { type GameObjects, Scene } from "phaser";
+import { Scene } from "phaser";
 import { Character } from "../art/characters/Character.ts";
 import type { Label } from "../art/characters/NameTag.ts";
 import { type Marker, Minimap, type Territory } from "../art/Minimap.ts";
@@ -21,7 +21,7 @@ import type { MatchConnection } from "../online/connect.ts";
 import { readMap } from "../online/readMap.ts";
 import { findPlayingSelf, type PlayingSelf } from "../online/self.ts";
 import { Depth } from "../scene/Depth.ts";
-import { drawWorld } from "../scene/drawWorld.ts";
+import { drawWorld, type World } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
 import { BaseNews } from "./BaseNews.ts";
 import { baseAround, middleOfBase } from "./baseAreas.ts";
@@ -66,7 +66,7 @@ export class MatchScene extends Scene {
   #baseNews!: BaseNews;
   #captureBar!: CaptureBar;
   #waypoints!: Waypoints;
-  #trees: GameObjects.Image[] = [];
+  #world!: World;
   #camera!: FollowCamera;
   #night!: Night;
   #minimap!: Minimap;
@@ -92,7 +92,7 @@ export class MatchScene extends Scene {
       zoom.stop();
     });
 
-    this.#trees = drawWorld(this, this.#map);
+    this.#world = drawWorld(this, this.#map);
     this.#you = new You({
       self,
       map: this.#map,
@@ -128,6 +128,7 @@ export class MatchScene extends Scene {
   override update(_time: number, elapsedMs: number): void {
     // First, because what everyone can see depends on it.
     this.#doors.draw(elapsedMs);
+    this.#world.waves.draw(elapsedMs);
     if (this.#room.state.phase === Phase.Playing) this.#you.act(this.#camera, elapsedMs);
     const you = this.#you.seen;
     this.#camera.follow(you, this.#controls.lookAhead(), elapsedMs);
@@ -246,7 +247,7 @@ export class MatchScene extends Scene {
   }
 
   #thinTreesAbove(self: Point): void {
-    for (const tree of this.#trees) {
+    for (const tree of this.#world.trees) {
       const isAbove = Math.hypot(tree.x - self.x, tree.y - self.y) < TREE_THINS_WITHIN;
       tree.setAlpha(isAbove ? THIN_TREE_OPACITY : 1);
     }

@@ -10,9 +10,8 @@ export class Backdrop {
 
   /** The clearing depends on the seed, so it is a new one each time. */
   show(seed: number): void {
-    const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     try {
-      this.#game = openScene(ClearingScene, { seed, stage: this.#stage, isStill });
+      this.#game = openScene(ClearingScene, { seed, stage: this.#stage });
     } catch (error) {
       console.warn("Couldn't draw what goes behind the menu", error);
     }

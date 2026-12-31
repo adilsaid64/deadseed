@@ -9,3 +9,8 @@ export function find<T extends HTMLElement>(id: string, kind: new () => T): T {
 export function write(element: HTMLElement, words: string): void {
   if (element.textContent !== words) element.textContent = words;
 }
+
+/** Some people ask their device to show less movement, often because it makes them feel ill. */
+export function prefersStillness(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}

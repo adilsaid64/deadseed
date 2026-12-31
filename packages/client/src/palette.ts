@@ -8,6 +8,7 @@ export interface BiomeColours {
   readonly dryGrass: Rgb;
   readonly lushGrass: Rgb;
   readonly road: Rgb;
+  /** Always clearly blue, whatever the ground is like, so that nobody mistakes it for grass. */
   readonly water: Rgb;
   readonly shore: Rgb;
   /** Dark, middle and light leaves. */
@@ -25,6 +26,9 @@ export const palette = {
   night: "rgba(8, 16, 30, 0.72)",
   shadow: "rgba(10, 15, 18, 0.33)",
   ripple: "rgba(222, 240, 246, 0.8)",
+  /** Where water meets the shore. Pale enough to see outside the light of a torch. */
+  foam: [214, 236, 242],
+  wave: "rgb(206, 236, 248)",
   blood: { person: [172, 28, 24], zombie: [112, 38, 40] },
   /** Under the dead. */
   pool: "rgba(48, 22, 20, 0.55)",
@@ -256,7 +260,7 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
     dryGrass: [112, 112, 66],
     lushGrass: [58, 92, 56],
     road: [126, 112, 86],
-    water: [38, 82, 92],
+    water: [34, 94, 138],
     shore: [132, 124, 84],
     leaves: [
       [38, 65, 44],
@@ -274,7 +278,7 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
     dryGrass: [178, 188, 186],
     lushGrass: [132, 158, 166],
     road: [118, 122, 124],
-    water: [72, 122, 146],
+    water: [48, 112, 160],
     shore: [196, 210, 212],
     leaves: [
       [44, 74, 76],
@@ -291,7 +295,7 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
     dryGrass: [182, 142, 92],
     lushGrass: [138, 116, 70],
     road: [118, 88, 62],
-    water: [62, 102, 94],
+    water: [36, 104, 142],
     shore: [190, 156, 98],
     leaves: [
       [91, 60, 41],
@@ -308,7 +312,7 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
     dryGrass: [92, 92, 62],
     lushGrass: [56, 78, 60],
     road: [104, 92, 70],
-    water: [44, 66, 54],
+    water: [36, 84, 120],
     shore: [86, 84, 56],
     leaves: [
       [42, 45, 40],

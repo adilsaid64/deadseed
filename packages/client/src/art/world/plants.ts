@@ -52,7 +52,6 @@ interface Place {
 const PAINT_ON: Readonly<Partial<Record<Tile, (place: Place) => void>>> = {
   [Tile.Grass]: paintOnGrass,
   [Tile.Road]: paintOnRoad,
-  [Tile.Water]: paintOnWater,
 };
 
 /** Plants grow in drifts, with bare stretches between them. */
@@ -72,10 +71,6 @@ function paintOnRoad({ pen, colours, random, spot }: Place): void {
   if (random() < 0.12) paintCrack(pen, random, colours.road, ...spot());
   if (random() < 0.07) paintStones(pen, random, ...spot());
   if (random() < 0.1) paintTuft(pen, random, colours, ...spot());
-}
-
-function paintOnWater({ pen, colours, random, spot }: Place): void {
-  if (random() < 0.14) paintRipple(pen, random, colours.water, ...spot());
 }
 
 function paintTuft(
@@ -170,19 +165,6 @@ function paintCrack(
     pen.lineTo(x, y);
   }
   pen.stroke();
-}
-
-function paintRipple(
-  pen: CanvasRenderingContext2D,
-  random: Random,
-  water: Rgb,
-  x: number,
-  y: number,
-): void {
-  pen.fillStyle = css(brighten(water, 1.25));
-  const width = 8 + random() * 10;
-  pen.fillRect(x - width / 2, y, width, 2);
-  pen.fillRect(x - width / 2 + 5, y + 5, width * 0.6, 2);
 }
 
 function isNextTo(map: GameMap, x: number, y: number, wanted: Tile): boolean {

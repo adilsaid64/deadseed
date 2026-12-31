@@ -1,7 +1,8 @@
 /** What is drawn on top of what. */
 export const Depth = {
   Ground: 0,
-  Stains: 1,
+  Waves: 1,
+  Stains: 2,
   Items: 5,
   Doors: 8,
   People: 10,
