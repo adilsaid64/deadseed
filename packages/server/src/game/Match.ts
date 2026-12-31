@@ -185,6 +185,12 @@ export class Match {
     return survivor ? this.#doors.knownTo(survivor) : new Set();
   }
 
+  /** If a wave is after one of their bases, so that they may be told about it. */
+  isWarnedOfWave(id: string): boolean {
+    const survivor = this.#survivors.get(id);
+    return survivor !== undefined && this.#bases.of(survivor.squad).has(this.state.wave.building);
+  }
+
   /** What they carried stays behind, so nobody can leave with the only rifle. */
   leave(id: string): void {
     const survivor = this.#survivors.get(id);

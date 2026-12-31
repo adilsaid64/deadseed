@@ -116,6 +116,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
       if (thing !== own) client.view?.remove(thing);
     }
     for (const door of this.state.doors.values()) client.view?.remove(door);
+    client.view?.remove(this.state.wave);
     // This fails when the time runs out, or the match is closing. Colyseus then calls onLeave.
     const reconnection = this.allowReconnection(client, limits.rejoinSeconds);
     reconnection.catch(() => {});
@@ -163,6 +164,7 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
       this.#showThemself(seat, client.view);
       this.#showWhatIsVisible(viewer, client.view);
       this.#showDoors(seat, client.view);
+      show(client.view, this.state.wave, this.#match.isWarnedOfWave(seat.playerId));
     }
   }
 

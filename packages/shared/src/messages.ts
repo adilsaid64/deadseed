@@ -171,13 +171,16 @@ export const BaseState = schema(
 );
 export type BaseState = SchemaType<typeof BaseState>;
 
-/** The zombies that are about to attack a base, or are at it now. */
+/**
+ * The zombies that are about to attack a base, or are at it now. Only the squad that holds it is told,
+ * so for everyone else these are missing.
+ */
 export const WaveState = schema(
   {
     /** Which of the map's buildings they are after, or `NOBODY` when there is no wave. */
-    building: t.int16(),
+    building: t.int16().view(),
     /** Until more of them set out. 0 once they have. */
-    secondsLeft: t.uint8(),
+    secondsLeft: t.uint8().view(),
   },
   "WaveState",
 );

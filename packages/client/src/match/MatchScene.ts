@@ -110,7 +110,7 @@ export class MatchScene extends Scene {
     this.#doors = new Doors(this, { map: this.#map, squad, bases, doors });
     this.#dangers = new Dangers({ map: this.#map, squad, bases, wave, doors });
     this.#baseNews = new BaseNews({ map: this.#map, squad, squads, bases });
-    this.#captureBar = new CaptureBar(this.#map, wave, squad);
+    this.#captureBar = new CaptureBar(this.#map, squad);
     this.#waypoints = new Waypoints({
       map: this.#map,
       squad,
@@ -145,7 +145,7 @@ export class MatchScene extends Scene {
     this.#baseNews.update(elapsedMs);
     const inside = baseAround(this.#map, this.#room.state.bases, you);
     const dangers = this.#dangers.update(elapsedMs);
-    this.#captureBar.draw(inside);
+    this.#captureBar.draw(inside, dangers);
     this.#waypoints.draw({ you, inside, dangers });
     this.#minimap.draw({
       self,

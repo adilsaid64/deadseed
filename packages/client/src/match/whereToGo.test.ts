@@ -13,9 +13,9 @@ const calm = {
   bases,
   squad: 0,
   you: { x: 600, y: 200 },
-  inside: NOBODY,
+  inside: undefined as number | undefined,
   dangers: [] as Danger[],
-  lastCapture: NOBODY,
+  lastCapture: undefined as number | undefined,
 };
 const wave = { building: 0, need: "protect" as const, doors: [], secondsLeft: 9 };
 const door = { x: 400, y: 200 };
@@ -56,11 +56,4 @@ test("once you are inside, only a door that is being damaged is pointed out", ()
       .map(({ at }) => at);
   expect(purposes([])).toEqual([]);
   expect(purposes([door])).toEqual([door]);
-});
-
-test("while you are losing a base, you are sent to whoever is inside and not to a door", () => {
-  const losing = { ...wave, need: "save" as const, doors: [door] };
-  const [first] = whereToGo({ ...calm, dangers: [losing] });
-  expect(first).toMatchObject({ purpose: "save", at: { x: 200, y: 200 } });
-  expect(pointsTo({ inside: 0, dangers: [losing] })).toEqual([["capture", 1]]);
 });

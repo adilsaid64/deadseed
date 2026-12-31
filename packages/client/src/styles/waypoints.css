@@ -9,7 +9,7 @@
   padding: 0;
   list-style: none;
 }
-/* Beside the thumbs when sideways, and above them when upright. */
+/* The thumbs are beside this when sideways, and either side of its lowest part when upright. */
 #hud.touch #waypoints {
   inset: calc(var(--top) + 100px) calc(var(--right) + 176px) calc(var(--bottom) + 92px);
 }

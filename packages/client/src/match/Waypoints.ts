@@ -1,4 +1,4 @@
-import { type GameMap, NOBODY, type Point } from "@deadseed/shared";
+import type { GameMap, Point } from "@deadseed/shared";
 import type { BaseState, MatchState } from "@deadseed/shared/messages";
 import { css } from "../art/colour.ts";
 import { squadColour } from "../art/squads.ts";
@@ -6,6 +6,12 @@ import { find, write } from "../page.ts";
 import type { Danger } from "./Dangers.ts";
 import { keepInside, type Oval } from "./oval.ts";
 import { type Destination, whereToGo } from "./whereToGo.ts";
+
+/**
+ * How far down the tip must point for the words to move above it, and to move back. They differ so
+ * that the words never flicker.
+ */
+const POINTS_DOWN = { from: 0.5, until: 0.2 };
 
 /** Floats this far above the place itself, so that you can still see it. */
 const ABOVE = 44;
@@ -39,7 +45,7 @@ export class Waypoints {
   readonly #settings: Settings;
   /** By building. A base never needs more than one. */
   readonly #arrows: ReadonlyMap<number, Arrow>;
-  #lastCapture = NOBODY;
+  #lastCapture: number | undefined;
 
   constructor(settings: Settings) {
     this.#settings = settings;
@@ -54,12 +60,12 @@ export class Waypoints {
       you,
       squad,
       bases,
-      inside: inside?.building ?? NOBODY,
+      inside: inside?.building,
       dangers,
       lastCapture: this.#lastCapture,
     });
     const capture = destinations.find(({ purpose }) => purpose === "capture");
-    this.#lastCapture = capture?.building ?? NOBODY;
+    this.#lastCapture = capture?.building;
 
     const {
       offsetLeft: left,
@@ -102,8 +108,9 @@ class Arrow {
     const { classList, dataset, style } = this.element;
     this.element.hidden = false;
     dataset.purpose = purpose;
-    // The words go on whichever side the tip is not.
-    classList.toggle("points-down", turn > 0);
+    const { from, until } = POINTS_DOWN;
+    const wasDown = classList.contains("points-down");
+    classList.toggle("points-down", Math.sin(turn) > (wasDown ? until : from));
     style.translate = `${x - area.left}px ${y - area.top}px`;
     style.setProperty("--turn", `${turn}rad`);
     style.setProperty("--holder", colour);

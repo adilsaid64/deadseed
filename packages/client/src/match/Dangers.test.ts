@@ -12,7 +12,8 @@ function start() {
   const wave = { building: NOBODY as number, secondsLeft: 0 };
   const health = { isOpen: false, health: 100 };
   const doors = { get: () => health } as never;
-  const dangers = new Dangers({ map, squad: 0, bases: [yours, theirs], wave, doors });
+  const bases = [yours, theirs];
+  const dangers = new Dangers({ map, squad: 0, bases, wave, doors });
   return { yours, theirs, wave, health, dangers };
 }
 
@@ -56,6 +57,7 @@ test("you are only losing a base while someone is getting further with it", () =
 
 test("a base is under attack for a while after a door is damaged, but not repaired", () => {
   const { dangers, health } = start();
+  dangers.update(16);
   health.health = 90;
   const danger = { building: 0, need: "defend", doors: [{ x: 200, y: 20 }], secondsLeft: 0 };
   expect(dangers.update(16)).toEqual([danger]);
@@ -66,9 +68,19 @@ test("a base is under attack for a while after a door is damaged, but not repair
 
 test("damage from before a base was yours doesn't count", () => {
   const { dangers, health, yours } = start();
+  dangers.update(16);
   yours.holder = 1;
   health.health = 50;
   dangers.update(16);
   yours.holder = 0;
   expect(dangers.update(16)).toEqual([]);
+});
+
+test("while you are losing a base, the trouble is inside and not at a door", () => {
+  const { dangers, health, yours } = start();
+  dangers.update(16);
+  health.health = 90;
+  expect(dangers.update(16)[0]?.doors).toHaveLength(1);
+  Object.assign(yours, { taker: 1, isBeingTaken: true });
+  expect(dangers.update(16)).toEqual([{ building: 0, need: "save", doors: [], secondsLeft: 0 }]);
 });
