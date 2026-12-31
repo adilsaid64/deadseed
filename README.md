@@ -2,6 +2,8 @@
 
 A top-down online zombie survival game that runs in the browser, for up to 12 players.
 
+**[Play it here](https://d32r0bitv3tjls.cloudfront.net)**. You'll need to make a free account.
+
 ![A fight in the countryside](docs/screenshots/fight.png)
 
 - Four squads of up to three, on a new random map every match
