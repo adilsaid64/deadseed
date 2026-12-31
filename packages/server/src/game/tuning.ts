@@ -7,6 +7,7 @@ import {
   type RealItem,
   type Stance,
   TICKS_PER_SECOND,
+  tuning,
   ZombieKind,
 } from "@deadseed/shared";
 import type { Range } from "./random.ts";
@@ -169,6 +170,13 @@ export const doors = {
   opensAhead: 24,
   /** Stops one flickering when someone's messages arrive unevenly. */
   staysOpenForTicks: 8,
+  /**
+   * How long enemies have to be gone before a broken door is replaced. Long enough that whoever broke
+   * it can get in, or step back for a moment, without it shutting in their face.
+   */
+  safeForTicks: 10 * TICKS_PER_SECOND,
+  /** How far from the base an enemy has to be to count as gone. */
+  safeDistance: 5 * tuning.world.tileSize,
 } as const;
 
 export const conquest = {

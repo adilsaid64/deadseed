@@ -6,6 +6,7 @@
     <title>Deadseed</title>
     <link rel="stylesheet" href="/src/styles/base.css" />
     <link rel="stylesheet" href="/src/styles/menu.css" />
+    <link rel="stylesheet" href="/src/styles/dialogs.css" />
     <link rel="stylesheet" href="/src/styles/waitingRoom.css" />
     <link rel="stylesheet" href="/src/styles/hud.css" />
     <link rel="stylesheet" href="/src/styles/standing.css" />
@@ -27,6 +28,7 @@
       <div id="stage"></div>
       <div id="actions">
         <button id="sign-in" class="main-action" type="button" hidden>Sign in to play</button>
+        <button id="sign-up" type="button" hidden>Create an account</button>
         <button id="create" class="main-action" type="button" hidden>Create a match</button>
         <form id="join" hidden>
           <label for="code">Or join with a code</label>
@@ -83,6 +85,37 @@
           <button type="submit">Save</button>
           <button id="name-cancel" type="button">Not now</button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="account-dialog" aria-labelledby="account-title">
+      <form id="account-form">
+        <h2 id="account-title">Sign in</h2>
+        <p id="account-hint"></p>
+        <div class="field">
+          <label for="account-email">Email</label>
+          <input
+            id="account-email"
+            type="email"
+            required
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        </div>
+        <div class="field">
+          <label for="account-code">Code from the email</label>
+          <input id="account-code" required inputmode="numeric" autocomplete="one-time-code" />
+        </div>
+        <div class="field">
+          <label for="account-password">Password</label>
+          <input id="account-password" type="password" required />
+          <label class="reveal"><input id="account-reveal" type="checkbox" /> Show password</label>
+        </div>
+        <p id="account-problem" role="alert"></p>
+        <button id="account-submit" class="main-action" type="submit"></button>
+        <div id="account-links"></div>
+        <button id="account-close" type="button" aria-label="Close">×</button>
       </form>
     </dialog>
 

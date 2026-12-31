@@ -54,6 +54,9 @@ header p {
   min-height: 56px;
   margin-bottom: 16px;
 }
+#sign-up {
+  width: 100%;
+}
 .row {
   display: flex;
   gap: 8px;
@@ -156,27 +159,6 @@ dd {
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
-}
-#name-dialog {
-  width: min(360px, 100vw - 32px);
-  padding: 20px;
-  border: 2px solid var(--box-edge);
-  border-radius: 6px;
-  background: var(--background);
-  color: var(--light);
-}
-#name-dialog::backdrop {
-  background: rgb(var(--shade) / 70%);
-}
-#name-box {
-  width: 100%;
-  margin-top: 8px;
-  border: 2px solid var(--box-edge);
-  background: var(--box);
-}
-#name-problem {
-  min-height: 1.5em;
-  margin: 8px 0;
 }
 /* Upright: the name at the top, the buttons near your thumbs, and the survivor between them. */
 @media (orientation: portrait) {

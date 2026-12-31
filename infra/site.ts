@@ -13,7 +13,6 @@ export function createSite({ router, signIn }: Settings): void {
     environment: {
       VITE_SIGN_IN_ISSUER: signIn.issuer,
       VITE_SIGN_IN_CLIENT: signIn.clientId,
-      VITE_SIGN_IN_PAGE: signIn.page,
     },
     router: { instance: router },
   });

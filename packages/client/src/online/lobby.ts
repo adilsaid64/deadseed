@@ -57,16 +57,17 @@ async function ask<Reply>(
   path: string,
   body?: object,
 ): Promise<Reply> {
-  const headers = await signIn.headers();
-  const response = await fetch(path, {
-    method,
-    headers,
-    ...(body && { body: JSON.stringify(body) }),
-  }).catch(() => undefined);
+  const response = await send(method, path, body).catch(() => undefined);
   if (response?.status === 401) {
-    await signIn.forget();
+    signIn.forget();
     throw new LobbyProblem("Sign in again to keep playing.");
   }
   if (!response?.ok) throw new LobbyProblem("Can't reach the game right now. Try again.");
   return (await response.json()) as Reply;
+}
+
+/** Fails without a connection, which can already be needed to renew their sign-in. */
+async function send(method: string, path: string, body?: object): Promise<Response> {
+  const headers = await signIn.headers();
+  return fetch(path, { method, headers, ...(body && { body: JSON.stringify(body) }) });
 }
