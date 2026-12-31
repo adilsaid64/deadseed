@@ -1,6 +1,7 @@
-import { type Point, type TileGrid, tuning } from "@deadseed/shared";
+import { type Area, middleOfArea, type Point, type TileGrid } from "@deadseed/shared";
 
-const { tileSize } = tuning.world;
+/** In tiles, along each side. */
+const SQUARE_WIDTH = 8;
 
 export function distanceToNearest({ x, y }: Point, others: readonly Point[]): number {
   return Math.min(...others.map((other) => Math.hypot(other.x - x, other.y - y)));
@@ -20,8 +21,13 @@ export function furthestFrom(others: readonly Point[], places: readonly Point[])
   return best;
 }
 
+/** The square in the middle of every map. Layouts must keep it clear. */
+export function townSquareArea({ size }: TileGrid): Area {
+  const start = (size - SQUARE_WIDTH) / 2;
+  return { x: start, y: start, width: SQUARE_WIDTH, height: SQUARE_WIDTH };
+}
+
 /** The middle of the map, which is always clear. */
-export function townSquare({ size }: TileGrid): Point {
-  const middle = (size / 2) * tileSize;
-  return { x: middle, y: middle };
+export function townSquare(grid: TileGrid): Point {
+  return middleOfArea(townSquareArea(grid));
 }

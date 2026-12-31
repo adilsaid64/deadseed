@@ -3,6 +3,7 @@ import type { BiomeId } from "@deadseed/shared";
 import type { Rgb } from "./art/colour.ts";
 
 export interface BiomeColours {
+  /** Or whatever open ground is made of. */
   readonly grass: Rgb;
   /** Patches of these break up the grass. */
   readonly dryGrass: Rgb;
@@ -14,6 +15,8 @@ export interface BiomeColours {
   /** Dark, middle and light leaves. */
   readonly leaves: readonly [Rgb, Rgb, Rgb];
   readonly flowers: readonly Rgb[];
+  /** What the water reflects. */
+  readonly glints: readonly Rgb[];
 }
 
 /**
@@ -28,7 +31,6 @@ export const palette = {
   ripple: "rgba(222, 240, 246, 0.8)",
   /** Where water meets the shore. Pale enough to see outside the light of a torch. */
   foam: [214, 236, 242],
-  wave: "rgb(206, 236, 248)",
   blood: { person: [172, 28, 24], zombie: [112, 38, 40] },
   /** Under the dead. */
   pool: "rgba(48, 22, 20, 0.55)",
@@ -57,12 +59,48 @@ export const palette = {
     steel: { top: [84, 94, 84], edge: [126, 138, 122], face: [50, 58, 52], line: [36, 42, 38] },
     painted: { top: [186, 146, 62], edge: [226, 188, 98], face: [112, 84, 38], line: [48, 44, 38] },
     panel: { top: [86, 104, 124], edge: [130, 150, 170], face: [54, 66, 82], line: [38, 48, 60] },
+    glass: { top: [50, 60, 82], edge: [92, 112, 146], face: [26, 32, 48], line: [78, 124, 160] },
+    alloy: { top: [68, 70, 82], edge: [112, 116, 130], face: [38, 40, 50], line: [24, 26, 34] },
+    carbon: { top: [48, 44, 60], edge: [88, 82, 106], face: [28, 26, 38], line: [66, 58, 88] },
   },
   floors: {
     tiles: [116, 104, 90],
     planks: [112, 86, 60],
     concrete: [104, 106, 104],
     lino: [150, 162, 156],
+  },
+  street: {
+    kerb: [142, 148, 162],
+    marking: [186, 178, 142],
+    metal: [36, 38, 48],
+    puddle: [72, 76, 92],
+    litter: [150, 150, 146],
+    concrete: [138, 140, 146],
+    containers: [
+      [122, 58, 54],
+      [46, 86, 104],
+      [104, 92, 56],
+      [74, 78, 92],
+    ],
+  },
+  /**
+   * Lights on buildings in a city. Each base has a colour that nothing else has. None of them light
+   * up the ground, because they would show it empty when somebody out of sight is standing there.
+   */
+  neon: {
+    hospital: [255, 74, 82],
+    armoury: [104, 255, 122],
+    garage: [255, 186, 62],
+    radio: [70, 176, 255],
+    others: [
+      [255, 60, 164],
+      [168, 96, 255],
+      [44, 236, 220],
+    ],
+    /** Along the edges of the canal. */
+    water: [48, 120, 255],
+    core: [255, 255, 255],
+    board: [14, 14, 24],
   },
   /** Hung on the outside of a building, to show what it is. */
   signs: {
@@ -82,6 +120,7 @@ export const palette = {
     linen: [214, 214, 202],
     cardboard: [170, 134, 88],
     rubber: [38, 38, 42],
+    leaf: [56, 98, 66],
     glass: [70, 96, 112],
     screen: [96, 206, 142],
     lamp: [255, 226, 150],
@@ -272,6 +311,7 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
       [214, 120, 96],
       [196, 170, 84],
     ],
+    glints: [[206, 236, 248]],
   },
   frozen: {
     grass: [158, 176, 180],
@@ -289,6 +329,7 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
       [232, 240, 242],
       [150, 170, 200],
     ],
+    glints: [[206, 236, 248]],
   },
   dust: {
     grass: [164, 122, 74],
@@ -306,6 +347,7 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
       [222, 190, 120],
       [190, 92, 70],
     ],
+    glints: [[206, 236, 248]],
   },
   marsh: {
     grass: [74, 88, 68],
@@ -322,6 +364,32 @@ export const biomeColours: Readonly<Record<BiomeId, BiomeColours>> = {
     flowers: [
       [176, 160, 190],
       [190, 186, 110],
+    ],
+    glints: [[206, 236, 248]],
+  },
+  /** Dark and dull, so that people and the neon are the only bright things. */
+  city: {
+    grass: [92, 96, 110],
+    dryGrass: [102, 104, 116],
+    lushGrass: [80, 86, 102],
+    road: [52, 55, 68],
+    water: [24, 88, 158],
+    shore: [112, 116, 130],
+    leaves: [
+      [40, 44, 54],
+      [70, 78, 92],
+      [126, 138, 154],
+    ],
+    flowers: [
+      [255, 72, 160],
+      [64, 214, 244],
+      [255, 184, 70],
+    ],
+    glints: [
+      [255, 96, 176],
+      [84, 226, 255],
+      [176, 122, 255],
+      [206, 236, 248],
     ],
   },
 };

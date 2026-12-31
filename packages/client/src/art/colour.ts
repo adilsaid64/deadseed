@@ -47,5 +47,6 @@ export function coloursOf(map: GameMap): BiomeColours {
     shore: nudge(base.shore),
     leaves: [nudge(dark), nudge(middle), nudge(light)],
     flowers: base.flowers,
+    glints: base.glints,
   };
 }

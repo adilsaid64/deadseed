@@ -29,4 +29,9 @@ export const Seed = {
   TreeSize: 84,
   DoorWreck: 91,
   Waves: 101,
+  Puddles: 111,
+  PuddleLight: 112,
+  NeonColour: 121,
+  NeonSign: 122,
+  Flicker: 123,
 } as const;

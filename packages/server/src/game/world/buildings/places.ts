@@ -94,7 +94,8 @@ export function placesNearMiddle(floor: Area, kind: FurnitureKind, random: Rando
   return places.sort((a, b) => fromMiddle(a) - fromMiddle(b));
 }
 
-function* randomPlaces(
+/** Anywhere at all, facing any way. It may stick out, so check that it fits. */
+export function* randomPlaces(
   floor: Area,
   kind: FurnitureKind,
   tries: number,

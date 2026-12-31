@@ -3,13 +3,14 @@ import {
   type GameMap,
   middleOfTile,
   type Point,
+  pickFrom,
   Tile,
   tileAt,
   tuning,
 } from "@deadseed/shared";
 import type { GameObjects, Scene } from "phaser";
 import { prefersStillness } from "../../page.ts";
-import { palette } from "../../palette.ts";
+import { coloursOf, hex } from "../colour.ts";
 import { newPicture } from "../pictures.ts";
 import { Seed } from "../seeds.ts";
 import { forEachTile } from "./forEachTile.ts";
@@ -39,12 +40,14 @@ export class Waves {
 
   constructor(scene: Scene, map: GameMap, depth: number) {
     const random = createRandom(map.artSeed + Seed.Waves);
+    const { glints } = coloursOf(map);
     const stray = (): number => (random() - 0.5) * tileSize;
     this.#waves = openWater(map)
       .filter(() => random() < HOW_MANY)
       .map((middle) => {
         const x = middle.x + stray();
         const image = newPicture(scene, "world/wave", drawWave).setPosition(x, middle.y + stray());
+        image.setTint(hex(pickFrom(glints, random())));
         image.setDepth(depth).setScale(image.scale * (0.7 + random() * 0.6));
         return { image, x, start: random() };
       });
@@ -73,9 +76,9 @@ function openWater(map: GameMap): Point[] {
   return middles;
 }
 
-/** Flat and chunky, like the ground. */
+/** Flat and chunky, like the ground. White, to be tinted. */
 function drawWave(pen: CanvasRenderingContext2D): void {
-  pen.fillStyle = palette.wave;
+  pen.fillStyle = "white";
   pen.fillRect(-13, -4, 20, 2.5);
   pen.fillRect(-4, 2, 15, 2.5);
 }

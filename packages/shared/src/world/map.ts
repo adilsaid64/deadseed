@@ -3,7 +3,7 @@ import type { BuildingKind, Facing, FurnitureKind } from "../kinds.ts";
 import { world } from "../tuning.ts";
 import { isBuilt, Tile, type TileGrid, tileAt } from "./tiles.ts";
 
-export const BIOME_IDS = ["town", "frozen", "dust", "marsh"] as const;
+export const BIOME_IDS = ["town", "frozen", "dust", "marsh", "city"] as const;
 export type BiomeId = (typeof BIOME_IDS)[number];
 
 /** An area of the map, measured in tiles. */

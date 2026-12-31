@@ -1,5 +1,4 @@
 import {
-  type BiomeId,
   createRandom,
   type GameMap,
   pickFrom,
@@ -15,6 +14,8 @@ import { fillBlob, newCanvas } from "../canvas.ts";
 import { brighten, coloursOf, css, hex, mix, type Rgb } from "../colour.ts";
 import { Seed } from "../seeds.ts";
 import { forEachTile } from "./forEachTile.ts";
+import { SCENERY } from "./scenery.ts";
+import { type DrawThing, STREET_THINGS } from "./streetThings.ts";
 
 const { tileSize } = tuning.world;
 const WIDTH = 96;
@@ -22,29 +23,32 @@ const MIDDLE = WIDTH / 2;
 /** How many different trees of each kind are grown for a map. */
 const SHAPES_PER_KIND = 10;
 
-type TreeKind = "broadleaf" | "pine" | "bare" | "thicket";
-
-/** Which kinds grow where. A kind listed twice is twice as common. */
-const KINDS: Readonly<Record<BiomeId, readonly TreeKind[]>> = {
-  town: ["pine", "broadleaf", "broadleaf", "thicket", "bare"],
-  frozen: ["bare", "pine", "pine", "pine", "thicket"],
-  dust: ["thicket", "bare", "bare", "thicket", "broadleaf"],
-  marsh: ["thicket", "broadleaf", "bare", "thicket", "broadleaf"],
-};
+export type TreeKind = "broadleaf" | "pine" | "bare" | "thicket" | keyof typeof STREET_THINGS;
 
 type DrawTree = (pen: CanvasRenderingContext2D, random: Random, colours: BiomeColours) => void;
+
+const inMiddle =
+  (draw: DrawThing): DrawTree =>
+  (pen, random) => {
+    pen.translate(MIDDLE, MIDDLE);
+    draw(pen, random);
+  };
 
 const DRAW: Readonly<Record<TreeKind, DrawTree>> = {
   broadleaf: drawBroadleaf,
   pine: drawPine,
   bare: drawBare,
   thicket: drawThicket,
+  container: inMiddle(STREET_THINGS.container),
+  vending: inMiddle(STREET_THINGS.vending),
+  kiosk: inMiddle(STREET_THINGS.kiosk),
+  cooler: inMiddle(STREET_THINGS.cooler),
 };
 
-/** Grows a set of trees for this map, then plants one on every tree tile. */
+/** Grows a set of trees for this map, then plants one on every tree tile. A city has other things. */
 export function plantTrees(scene: Scene, map: GameMap): GameObjects.Image[] {
   const colours = coloursOf(map);
-  const kinds = KINDS[map.biome];
+  const { trees: kinds, hasWoods } = SCENERY[map.biome];
   for (const kind of new Set(kinds)) {
     for (let shape = 0; shape < SHAPES_PER_KIND; shape++) {
       const texture = newCanvas(scene, treeKey(kind, shape), WIDTH, WIDTH);
@@ -61,15 +65,17 @@ export function plantTrees(scene: Scene, map: GameMap): GameObjects.Image[] {
     const grove = smoothNoise(x / 6, y / 6, map.artSeed + Seed.Grove);
     const kind = pickFrom(kinds, grove * 0.8 + random(Seed.StrayTree) * 0.2);
     const shape = Math.floor(random(Seed.TreeShape) * SHAPES_PER_KIND);
+    // Nature is untidy, but people put things down straight.
+    const untidiness = hasWoods ? 1 : 0;
     const light = 190 + Math.floor(random(Seed.TreeLight) * 65);
     trees.push(
       scene.add
         .image(
-          left + tileSize / 2 + (random(Seed.TreeAcross) - 0.5) * 10,
-          top + tileSize / 2 + (random(Seed.TreeDown) - 0.5) * 10,
+          left + tileSize / 2 + (random(Seed.TreeAcross) - 0.5) * 10 * untidiness,
+          top + tileSize / 2 + (random(Seed.TreeDown) - 0.5) * 10 * untidiness,
           treeKey(kind, shape),
         )
-        .setScale(0.9 + random(Seed.TreeSize) * 0.32)
+        .setScale(1 + (random(Seed.TreeSize) * 0.32 - 0.1) * untidiness)
         .setTint(hex([light, Math.min(255, light + 10), light])),
     );
   });

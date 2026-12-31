@@ -9,6 +9,8 @@ export const Depth = {
   Drops: 15,
   Trees: 20,
   Night: 30,
+  /** On top of the darkness, so that it glows. */
+  Neon: 32,
   DoorHealth: 35,
   Gunfire: 40,
 } as const;

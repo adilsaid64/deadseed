@@ -1,5 +1,4 @@
 import {
-  createRandom,
   type GameMap,
   pickFrom,
   pointNoise,
@@ -7,52 +6,35 @@ import {
   smoothNoise,
   Tile,
   tileAt,
-  tuning,
 } from "@deadseed/shared";
 import { type BiomeColours, palette } from "../../palette.ts";
-import { brighten, css, type Rgb } from "../colour.ts";
+import { brighten, css, mix, type Rgb } from "../colour.ts";
 import { Seed } from "../seeds.ts";
-import { forEachTile } from "./forEachTile.ts";
+import type { Place, Square, Terrain } from "./terrain.ts";
 
-const { tileSize } = tuning.world;
-
-/**
- * Scatters small things over the ground. They are all low and flat, because you can walk over them
- * and see past them. Anything that could hide someone has to be a tree.
- */
-export function paintGroundDetails(
-  pen: CanvasRenderingContext2D,
-  map: GameMap,
-  colours: BiomeColours,
-): void {
-  forEachTile(map, ({ tile, x, y, left, top }) => {
-    const paint = PAINT_ON[tile];
-    if (!paint) return;
-    const random = createRandom(map.artSeed ^ Math.imul(y * map.size + x + 1, 2654435761));
-    const spot = (): [number, number] => [
-      left + (0.1 + random() * 0.8) * tileSize,
-      top + (0.1 + random() * 0.8) * tileSize,
-    ];
-    paint({ pen, map, colours, x, y, random, spot });
-  });
-}
-
-/** One tile to decorate. */
-interface Place {
-  readonly pen: CanvasRenderingContext2D;
-  readonly map: GameMap;
-  readonly colours: BiomeColours;
-  readonly x: number;
-  readonly y: number;
-  readonly random: Random;
-  /** Somewhere on the tile, different each time. */
-  readonly spot: () => [x: number, y: number];
-}
-
-const PAINT_ON: Readonly<Partial<Record<Tile, (place: Place) => void>>> = {
-  [Tile.Grass]: paintOnGrass,
-  [Tile.Road]: paintOnRoad,
+/** Grass and dirt roads, however cold, dry or wet. */
+export const wilds: Terrain = {
+  raggedness: 1,
+  openGround: grassColour,
+  road: ({ colours, x, y, seed }) =>
+    brighten(colours.road, pointNoise(x >> 1, y >> 1, seed + Seed.RoadSpots) > 0.93 ? 0.8 : 1),
+  details: { [Tile.Grass]: paintOnGrass, [Tile.Road]: paintOnRoad },
 };
+
+/** Drifts from dry to lush across the map, with ragged patches of each. */
+function grassColour({ colours, seed, x, y, perTile }: Square): Rgb {
+  const [tileX, tileY] = [x / perTile, y / perTile];
+  const wide = smoothNoise(tileX / 7, tileY / 7, seed + Seed.GrassWide);
+  const ragged = smoothNoise(tileX * 1.3, tileY * 1.3, seed + Seed.GrassRagged);
+  const lushness = wide * 0.75 + ragged * 0.25;
+  if (lushness > 0.56) {
+    return mix(colours.grass, colours.lushGrass, Math.min(1, (lushness - 0.56) * 7));
+  }
+  if (lushness < 0.42) {
+    return mix(colours.grass, colours.dryGrass, Math.min(1, (0.42 - lushness) * 7));
+  }
+  return colours.grass;
+}
 
 /** Plants grow in drifts, with bare stretches between them. */
 function paintOnGrass({ pen, map, colours, x, y, random, spot }: Place): void {

@@ -85,6 +85,8 @@ export const FurnitureKind = {
   Workbench: 11,
   Tyres: 12,
   Mast: 13,
+  Planter: 14,
+  Barrier: 15,
 } as const;
 export type FurnitureKind = (typeof FurnitureKind)[keyof typeof FurnitureKind];
 

@@ -1,9 +1,11 @@
 import { world } from "../tuning.ts";
 
 export const Tile = {
+  /** Open ground. In a city, it is pavement. */
   Grass: 0,
   Road: 1,
   Water: 2,
+  /** Anything tall that stands outside. In a city, that is vending machines and the like. */
   Tree: 3,
   Wall: 4,
   Floor: 5,

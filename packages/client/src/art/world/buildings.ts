@@ -1,6 +1,5 @@
 import {
   type Building,
-  BuildingKind,
   type GameMap,
   pickFrom,
   pointNoise,
@@ -12,11 +11,10 @@ import { palette } from "../../palette.ts";
 import { brighten, css, type Rgb } from "../colour.ts";
 import { Seed } from "../seeds.ts";
 import { forEachTile } from "./forEachTile.ts";
+import type { FloorKind, WallKind } from "./looks.ts";
+import { SCENERY } from "./scenery.ts";
 
 const { tileSize } = tuning.world;
-
-type WallKind = keyof typeof palette.walls;
-type FloorKind = keyof typeof palette.floors;
 
 export interface BuildingStyle {
   readonly wall: WallKind;
@@ -26,27 +24,6 @@ export interface BuildingStyle {
   /** Some buildings are a little darker or lighter than others. */
   readonly brightness: number;
 }
-
-interface BuildingLook {
-  readonly walls: readonly WallKind[];
-  readonly floors: readonly FloorKind[];
-  readonly hasRugs?: boolean;
-}
-
-/** What each kind can be made of. Landmarks have walls nothing else uses, so you know them. */
-const LOOKS: Readonly<Record<BuildingKind, BuildingLook>> = {
-  [BuildingKind.Hospital]: { walls: ["clinic"], floors: ["lino"] },
-  [BuildingKind.Armoury]: { walls: ["steel"], floors: ["concrete"] },
-  [BuildingKind.Garage]: { walls: ["painted"], floors: ["concrete"] },
-  [BuildingKind.RadioTower]: { walls: ["panel"], floors: ["concrete", "tiles"] },
-  [BuildingKind.House]: {
-    walls: ["brick", "timber", "plaster"],
-    floors: ["planks", "tiles"],
-    hasRugs: true,
-  },
-  [BuildingKind.Shop]: { walls: ["plaster", "brick"], floors: ["tiles"] },
-  [BuildingKind.Warehouse]: { walls: ["stone"], floors: ["concrete"] },
-};
 
 /** Gives each building its own style. Holds one entry for each tile. */
 export function styleBuildings(map: GameMap): (BuildingStyle | undefined)[] {
@@ -61,10 +38,10 @@ export function styleBuildings(map: GameMap): (BuildingStyle | undefined)[] {
   return styles;
 }
 
-function makeStyle({ artSeed, size }: GameMap, { kind, x, y }: Building): BuildingStyle {
+function makeStyle({ artSeed, biome, size }: GameMap, { kind, x, y }: Building): BuildingStyle {
   const random = (which: number): number =>
     pointNoise(y * size + x, which, artSeed + Seed.Building);
-  const { walls, floors, hasRugs } = LOOKS[kind];
+  const { walls, floors, hasRugs } = SCENERY[biome].looks[kind];
   return {
     wall: pickFrom(walls, random(1)),
     floor: pickFrom(floors, random(2)),
@@ -185,6 +162,17 @@ function paintFace(
     case "panel":
       pen.fillRect(left, top + 6, tileSize, 1);
       pen.fillRect(left + 19, top, 2, 14);
+      return;
+    case "glass":
+      // Windows, a few with the light still on.
+      for (const x of [4, 16, 28]) pen.fillRect(left + x, top + 3, 8, wear > 0.6 ? 8 : 3);
+      return;
+    case "alloy":
+      for (let x = 4; x < tileSize; x += 6) pen.fillRect(left + x, top, 2, 14);
+      return;
+    case "carbon":
+      pen.fillRect(left, top + 4, tileSize, 1);
+      pen.fillRect(left, top + 9, tileSize, 1);
   }
 }
 
