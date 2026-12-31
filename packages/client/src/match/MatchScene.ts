@@ -128,7 +128,7 @@ export class MatchScene extends Scene {
   override update(_time: number, elapsedMs: number): void {
     // First, because what everyone can see depends on it.
     this.#doors.draw(elapsedMs);
-    this.#world.waves.draw(elapsedMs);
+    this.#world.draw(elapsedMs);
     if (this.#room.state.phase === Phase.Playing) this.#you.act(this.#camera, elapsedMs);
     const you = this.#you.seen;
     this.#camera.follow(you, this.#controls.lookAhead(), elapsedMs);

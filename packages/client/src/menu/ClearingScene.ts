@@ -13,12 +13,11 @@ import { Character } from "../art/characters/Character.ts";
 import { Night } from "../art/Night.ts";
 import { lookOf } from "../art/people/look.ts";
 import { personOutfit } from "../art/people/personOutfit.ts";
-import type { Waves } from "../art/world/Waves.ts";
 import { zombieOutfit } from "../art/zombies/zombieOutfit.ts";
 import { prefersStillness } from "../page.ts";
 import { palette } from "../palette.ts";
 import { Depth } from "../scene/Depth.ts";
-import { drawWorld } from "../scene/drawWorld.ts";
+import { drawWorld, type World } from "../scene/drawWorld.ts";
 import { FollowCamera } from "../scene/FollowCamera.ts";
 import { CLEARING_MIDDLE, growClearing } from "./clearing.ts";
 import { Lurker } from "./Lurker.ts";
@@ -40,7 +39,7 @@ export class ClearingScene extends Scene {
   readonly #isStill = prefersStillness();
   #camera!: FollowCamera;
   #night!: Night;
-  #waves!: Waves;
+  #world!: World;
   #survivor!: Character;
   #lurkers: { readonly lurker: Lurker; readonly character: Character }[] = [];
   #mouse: Point | undefined;
@@ -50,7 +49,7 @@ export class ClearingScene extends Scene {
   create({ seed, stage }: ClearingSceneData): void {
     this.#map = growClearing(seed);
     this.#stage = stage;
-    this.#waves = drawWorld(this, this.#map).waves;
+    this.#world = drawWorld(this, this.#map);
 
     const random = createRandom(seed);
     const coat = Math.floor(random() * palette.person.coats.length);
@@ -85,7 +84,7 @@ export class ClearingScene extends Scene {
       character.place({ ...lurker.place, posture: "walking" }, elapsedMs);
       character.fade(isLit, elapsedMs);
     }
-    this.#waves.draw(elapsedMs);
+    this.#world.draw(elapsedMs);
     this.#night.draw(survivor, this.cameras.main.worldView, elapsedMs);
   }
 

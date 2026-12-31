@@ -19,6 +19,7 @@ pnpm install
 pnpm dev            # then open http://localhost:5173 in two windows
 pnpm dev:slow       # the same, with 100 ms of added delay
 MATCH_SECONDS=60 pnpm dev   # the same, with one-minute matches
+MAP=city pnpm dev   # the same, always in the neon city (or town, frozen, dust or marsh)
 pnpm check          # lint, types, tests and build
 pnpm test:browser   # two real browsers playing together
 pnpm format         # tidy the code

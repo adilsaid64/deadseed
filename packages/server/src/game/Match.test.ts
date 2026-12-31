@@ -21,11 +21,17 @@ import { townSquare } from "./world/places.ts";
 /** A match with no network. Everyone sees zombies exactly where they are. */
 function startMatch(
   nextInput: (match: Match, id: string) => PlayerInput,
-  { mostZombies = 60, hasNests = false, hasWaves = false, secondsLong = 600 } = {},
+  {
+    mapCode = "map-3",
+    mostZombies = 60,
+    hasNests = false,
+    hasWaves = false,
+    secondsLong = 600,
+  } = {},
 ): Match {
   const answered = new Set<string>();
   const match: Match = new Match(
-    { mapCode: "map-3", secretSeed: 1, mostZombies, hasNests, hasWaves, secondsLong },
+    { mapCode, secretSeed: 1, mostZombies, hasNests, hasWaves, secondsLong },
     {
       // One input each tick.
       nextInput: (id) => {
@@ -229,7 +235,9 @@ test("kills, deaths and time alive are counted, and handed over once", () => {
 
 test("a shot door is damaged, and whoever repairs it can't fight", () => {
   const inputs = { shooter: still, friend: still };
-  const match = startMatch((_match, id) => (id === "ann" ? inputs.friend : inputs.shooter));
+  const match = startMatch((_match, id) => (id === "ann" ? inputs.friend : inputs.shooter), {
+    mapCode: "map-4",
+  });
   const ann = play(match, "ann");
   const { tileSize } = tuning.world;
   const home = baseOf(match, "ann");

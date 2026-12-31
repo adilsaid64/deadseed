@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { createEndpoint, createRouter, matchMaker, Server } from "@colyseus/core";
+import type { BiomeId } from "@deadseed/shared";
 import { type MatchOptions, MatchRoom, openMatch } from "./connection/MatchRoom.ts";
 import type { StatsSaver } from "./connection/Scorekeeper.ts";
 import { TicketCheck } from "./connection/ticket.ts";
 import { newTransport } from "./connection/transport.ts";
 import { conquest, horde } from "./game/tuning.ts";
+import { biomeOf } from "./game/world/biomes.ts";
 import { createLifecycleServer } from "./hosting/lifecycle.ts";
 import { readStartMessage } from "./hosting/startMessage.ts";
 import { VACANCY_PATH } from "./hosting/vacancy.ts";
@@ -18,6 +20,8 @@ interface Settings {
   readonly addedDelayMs?: number;
   /** For testing how a match ends without waiting for it. */
   readonly secondsLong?: number;
+  /** For looking at one kind of map. Without it, every match gets a random one. */
+  readonly biome?: BiomeId;
   /** Shuts down wherever this is running. Without it, the program just ends. */
   readonly shutDownHost?: (matchId: string) => Promise<void>;
 }
@@ -25,7 +29,7 @@ interface Settings {
 /** Waits to be told to run its one match, then ends along with it. */
 export async function startServer(settings: Settings): Promise<void> {
   const { addedDelayMs = 0, gamePort, lifecyclePort, openPlayers, shutDownHost } = settings;
-  const { secondsLong = conquest.secondsLong } = settings;
+  const { biome, secondsLong = conquest.secondsLong } = settings;
   const game = new Server({ transport: newTransport(), greet: false });
   game.define("match", MatchRoom);
   if (addedDelayMs > 0) game.simulateLatency(addedDelayMs);
@@ -64,7 +68,7 @@ export async function startServer(settings: Settings): Promise<void> {
     async onRun(matchId, startMessage) {
       MatchRoom.tickets = new TicketCheck(readStartMessage(startMessage).ticketSecret);
       const options: MatchOptions = {
-        mapCode: randomBytes(6).toString("base64url"),
+        mapCode: newMapCode(biome),
         secretSeed: randomBytes(4).readUInt32LE(),
         mostZombies: horde.mostAlive,
         hasNests: true,
@@ -82,4 +86,12 @@ export async function startServer(settings: Settings): Promise<void> {
 
   await game.listen(gamePort);
   lifecycle.listen(lifecyclePort);
+}
+
+/** Nobody can guess it, so nobody can work out a map before they have seen it. */
+function newMapCode(biome?: BiomeId): string {
+  for (;;) {
+    const code = randomBytes(6).toString("base64url");
+    if (!biome || biomeOf(code).id === biome) return code;
+  }
 }

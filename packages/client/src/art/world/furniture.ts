@@ -9,12 +9,12 @@ import {
   tuning,
 } from "@deadseed/shared";
 import { palette } from "../../palette.ts";
-import { fillOval } from "../canvas.ts";
+import { fillBlob, fillOval } from "../canvas.ts";
 import { brighten, css, type Rgb } from "../colour.ts";
 import { Seed } from "../seeds.ts";
 
 const { tileSize } = tuning.world;
-const colours = palette.furniture;
+const { furniture: colours, street } = palette;
 /** Bare floor left showing round the edge of each piece. */
 const MARGIN = 3;
 
@@ -162,6 +162,20 @@ const PAINT: Readonly<Record<FurnitureKind, (piece: Piece) => void>> = {
     line(pen, colours.metal, middleX + 32, middleY - 32, middleX - 32, middleY + 32, 2);
     fillOval(pen, css(brighten(colours.warning, 0.7)), middleX, middleY, 8);
     fillOval(pen, css(colours.warning), middleX, middleY, 5);
+  },
+  [FurnitureKind.Planter]: ({ pen, random, width, height }) => {
+    box(pen, street.concrete, 0, 4, width, height - 8);
+    box(pen, colours.darkWood, 4, 8, width - 8, height - 16);
+    for (let x = 10; x < width - 6; x += 9) {
+      const y = height / 2 + (random() - 0.5) * 5;
+      fillBlob(pen, random, css(colours.leaf), x, y, 7 + random() * 2);
+      fillBlob(pen, random, css(brighten(colours.leaf, 1.4)), x - 2, y - 2, 3.5);
+    }
+  },
+  [FurnitureKind.Barrier]: ({ pen, width, height }) => {
+    box(pen, street.concrete, 0, 8, width, height - 16);
+    pen.fillStyle = css(colours.lamp);
+    for (let x = 6; x < width - 10; x += 16) pen.fillRect(x, height / 2 - 3, 8, 6);
   },
 };
 

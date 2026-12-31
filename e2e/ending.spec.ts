@@ -13,6 +13,8 @@ async function useShortMatches(page: Page): Promise<void> {
 }
 
 test("when time runs out everyone sees who won, and nobody new can join", async ({ browser }) => {
+  // Three players, and a whole match.
+  test.setTimeout(90_000);
   const desktop = await openGame(browser);
   const phone = await openGame(browser, devices["Pixel 7"], desktop);
   for (const { page } of [desktop, phone]) await useShortMatches(page);

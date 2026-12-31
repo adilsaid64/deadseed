@@ -1,7 +1,7 @@
 import { FurnitureKind } from "@deadseed/shared";
 
 const { Bed, Sofa, Table, Wardrobe, Shelf, Counter, Crate, Desk } = FurnitureKind;
-const { GunRack, Locker, Car, Workbench, Tyres, Mast } = FurnitureKind;
+const { GunRack, Locker, Car, Workbench, Tyres, Mast, Planter, Barrier } = FurnitureKind;
 
 export type Side = "top" | "right" | "bottom" | "left";
 
@@ -242,4 +242,6 @@ export const furnitureSizes: Readonly<
   [Workbench]: { wide: 2, deep: 1 },
   [Tyres]: { wide: 1, deep: 1 },
   [Mast]: { wide: 2, deep: 2 },
+  [Planter]: { wide: 2, deep: 1 },
+  [Barrier]: { wide: 2, deep: 1 },
 };

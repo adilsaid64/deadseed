@@ -1,4 +1,5 @@
 import {
+  createRandom,
   type GameMap,
   isBuilt,
   pointNoise,
@@ -10,7 +11,7 @@ import {
 import type { GameObjects, Scene } from "phaser";
 import { type BiomeColours, palette } from "../../palette.ts";
 import { newCanvas } from "../canvas.ts";
-import { brighten, coloursOf, mix, type Rgb } from "../colour.ts";
+import { brighten, coloursOf, type Rgb } from "../colour.ts";
 import { Seed } from "../seeds.ts";
 import {
   type BuildingStyle,
@@ -19,9 +20,11 @@ import {
   paintWalls,
   styleBuildings,
 } from "./buildings.ts";
+import { forEachTile } from "./forEachTile.ts";
 import { paintFurniture } from "./furniture.ts";
-import { paintGroundDetails } from "./plants.ts";
+import { SCENERY } from "./scenery.ts";
 import { paintSigns } from "./signs.ts";
+import type { Square } from "./terrain.ts";
 
 const { shoreWidth, tileSize } = tuning.world;
 /** The ground is made of chunky squares this wide. */
@@ -45,7 +48,7 @@ export function paintGround(scene: Scene, map: GameMap): GameObjects.Image {
   paintFurnishings(pen, map, styles);
   paintFurniture(pen, map);
   paintWalls(pen, map, styles);
-  paintSigns(pen, map);
+  if (!SCENERY[map.biome].hasNeon) paintSigns(pen, map);
   texture.refresh();
   return scene.add.image(0, 0, "ground").setOrigin(0);
 }
@@ -87,9 +90,11 @@ function squareColour(
     tileAt(map, clampTile(map, nearX), clampTile(map, nearY));
 
   // Nudging where each square looks gives lakes and roads a ragged edge. Buildings stay straight.
-  const nudgeX = smoothNoise(tileX * 1.7, tileY * 1.7, seed + Seed.ShoreAcross) - 0.5;
-  const nudgeY = smoothNoise(tileX * 1.7 + 40, tileY * 1.7, seed + Seed.ShoreDown) - 0.5;
-  let tile = tileNear(tileX, tileY);
+  const { raggedness, openGround, road } = SCENERY[map.biome].terrain;
+  const nudge = (from: number, which: number): number =>
+    (smoothNoise(tileX * 1.7 + from, tileY * 1.7, seed + which) - 0.5) * raggedness;
+  const [nudgeX, nudgeY] = [nudge(0, Seed.ShoreAcross), nudge(40, Seed.ShoreDown)];
+  let tile = groundAt(map, styles, Math.floor(tileX), Math.floor(tileY));
   if (!isBuilt(tile)) {
     const nudged = tileNear(tileX + nudgeX, tileY + nudgeY);
     if (!isBuilt(nudged)) tile = nudged;
@@ -99,16 +104,14 @@ function squareColour(
     0.88 +
     smoothNoise(tileX / 3, tileY / 3, seed + Seed.GroundLight) * 0.2 +
     (pointNoise(x, y, seed + Seed.GroundGrain) - 0.5) * 0.09;
+  const square: Square = { colours, seed, x, y, perTile: SQUARES_PER_TILE };
   const colour = (): Rgb => {
     switch (tile) {
       case Tile.Grass:
       case Tile.Tree:
-        return grassColour(colours, tileX, tileY, seed);
+        return openGround(square);
       case Tile.Road:
-        return brighten(
-          colours.road,
-          pointNoise(x >> 1, y >> 1, seed + Seed.RoadSpots) > 0.93 ? 0.8 : 1,
-        );
+        return road(square);
       case Tile.Water: {
         const near = (reach: number): boolean =>
           [
@@ -137,18 +140,31 @@ function squareColour(
   return brighten(colour(), brightness);
 }
 
-/** Drifts from dry to lush across the map, with ragged patches of each. */
-function grassColour(colours: BiomeColours, tileX: number, tileY: number, seed: number): Rgb {
-  const wide = smoothNoise(tileX / 7, tileY / 7, seed + Seed.GrassWide);
-  const ragged = smoothNoise(tileX * 1.3, tileY * 1.3, seed + Seed.GrassRagged);
-  const lushness = wide * 0.75 + ragged * 0.25;
-  if (lushness > 0.56) {
-    return mix(colours.grass, colours.lushGrass, Math.min(1, (lushness - 0.56) * 7));
-  }
-  if (lushness < 0.42) {
-    return mix(colours.grass, colours.dryGrass, Math.min(1, (0.42 - lushness) * 7));
-  }
-  return colours.grass;
+/** What is on a tile, or under it if it is a car or anything else that stands outside. */
+function groundAt(map: GameMap, styles: Styles, x: number, y: number): Tile {
+  const isIndoors = styles[y * map.size + x] !== undefined;
+  let beside = x;
+  // There is always open ground round these.
+  while (!isIndoors && tileAt(map, beside, y) === Tile.Furniture) beside--;
+  return tileAt(map, beside, y);
+}
+
+function paintGroundDetails(
+  pen: CanvasRenderingContext2D,
+  map: GameMap,
+  colours: BiomeColours,
+): void {
+  const { details } = SCENERY[map.biome].terrain;
+  forEachTile(map, ({ tile, x, y, left, top }) => {
+    const paint = details[tile];
+    if (!paint) return;
+    const random = createRandom(map.artSeed ^ Math.imul(y * map.size + x + 1, 2654435761));
+    const spot = (): [number, number] => [
+      left + (0.1 + random() * 0.8) * tileSize,
+      top + (0.1 + random() * 0.8) * tileSize,
+    ];
+    paint({ pen, map, colours, x, y, left, top, random, spot });
+  });
 }
 
 function clampTile(map: GameMap, position: number): number {

@@ -13,6 +13,7 @@ import {
   Tile,
   tuning,
 } from "@deadseed/shared";
+import { SCENERY } from "../art/world/scenery.ts";
 
 /** Big enough to fill a very wide window. */
 const SIZE = 56;
@@ -25,6 +26,9 @@ const GARAGE: Area = { x: MIDDLE + 2, y: MIDDLE - 10, width: 8, height: 7 };
 /** In the garage's front wall, so the torch can shine in on the car. */
 const DOORWAY: Area = { x: GARAGE.x + 2, y: GARAGE.y + GARAGE.height - 1, width: 4, height: 1 };
 const CAR: Area = { x: GARAGE.x + 3, y: GARAGE.y + 2, width: 2, height: 3 };
+
+/** A city has no woods for there to be a clearing in. */
+const WOODED = BIOME_IDS.filter((id) => SCENERY[id].hasWoods);
 
 /** Where the survivor stands. */
 export const CLEARING_MIDDLE: Point = {
@@ -41,7 +45,7 @@ export function growClearing(seed: number): GameMap {
     size: SIZE,
     tiles,
     artSeed: seed,
-    biome: pickFrom(BIOME_IDS, createRandom(seed)()),
+    biome: pickFrom(WOODED, createRandom(seed)()),
     buildings: [{ ...GARAGE, kind: BuildingKind.Garage }],
     doors: [],
     furniture: [{ ...CAR, kind: FurnitureKind.Car, facing: Facing.Down }],
