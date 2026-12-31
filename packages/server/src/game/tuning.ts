@@ -179,6 +179,10 @@ export const doors = {
 export const conquest = {
   /** How long a match lasts, unless someone takes every base first. */
   secondsLong: 10 * 60,
+  /** How long people wait for the host to start it. After that it starts by itself. */
+  longestWaitSeconds: 60,
+  /** With less than this left, nobody new is sent there. */
+  leastSecondsToJoin: 2 * 60,
   /** How long a squad has to have a base to itself to take it. */
   ticksToTake: 10 * TICKS_PER_SECOND,
   /** Longer for zombies, so there is time to get back. */

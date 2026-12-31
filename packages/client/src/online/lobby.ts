@@ -1,4 +1,4 @@
-import type { CreateReply, JoinReply, PlayerProfile, RenameReply } from "@deadseed/shared/lobby";
+import type { JoinReply, PlayerProfile, PlayReply, RenameReply } from "@deadseed/shared/lobby";
 import { NAME_LENGTH } from "@deadseed/shared/lobby";
 import { signIn } from "./signIn.ts";
 
@@ -7,19 +7,16 @@ type ReadyReply = Extract<JoinReply, { status: "ready" }>;
 /** A problem to show the player, in words they can act on. */
 export class LobbyProblem extends Error {}
 
+/** That match can't be joined, but another might be. */
+export class NoWayIn extends LobbyProblem {}
+
 const POLL_MS = 400;
 const LONGEST_WAIT_MS = 60_000;
 
-export async function createLobby(): Promise<string> {
-  const reply = await ask<CreateReply>("POST", "/api/lobbies");
-  switch (reply.status) {
-    case "created":
-      return reply.code;
-    case "busy":
-      throw new LobbyProblem("Every match is taken. Try again soon.");
-    case "has-one":
-      throw new LobbyProblem(`You already have a match running. Its code is ${reply.code}.`);
-  }
+/** The code of a match with room in it. Nothing if every match is full. */
+export async function findMatch(): Promise<string | undefined> {
+  const reply = await ask<PlayReply>("POST", "/api/play");
+  return reply.status === "found" ? reply.code : undefined;
 }
 
 /** Waits for the match to start if it has to. */
@@ -31,12 +28,12 @@ export async function joinLobby(code: string): Promise<ReadyReply> {
       case "ready":
         return reply;
       case "not-found":
-        throw new LobbyProblem("No match has that code. Check it, or create a new one.");
+        throw new NoWayIn("No match has that code. Check it, or press Play.");
       case "starting":
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
   }
-  throw new LobbyProblem("The match took too long to start. Try creating a new one.");
+  throw new LobbyProblem("The match took too long to start. Try again.");
 }
 
 /** Who the player is, and what they have done in every match so far. */

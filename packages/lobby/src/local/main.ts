@@ -6,10 +6,17 @@ import { serve } from "./serve.ts";
 
 const port = Number(process.env.LOBBY_PORT ?? 8081);
 const host = new LocalMatchHost();
-const store = new MemoryLobbyStore(Number(process.env.MOST_MATCHES ?? 6));
-const lobby = new LobbyService({ host, store });
+const MOST_MATCHES = 6;
+const worlds = new Map<string, LobbyService>();
 
-serve({ lobby, players: new FilePlayerStore() }).listen(port, () =>
+function lobbyIn(world: string): LobbyService {
+  const lobby =
+    worlds.get(world) ?? new LobbyService({ host, store: new MemoryLobbyStore(MOST_MATCHES) });
+  worlds.set(world, lobby);
+  return lobby;
+}
+
+serve({ lobbyIn, players: new FilePlayerStore() }).listen(port, () =>
   console.log(`Lobby ready on port ${port}`),
 );
 

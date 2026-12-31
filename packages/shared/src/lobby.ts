@@ -1,10 +1,10 @@
 /** What the browser and the lobby service say to each other, locally and on AWS. */
 
-export type CreateReply =
-  | { readonly status: "created"; readonly code: string }
-  | { readonly status: "busy" }
-  /** Each player can have one match running. This is the code of theirs. */
-  | { readonly status: "has-one"; readonly code: string };
+/** Where to play: a match with room in it, or a new one if there was none. */
+export type PlayReply =
+  | { readonly status: "found"; readonly code: string }
+  /** As many matches are running as are allowed, and none has room. */
+  | { readonly status: "busy" };
 
 /** What someone has done in every match they have played, added together. */
 export interface PlayerStats {

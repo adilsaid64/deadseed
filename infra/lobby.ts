@@ -12,7 +12,7 @@ interface Settings {
   readonly limits: Limits;
 }
 
-/** Creates matches and lets signed-in players into them. */
+/** Finds matches and lets signed-in players into them. */
 export function createLobby({ router, signIn, matchServer, players, limits }: Settings): void {
   const { connectors, executionRole, image, logs } = matchServer;
 
@@ -81,7 +81,7 @@ export function createLobby({ router, signIn, matchServer, players, limits }: Se
     jwt: { issuer: signIn.issuer, audiences: [signIn.clientId] },
   });
   const onlySignedIn = { auth: { jwt: { authorizer: signedIn.id } } };
-  api.route("POST /api/lobbies", lobby.arn, onlySignedIn);
+  api.route("POST /api/play", lobby.arn, onlySignedIn);
   api.route("POST /api/lobbies/{code}/join", lobby.arn, onlySignedIn);
   api.route("GET /api/player", lobby.arn, onlySignedIn);
   api.route("PUT /api/player", lobby.arn, onlySignedIn);

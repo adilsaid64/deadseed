@@ -27,6 +27,7 @@
   "exports": {
     "./ticket": "./src/connection/ticket.ts",
     "./start-message": "./src/hosting/startMessage.ts",
-    "./ports": "./src/hosting/ports.ts"
+    "./ports": "./src/hosting/ports.ts",
+    "./vacancy": "./src/hosting/vacancy.ts"
   }
 }

@@ -64,6 +64,11 @@
   align-items: center;
   gap: 8px;
 }
+#starts-in {
+  color: var(--good);
+  font-size: 20px;
+  font-weight: 700;
+}
 #waiting-status {
   flex: 1 1 240px;
 }

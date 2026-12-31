@@ -1,4 +1,4 @@
-import { type Client, Room, ServerError } from "@colyseus/core";
+import { type Client, matchMaker, Room, ServerError } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
 import { canSee, TICKS_PER_SECOND, tuning } from "@deadseed/shared";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@deadseed/shared/messages";
 import { Match, type MatchSettings } from "../game/Match.ts";
 import { fairness } from "../game/tuning.ts";
+import type { Vacancy } from "../hosting/vacancy.ts";
 import { limits } from "./limits.ts";
 import { Scorekeeper, type StatsSaver } from "./Scorekeeper.ts";
 import { type Seat, Seats } from "./Seats.ts";
@@ -72,8 +73,6 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
     this.#whenAsked(Ask.ChangeSquad, (id, squad) => {
       if (typeof squad === "number") this.#match.changeSquad(id, squad);
     });
-    // Hearing from them is all this is for.
-    this.#whenAsked(Ask.KeepAwake, () => {});
     this.#whenAsked(Ask.Start, (id) => this.#match.start(id));
     this.setFixedTimestep(() => {
       this.#match.step();
@@ -83,6 +82,13 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
       this.#isClosing = true;
       onOver();
     }, TICKS_PER_SECOND);
+  }
+
+  /** For the lobby, which sends people to matches with room in them. */
+  get vacancy(): Vacancy {
+    const players = this.#seats.all().length;
+    const isOpen = players < mostPlayers && this.#match.isWorthJoining && !this.#isClosing;
+    return { isOpen, players };
   }
 
   /** Whatever comes with it is straight from someone's browser, so it could be anything. */
@@ -204,6 +210,14 @@ export class MatchRoom extends Room<{ state: MatchState; input: InputState }> {
   get #isFinished(): boolean {
     return this.#ticksOver >= limits.resultsSeconds * TICKS_PER_SECOND;
   }
+}
+
+/** Starts a match, for a server that has `MatchRoom` defined as "match". */
+export async function openMatch(options: MatchOptions): Promise<MatchRoom> {
+  const { roomId } = await matchMaker.createRoom("match", options);
+  const room = matchMaker.getLocalRoomById(roomId);
+  if (!(room instanceof MatchRoom)) throw new Error("The match didn't open here");
+  return room;
 }
 
 /** Starts or stops telling someone about something. */

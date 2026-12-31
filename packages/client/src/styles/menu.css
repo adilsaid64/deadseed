@@ -74,6 +74,14 @@ header p {
   min-height: 1.5em;
   margin: 12px 0;
 }
+/* While a match is being found. */
+#menu [inert] {
+  opacity: 0.45;
+}
+#give-up {
+  width: 100%;
+  margin-bottom: 12px;
+}
 #corner {
   position: absolute;
   top: var(--top);

@@ -67,13 +67,13 @@ test("the menu still works when what goes behind it can't be drawn", async ({ pa
     });
   });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Create a match" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(page.getByLabel("Or join with a code")).toBeEditable();
 });
 
 test("a link with a broken code still opens a menu you can use", async ({ page }) => {
   await page.goto("/#50%");
-  await expect(page.getByRole("button", { name: "Create a match" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(page.getByLabel("Or join with a code")).toHaveValue("");
 });
 
@@ -98,5 +98,33 @@ test("when a match ends, the menu comes back and the keyboard is yours again", a
   await codeBox.press("ArrowLeft");
   await codeBox.pressSequentially("B");
   await expect(codeBox).toHaveValue("ABC");
+  expect(player.errors).toEqual([]);
+});
+
+test("when every match is full you wait for a place, unless you change your mind", async ({
+  browser,
+}) => {
+  const player = await openGame(browser, { viewport: { width: 390, height: 844 } });
+  const { page } = player;
+  let isFull = true;
+  await page.route("**/api/play", (route) =>
+    isFull ? route.fulfill({ json: { status: "busy" } }) : route.continue(),
+  );
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  const stop = page.getByRole("button", { name: "Stop waiting" });
+  await play.click();
+  await expect(page.getByText("Every match is full.")).toBeVisible();
+  await expect(stop).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: "test-results/waiting-for-place.png" });
+  await stop.click();
+  await expect(stop).toBeHidden();
+  await expect(page.locator("#message")).toBeEmpty();
+
+  await play.click();
+  await expect(stop).toBeVisible();
+  isFull = false;
+  // Nothing else to press.
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
   expect(player.errors).toEqual([]);
 });

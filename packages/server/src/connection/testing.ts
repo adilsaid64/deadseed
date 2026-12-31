@@ -3,7 +3,7 @@
 // First, so it is in place before the Colyseus client loads.
 import "./recordFrames.ts";
 
-import { matchMaker, Server } from "@colyseus/core";
+import { Server } from "@colyseus/core";
 import { Client, type Room as ClientRoom } from "@colyseus/sdk";
 import { doorId, type GameMap, Phase, setDoor, TICKS_PER_SECOND } from "@deadseed/shared";
 import type { StatsGained } from "@deadseed/shared/lobby";
@@ -15,7 +15,7 @@ import {
 } from "@deadseed/shared/messages";
 import { afterAll, beforeAll, vi } from "vitest";
 import { generateMap } from "../game/world/generateMap.ts";
-import { type MatchOptions, MatchRoom } from "./MatchRoom.ts";
+import { type MatchOptions, MatchRoom, openMatch } from "./MatchRoom.ts";
 import { frames } from "./recordFrames.ts";
 import type { StatsSaver } from "./Scorekeeper.ts";
 import { signTicket, TicketCheck } from "./ticket.ts";
@@ -93,15 +93,14 @@ export async function startMatch(
     players,
     onOver,
   };
-  const { roomId } = await matchMaker.createRoom("match", options);
-  const room = matchMaker.getLocalRoomById(roomId) as unknown as MatchRoom;
+  const room = await openMatch(options);
   const entryOf = ({ sessionId }: ClientRoom<unknown, MatchState>): [string, MemberState] => {
     const entry = [...room.state.roster].find(([, member]) => member.sessionId === sessionId);
     if (!entry) throw new Error("They aren't in the match");
     return entry;
   };
   const enter = (ticket: string): Promise<ClientRoom<unknown, MatchState>> =>
-    new Client(address()).joinById(roomId, { ticket });
+    new Client(address()).joinById(room.roomId, { ticket });
   const join: Match["join"] = async (ticket = ticketFor(`someone-${strangers++}`)) => {
     const client = await enter(ticket);
     if (room.state.phase === Phase.Waiting) client.send(Ask.Start);

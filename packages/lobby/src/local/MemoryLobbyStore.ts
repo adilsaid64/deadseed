@@ -1,25 +1,25 @@
-import type { AddResult, Lobby, LobbyStore } from "../LobbyStore.ts";
+import type { Lobby, LobbyStore } from "../LobbyStore.ts";
 
 export class MemoryLobbyStore implements LobbyStore {
+  readonly places: number;
   readonly #lobbies = new Map<string, Lobby>();
-  readonly #mostLobbies: number;
 
-  constructor(mostLobbies: number) {
-    this.#mostLobbies = mostLobbies;
+  constructor(places: number) {
+    this.places = places;
   }
 
-  async add(lobby: Lobby): Promise<AddResult> {
-    if (this.#lobbies.has(lobby.code)) return { status: "code-taken" };
-    const own = [...this.#lobbies.values()].find((l) => l.owner === lobby.owner);
-    if (own) return { status: "has-one", code: own.code };
-    if (this.#lobbies.size >= this.#mostLobbies) return { status: "busy" };
-    this.#lobbies.set(lobby.code, lobby);
-    return { status: "added" };
+  async add(lobby: Lobby): Promise<boolean> {
+    const isTaken = [...this.#lobbies.values()].some(
+      ({ code, place }) => code === lobby.code || place === lobby.place,
+    );
+    if (!isTaken) this.#lobbies.set(lobby.code, lobby);
+    return !isTaken;
   }
 
   async setMatch(code: string, matchId: string): Promise<void> {
     const lobby = this.#lobbies.get(code);
-    if (lobby) this.#lobbies.set(code, { ...lobby, matchId });
+    if (!lobby) throw new Error("That lobby has gone");
+    this.#lobbies.set(code, { ...lobby, matchId });
   }
 
   async find(code: string): Promise<Lobby | undefined> {

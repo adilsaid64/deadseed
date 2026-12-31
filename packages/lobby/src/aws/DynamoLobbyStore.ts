@@ -1,4 +1,4 @@
-import { type CancellationReason, TransactionCanceledException } from "@aws-sdk/client-dynamodb";
+import { TransactionCanceledException } from "@aws-sdk/client-dynamodb";
 import {
   BatchGetCommand,
   type DynamoDBDocumentClient,
@@ -7,19 +7,17 @@ import {
   type TransactWriteCommandInput,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { AddResult, Lobby, LobbyStore } from "../LobbyStore.ts";
+import type { Lobby, LobbyStore } from "../LobbyStore.ts";
 
 interface Settings {
   readonly client: DynamoDBDocumentClient;
   readonly table: string;
-  readonly mostLobbies: number;
+  readonly places: number;
   /** Lobbies are forgotten after this, by when their match has certainly been shut down. */
   readonly lifeSeconds: number;
 }
 
-/** A lobby as saved. It also remembers which numbered place it took. */
 interface SavedLobby extends Lobby {
-  readonly place: number;
   readonly expiresAt: number;
 }
 
@@ -27,17 +25,15 @@ type Changes = NonNullable<TransactWriteCommandInput["TransactItems"]>;
 
 const lobbyId = (code: string): string => `lobby#${code}`;
 const placeId = (place: number): string => `place#${place}`;
-const ownerId = (owner: string): string => `owner#${owner}`;
 
 /** DynamoDB can take up to two days to delete expired items, so they are treated as gone at once. */
 const IS_FREE = "attribute_not_exists(id) OR expiresAt < :now";
-const FAILED_CHECK = "ConditionalCheckFailed";
-const TRIES = 5;
-const RETRY_MS = 50;
+/** What DynamoDB says of each change when another got there first. "None" means that one was fine. */
+const BEATEN = new Set(["None", "ConditionalCheckFailed", "TransactionConflict"]);
 
 /**
- * Each lobby is saved with two claims: one on a numbered place, and one on its owner. DynamoDB saves
- * all three or none, so there can never be more lobbies than places, or two for one owner.
+ * Each lobby is saved along with a claim on its place. DynamoDB saves both or neither, so there can
+ * never be more lobbies than places.
  */
 export class DynamoLobbyStore implements LobbyStore {
   readonly #settings: Settings;
@@ -46,31 +42,13 @@ export class DynamoLobbyStore implements LobbyStore {
     this.#settings = settings;
   }
 
-  async add(lobby: Lobby): Promise<AddResult> {
-    for (let place = 1; place <= this.#settings.mostLobbies; place++) {
-      const result = await this.#addAt(place, lobby);
-      if (result !== "place-taken") return result;
-    }
-    return { status: "busy" };
+  get places(): number {
+    return this.#settings.places;
   }
 
-  async #addAt(place: number, lobby: Lobby): Promise<AddResult | "place-taken"> {
-    const claims = this.#claimsOn(place, lobby);
-    for (let attempt = 1; attempt <= TRIES; attempt++) {
-      const reasons = await this.#saveAll(claims);
-      if (!reasons) return { status: "added" };
-      const refusal = refusalFrom(reasons);
-      if (refusal) return refusal;
-      // Someone else was changing the same items at the same moment.
-      await new Promise((resolve) => setTimeout(resolve, RETRY_MS * attempt * Math.random()));
-    }
-    throw new Error("Too many people were creating lobbies at once");
-  }
-
-  /** In the order that `refusalFrom` reads the answers. */
-  #claimsOn(place: number, lobby: Lobby): Changes {
+  async add(lobby: Lobby): Promise<boolean> {
     const { lifeSeconds, table } = this.#settings;
-    const { code, owner } = lobby;
+    const { code, place } = lobby;
     const now = secondsNow();
     const putIfFree = (id: string, item: object) => ({
       Put: {
@@ -78,24 +56,19 @@ export class DynamoLobbyStore implements LobbyStore {
         Item: { ...item, id, expiresAt: now + lifeSeconds },
         ConditionExpression: IS_FREE,
         ExpressionAttributeValues: { ":now": now },
-        ReturnValuesOnConditionCheckFailure: "ALL_OLD" as const,
       },
     });
-    return [
-      putIfFree(lobbyId(code), { ...lobby, place }),
-      putIfFree(ownerId(owner), { code }),
-      putIfFree(placeId(place), { code }),
-    ];
+    return this.#saveAll([putIfFree(lobbyId(code), lobby), putIfFree(placeId(place), { code })]);
   }
 
-  /** Makes every change or none of them. If none, returns what was wrong with each. */
-  async #saveAll(changes: Changes): Promise<readonly CancellationReason[] | undefined> {
+  /** Makes every change or none of them. Returns whether it did, or if someone else got there first. */
+  async #saveAll(changes: Changes): Promise<boolean> {
     try {
       await this.#settings.client.send(new TransactWriteCommand({ TransactItems: changes }));
-      return undefined;
+      return true;
     } catch (error) {
-      if (!(error instanceof TransactionCanceledException)) throw error;
-      return error.CancellationReasons ?? [];
+      if (error instanceof TransactionCanceledException && wasBeaten(error)) return false;
+      throw error;
     }
   }
 
@@ -125,8 +98,8 @@ export class DynamoLobbyStore implements LobbyStore {
   }
 
   async list(): Promise<readonly Lobby[]> {
-    const { client, mostLobbies, table } = this.#settings;
-    const Keys = Array.from({ length: mostLobbies }, (_, index) => ({ id: placeId(index + 1) }));
+    const { client, places, table } = this.#settings;
+    const Keys = Array.from({ length: places }, (_, index) => ({ id: placeId(index + 1) }));
     const { Responses } = await client.send(
       new BatchGetCommand({ RequestItems: { [table]: { Keys, ConsistentRead: true } } }),
     );
@@ -139,7 +112,7 @@ export class DynamoLobbyStore implements LobbyStore {
     const { table } = this.#settings;
     const lobby = await this.#findSaved(code);
     if (!lobby) return;
-    const ids = [lobbyId(code), ownerId(lobby.owner), placeId(lobby.place)];
+    const ids = [lobbyId(code), placeId(lobby.place)];
     // Refused if someone else has just removed it, as its place may already belong to a new lobby.
     await this.#saveAll(
       ids.map((id) => ({
@@ -154,18 +127,9 @@ export class DynamoLobbyStore implements LobbyStore {
   }
 }
 
-/** Nothing if the claims only clashed with someone else's, and are worth trying again. */
-function refusalFrom([forCode, forOwner, forPlace]: readonly CancellationReason[]):
-  | AddResult
-  | "place-taken"
-  | undefined {
-  if (forCode?.Code === FAILED_CHECK) return { status: "code-taken" };
-  if (forOwner?.Code === FAILED_CHECK) {
-    // Errors skip the conversion that makes other replies plain values.
-    return { status: "has-one", code: forOwner.Item?.code?.S ?? "" };
-  }
-  if (forPlace?.Code === FAILED_CHECK) return "place-taken";
-  return undefined;
+/** Whether every reason for refusing was someone else's change, and not a problem of our own. */
+function wasBeaten({ CancellationReasons = [] }: TransactionCanceledException): boolean {
+  return CancellationReasons.every(({ Code = "None" }) => BEATEN.has(Code));
 }
 
 function secondsNow(): number {

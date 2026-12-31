@@ -8,6 +8,7 @@ import {
   NOBODY,
   Phase,
   type PlayerInput,
+  TICKS_PER_SECOND,
   tuning,
 } from "@deadseed/shared";
 import type { PlayerState } from "@deadseed/shared/messages";
@@ -310,6 +311,32 @@ test("without a base to come back to, people return at the edge of the map, but 
   base.holder = 0;
   expect(returnsAfter()).toBeGreaterThanOrEqual(survival.ticksDeadWithoutBase - 1);
   expect(isHome()).toBe(false);
+});
+
+test("a match starts by itself if the host never does, but not while nobody is there", () => {
+  const match = startMatch(() => still, { mostZombies: 0 });
+  const wait = (seconds: number): void => {
+    for (let tick = 0; tick < seconds * TICKS_PER_SECOND; tick++) match.step();
+  };
+  wait(conquest.longestWaitSeconds * 2);
+  match.join("ann", "Ann");
+  wait(20);
+  expect(match.state).toMatchObject({ phase: Phase.Waiting, startsIn: 40 });
+  // Whoever comes later doesn't put it off.
+  match.join("bob", "Bob");
+  wait(40);
+  expect(match.state.phase).toBe(Phase.Playing);
+  expect([...match.state.players.keys()]).toEqual(["ann", "bob"]);
+});
+
+test("a match is worth joining until it is nearly over", () => {
+  const match = startMatch(() => still, { mostZombies: 0, secondsLong: 121 });
+  expect(match.isWorthJoining).toBe(true);
+  play(match, "ann");
+  for (let tick = 0; tick < TICKS_PER_SECOND; tick++) match.step();
+  expect(match.isWorthJoining).toBe(true);
+  for (let tick = 0; tick < TICKS_PER_SECOND; tick++) match.step();
+  expect(match.isWorthJoining).toBe(false);
 });
 
 test("when time runs out everything stops, and nothing that happens later changes it", () => {

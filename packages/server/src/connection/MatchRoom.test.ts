@@ -175,7 +175,9 @@ test("someone who refreshed the page carries on, but not someone who left for go
 test("a full match turns strangers away, but still lets its own players back in", async () => {
   const match = await startMatch("map-3");
   const accounts = Array.from({ length: tuning.match.mostPlayers }, (_, index) => `full-${index}`);
+  expect(match.room.vacancy).toEqual({ isOpen: true, players: 0 });
   await Promise.all(accounts.map((account) => match.joinAs(account)));
+  expect(match.room.vacancy).toEqual({ isOpen: false, players: tuning.match.mostPlayers });
   await expect(match.joinAs("a-stranger")).rejects.toMatchObject({ code: CloseReason.Full });
   await match.joinAs("full-3");
   await wait(100);

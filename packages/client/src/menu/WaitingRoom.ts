@@ -5,19 +5,18 @@ import { coatColour } from "../art/people/look.ts";
 import { squadName } from "../match/names.ts";
 import type { MatchConnection } from "../online/connect.ts";
 import { findPlayingSelf, findSelf } from "../online/self.ts";
-import { find } from "../page.ts";
+import { find, write } from "../page.ts";
 
 const { squads, squadSize } = tuning.match;
-/** Well within how long AWS waits, even on a phone that slows down pages it isn't showing. */
-const KEEP_AWAKE_MS = 30_000;
 
-/** Where everyone gathers and picks squads, until the host starts the match. */
+/** Where everyone gathers and picks squads, until the match starts. */
 export class WaitingRoom {
   readonly #page = find("waiting-room", HTMLElement);
   readonly #code = find("waiting-code", HTMLElement);
   readonly #squads = find("squads", HTMLElement);
   readonly #start = find("start", HTMLButtonElement);
   readonly #status = find("waiting-status", HTMLElement);
+  readonly #startsIn = find("starts-in", HTMLElement);
   readonly #leave = find("leave", HTMLButtonElement);
   #room: MatchConnection | undefined;
   #stopWatching = (): void => {};
@@ -47,9 +46,7 @@ export class WaitingRoom {
     room.onStateChange(update);
     room.onDrop(warn);
     room.onReconnect(draw);
-    const awake = window.setInterval(() => room.send(Ask.KeepAwake), KEEP_AWAKE_MS);
     this.#stopWatching = () => {
-      window.clearInterval(awake);
       room.onStateChange.remove(update);
       room.onDrop.remove(warn);
       room.onReconnect.remove(draw);
@@ -66,7 +63,7 @@ export class WaitingRoom {
   #draw(room: MatchConnection): void {
     const self = findSelf(room);
     if (!self) return;
-    const { host, roster } = room.state;
+    const { host, roster, startsIn } = room.state;
     const members = [...roster.values()];
     this.#squads.replaceChildren(
       ...Array.from({ length: squads }, (_, squad) =>
@@ -79,8 +76,9 @@ export class WaitingRoom {
     );
     const isHost = host === self.id;
     this.#start.hidden = !isHost;
+    write(this.#startsIn, `Starts in ${startsIn}s`);
     this.#status.textContent = isHost
-      ? "Start whenever you like. People can still join after that."
+      ? "Or start whenever you like. People can still join after that."
       : `Waiting for ${roster.get(host)?.name ?? "the host"} to start the match…`;
   }
 

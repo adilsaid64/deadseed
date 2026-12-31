@@ -30,9 +30,7 @@ export function fakeDynamo(): DynamoDBDocumentClient {
       const change = Put ?? Delete;
       const item = items.get(Put?.Item?.id ?? Delete?.Key?.id);
       const passed = passes(change?.ConditionExpression, item, change?.ExpressionAttributeValues);
-      if (passed) return { Code: "None" };
-      // Like the real one, errors hold DynamoDB's own format instead of plain values.
-      return { Code: "ConditionalCheckFailed", Item: { code: { S: String(item?.code) } } };
+      return { Code: passed ? "None" : "ConditionalCheckFailed" };
     });
     if (reasons.some(({ Code }) => Code !== "None")) {
       throw new TransactionCanceledException({
