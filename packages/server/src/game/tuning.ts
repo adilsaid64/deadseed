@@ -170,13 +170,10 @@ export const doors = {
   opensAhead: 24,
   /** Stops one flickering when someone's messages arrive unevenly. */
   staysOpenForTicks: 8,
-  /**
-   * How long enemies have to be gone before a broken door is replaced. Long enough that whoever broke
-   * it can get in, or step back for a moment, without it shutting in their face.
-   */
-  safeForTicks: 10 * TICKS_PER_SECOND,
-  /** How far from the base an enemy has to be to count as gone. */
-  safeDistance: 5 * tuning.world.tileSize,
+  /** What a broken one comes back with once its base is saved: a quarter. The rest needs repairing. */
+  healthOnceSaved: 1500,
+  /** An enemy this close to a base is still attacking it. */
+  attackDistance: 5 * tuning.world.tileSize,
 } as const;
 
 export const conquest = {

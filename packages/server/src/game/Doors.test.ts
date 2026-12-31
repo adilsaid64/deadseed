@@ -136,48 +136,50 @@ function secondsToBreak(doors: Doors, eachTick: () => void): number | undefined 
   return undefined;
 }
 
-test("breaking in alone takes over a minute, and then the door is beyond repair until someone takes the base", () => {
+test("breaking in alone takes over a minute, and then the door is beyond repair while they are there", () => {
   const { map, doors, state } = lockedBase();
   const friend = resident(inside.x, inside.y);
-  expect(secondsToBreak(doors, () => doors.step([friend], []))).toBeGreaterThan(60);
+  const burglar = stranger(outside.x, outside.y);
+  expect(secondsToBreak(doors, () => doors.step([friend, burglar], []))).toBeGreaterThan(60);
   expect(state).toMatchObject({ health: 0, isOpen: true });
   expect(isBlocked(map, middle.x, middle.y)).toBe(false);
   doors.repair(friend);
-  doors.step([friend], []);
+  doors.step([friend, burglar], []);
   expect(state).toMatchObject({ health: 0, isOpen: true });
 
   doors.replace(0);
-  doors.step([friend], []);
+  doors.step([friend, burglar], []);
   expect(state).toMatchObject({ health: 100, isOpen: false });
   expect(isBlocked(map, middle.x, middle.y)).toBe(true);
 });
 
-test("a broken door comes back once its base has been safe for a while", () => {
+test("a broken door comes back weak once every enemy has gone", () => {
   const { map, doors, state } = lockedBase();
   const friend = resident(inside.x, inside.y);
-  const wait = (ticks: number, people: readonly Survivor[], zombies: readonly Point[]): void => {
-    for (let tick = 0; tick < ticks; tick++) doors.step([friend, ...people], zombies);
-  };
+  const farAway = { x: middle.x, y: middle.y + rules.attackDistance + 2 * tileSize };
+  const shooter = stranger(farAway.x, farAway.y);
+  shooter.state.aim = -Math.PI / 2;
   doors.damageAt(middle, rules.health);
-  // Not while an enemy is in there or at the door, however long that is.
-  wait(rules.safeForTicks * 2, [stranger(inside.x, inside.y)], []);
-  expect(state.health).toBe(0);
-  wait(rules.safeForTicks * 2, [], [outside]);
-  expect(state.health).toBe(0);
-  // Coming back starts the wait again.
-  wait(rules.safeForTicks - 1, [], []);
-  wait(1, [], [outside]);
-  wait(rules.safeForTicks - 1, [], []);
-  expect(state.health).toBe(0);
+  for (const [people, zombies] of [
+    [[stranger(inside.x, inside.y)], []],
+    [[], [outside]],
+    // Whoever shot it from over there still has to get to it.
+    [[shooter], []],
+  ] as const) {
+    doors.step([friend, ...people], zombies);
+    expect(state).toMatchObject({ health: 0, isOpen: true });
+  }
 
-  const farAway = { x: middle.x, y: middle.y + rules.safeDistance + 2 * tileSize };
-  wait(2, [], [farAway]);
-  expect(state).toMatchObject({ health: 100, isOpen: false });
+  shooter.state.aim = Math.PI / 2;
+  for (let tick = 0; tick < 2; tick++) doors.step([friend, shooter], [farAway]);
+  expect(state).toMatchObject({ health: 25, isOpen: false });
   expect(isBlocked(map, middle.x, middle.y)).toBe(true);
-  // The new one can be broken like the first.
-  doors.damageAt(middle, rules.health);
-  wait(rules.safeForTicks - 1, [], []);
-  expect(state).toMatchObject({ health: 0, isOpen: true });
+  // The rest is up to whoever lives there.
+  for (let tick = 0; tick < 100; tick++) {
+    doors.repair(friend);
+    doors.step([friend], []);
+  }
+  expect(state.health).toBeGreaterThan(25);
 });
 
 test("someone who keeps repairing holds off a pistol", () => {
