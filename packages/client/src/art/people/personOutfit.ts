@@ -8,6 +8,7 @@ export function personOutfit(id: string, look: Look): Outfit {
   return {
     key: `person/${id}`,
     isShared: false,
+    size: 1,
     drawBody: (pen) => drawBody(pen, look),
     drawTorso: (pen) => drawCoat(pen, look.coat, look.pattern, look.patternSeed),
     drawArm: (pen) => drawOutstretchedArm(pen, look),

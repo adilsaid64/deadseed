@@ -73,7 +73,7 @@ export class MatchScene extends Scene {
     this.#room = room;
     this.#map = readMap(room.state.map);
     const { squad } = self.member;
-    const { bases, doors, groundItems } = room.state;
+    const { squads, bases, wave, doors, groundItems } = room.state;
     this.#prediction = startPrediction({
       room,
       own: self.player,
@@ -103,7 +103,7 @@ export class MatchScene extends Scene {
     this.#zombies = this.#newZombies();
     this.#groundItems = new GroundItems(this, this.#map, groundItems);
     this.#doors = new Doors(this, { map: this.#map, squad, bases, doors });
-    this.#baseNews = new BaseNews({ map: this.#map, squad, bases, doors });
+    this.#baseNews = new BaseNews({ map: this.#map, squad, squads, bases, wave, doors });
     this.#captureBar = new CaptureBar(this.#map, bases, squad);
     this.#night = new Night(this, this.#map, Depth.Night);
     this.#minimap = new Minimap(minimap, this.#map);

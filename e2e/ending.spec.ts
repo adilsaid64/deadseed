@@ -1,6 +1,7 @@
-import { devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, type Page } from "@playwright/test";
 import { SHORT_LOBBY_PORT } from "../playwright.config.ts";
 import { openGame } from "./players.ts";
+import { test } from "./test.ts";
 
 /** Sends a page to the lobby whose matches end quickly. */
 async function useShortMatches(page: Page): Promise<void> {

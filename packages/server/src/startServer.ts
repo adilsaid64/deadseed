@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { matchMaker, Server } from "@colyseus/core";
-import { WebSocketTransport } from "@colyseus/ws-transport";
 import { type MatchOptions, MatchRoom } from "./connection/MatchRoom.ts";
 import type { StatsSaver } from "./connection/Scorekeeper.ts";
 import { TicketCheck } from "./connection/ticket.ts";
+import { newTransport } from "./connection/transport.ts";
 import { conquest, horde } from "./game/tuning.ts";
 import { createLifecycleServer } from "./hosting/lifecycle.ts";
 import { readStartMessage } from "./hosting/startMessage.ts";
@@ -25,7 +25,7 @@ interface Settings {
 export async function startServer(settings: Settings): Promise<void> {
   const { addedDelayMs = 0, gamePort, lifecyclePort, openPlayers, shutDownHost } = settings;
   const { secondsLong = conquest.secondsLong } = settings;
-  const game = new Server({ transport: new WebSocketTransport(), greet: false });
+  const game = new Server({ transport: newTransport(), greet: false });
   game.define("match", MatchRoom);
   if (addedDelayMs > 0) game.simulateLatency(addedDelayMs);
 
@@ -60,6 +60,7 @@ export async function startServer(settings: Settings): Promise<void> {
         secretSeed: randomBytes(4).readUInt32LE(),
         mostZombies: horde.mostAlive,
         hasNests: true,
+        hasWaves: true,
         secondsLong,
         players: openPlayers(),
         onOver: () => void end(matchId),

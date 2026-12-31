@@ -3,6 +3,9 @@ import type { Doorway } from "../world/map.ts";
 /** In place of a squad's number, where there isn't one. */
 export const NOBODY = -1;
 
+/** In place of a squad's number, for the zombies. A base that nobody holds is really theirs. */
+export const HORDE = -2;
+
 /** Who has a base, as in the match's state. */
 interface Held {
   /** Its place in the map's list of buildings. */

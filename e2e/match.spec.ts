@@ -1,4 +1,4 @@
-import { type Browser, expect, test } from "@playwright/test";
+import { type Browser, expect } from "@playwright/test";
 import { aimAtZombies, holdTrigger, releaseTrigger } from "./fight.ts";
 import {
   createMatch,
@@ -9,6 +9,7 @@ import {
   type Player,
   waitForMatch,
 } from "./players.ts";
+import { test } from "./test.ts";
 import { keyWithRoom, walkToSquare } from "./walkTo.ts";
 
 const LEFT_EDGE = { x: 20, y: 300 };
@@ -55,11 +56,6 @@ async function startTogether(browser: Browser): Promise<[Player, Player]> {
   await expect(first.page.locator("#player-count")).toHaveText("2 players here");
   return [first, second];
 }
-
-// Games left open keep drawing, and slow down every test after them.
-test.afterEach(async ({ browser }) => {
-  await Promise.all(browser.contexts().map((context) => context.close()));
-});
 
 test("two players share a world, and only see each other when they should", async ({ browser }) => {
   test.setTimeout(120_000);

@@ -146,4 +146,5 @@ export const items = {
 export const zombies = {
   [ZombieKind.Walker]: { hitRadius: 15 },
   [ZombieKind.Runner]: { hitRadius: 14 },
+  [ZombieKind.Brute]: { hitRadius: 22 },
 } as const satisfies Record<ZombieKind, object>;

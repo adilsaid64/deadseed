@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { type Debug, DISAGREEMENT, debug, playUntil } from "./players.ts";
+import { test } from "./test.ts";
 import { walkTo } from "./walkTo.ts";
 
 /** Written out, because these tests only know what a player would. */
@@ -43,7 +44,6 @@ test("what you drop lies on the ground until you take it again", async ({ browse
   for (let turn = 0; turn < 3; turn++) await page.mouse.wheel(0, 100);
   await expect(box(page, 1)).toHaveAttribute("aria-pressed", "true");
   expect(player.errors).toEqual([]);
-  await page.context().close();
 });
 
 test("you can arm yourself in your base and use up ammo", async ({ browser }) => {
@@ -91,7 +91,6 @@ test("you can arm yourself in your base and use up ammo", async ({ browser }) =>
   expect(bag).toContain(PISTOL);
   // They may have died on the way, and no browser can know where the server will bring it back.
   expect(player.errors.filter((line) => !line.includes(DISAGREEMENT))).toEqual([]);
-  await page.context().close();
 });
 
 test("on a phone you tap to choose or take, and hold to drop", async ({ browser }) => {
@@ -117,7 +116,6 @@ test("on a phone you tap to choose or take, and hold to drop", async ({ browser 
   await expect(box(page, 1)).toHaveAccessibleName("1: Pistol");
   expect((await debug(page)).holding).toBe(PISTOL);
   expect(player.errors).toEqual([]);
-  await page.context().close();
 });
 
 /** Written out, because Chrome can't pretend to lift one finger while another stays down. */

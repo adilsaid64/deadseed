@@ -1,4 +1,11 @@
-import { createRandom, hashText, pickFrom, type Random, ZombieKind } from "@deadseed/shared";
+import {
+  createRandom,
+  hashText,
+  pickFrom,
+  type Random,
+  tuning,
+  ZombieKind,
+} from "@deadseed/shared";
 import { palette } from "../../palette.ts";
 import { fillBlob, fillOval } from "../canvas.ts";
 import type { Outfit } from "../characters/Outfit.ts";
@@ -13,6 +20,7 @@ interface Colours {
 const COLOURS: Readonly<Record<ZombieKind, Colours>> = {
   [ZombieKind.Walker]: palette.zombie.walker,
   [ZombieKind.Runner]: palette.zombie.runner,
+  [ZombieKind.Brute]: palette.zombie.brute,
 };
 /** Zombies of one kind share this many looks, so that a crowd doesn't need a picture for each one. */
 const LOOKS = 16;
@@ -39,6 +47,8 @@ export function zombieOutfit(id: string, kind: ZombieKind, artSeed: number): Out
   return {
     key: `zombie/${kind}/${number}`,
     isShared: true,
+    // As big as what you have to hit.
+    size: tuning.zombies[kind].hitRadius / tuning.zombies[ZombieKind.Walker].hitRadius,
     drawBody: (pen) => drawBody(pen, look),
     drawTorso: (pen) => drawTorso(pen, look),
     drawArm: (pen) => drawArm(pen, look, [0, 0], [14, 0]),

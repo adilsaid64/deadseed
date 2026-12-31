@@ -17,6 +17,8 @@ type Game = Window & { deadseed: Debug & { map: Map } };
 
 const KEYS = { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS" } as const;
 const TILE_SIZE = 40;
+/** How fast people walk. */
+const PIXELS_PER_MS = 0.182;
 const [GRASS, ROAD, FLOOR, DOOR] = [0, 1, 5, 7];
 const DRY = [GRASS, ROAD, FLOOR];
 
@@ -46,6 +48,8 @@ export async function walkTo(page: Page, goal: { x: number; y: number }): Promis
       KEYS,
       offCourse: TILE_SIZE * 3,
       giveUpAt,
+      TILE_SIZE,
+      PIXELS_PER_MS,
     });
     if (hasArrived) return;
   }
@@ -136,11 +140,15 @@ function follow({
   KEYS,
   offCourse,
   giveUpAt,
+  TILE_SIZE,
+  PIXELS_PER_MS,
 }: {
   route: { x: number; y: number }[];
   KEYS: Record<"left" | "right" | "up" | "down", string>;
   offCourse: number;
   giveUpAt: number;
+  TILE_SIZE: number;
+  PIXELS_PER_MS: number;
 }): Promise<boolean> {
   const press = (code: string, isDown: boolean): void => {
     window.dispatchEvent(new KeyboardEvent(isDown ? "keydown" : "keyup", { code, repeat: true }));
@@ -150,15 +158,20 @@ function follow({
       for (const code of Object.values(KEYS)) press(code, false);
       resolve(hasArrived);
     };
+    let last = performance.now();
     const step = (): void => {
+      const now = performance.now();
+      // A slow browser moves them further between frames, so stopping exactly would never work.
+      const mostOff = Math.min(TILE_SIZE / 2, Math.max(10, (now - last) * PIXELS_PER_MS));
+      last = now;
       const { self } = (window as unknown as Game).deadseed;
       const [stop] = route;
       const [across, down] = [(stop?.x ?? self.x) - self.x, (stop?.y ?? self.y) - self.y];
-      press(KEYS.left, across < -5);
-      press(KEYS.right, across > 5);
-      press(KEYS.up, down < -5);
-      press(KEYS.down, down > 5);
-      if (Math.hypot(across, down) < 10) route.shift();
+      press(KEYS.left, across < -mostOff / 2);
+      press(KEYS.right, across > mostOff / 2);
+      press(KEYS.up, down < -mostOff / 2);
+      press(KEYS.down, down > mostOff / 2);
+      if (Math.hypot(across, down) < mostOff) route.shift();
       if (route.length === 0) finish(true);
       else if (Date.now() > giveUpAt || Math.hypot(across, down) > offCourse) finish(false);
       else requestAnimationFrame(step);

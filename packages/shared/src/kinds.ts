@@ -29,7 +29,7 @@ export function isAmmo(item: Item): item is Ammo {
   return (AMMO as readonly Item[]).includes(item);
 }
 
-export const ZombieKind = { Walker: 0, Runner: 1 } as const;
+export const ZombieKind = { Walker: 0, Runner: 1, Brute: 2 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];
 
 /**

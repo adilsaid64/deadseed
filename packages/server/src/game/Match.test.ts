@@ -20,11 +20,11 @@ import { townSquare } from "./world/places.ts";
 /** A match with no network. Everyone sees zombies exactly where they are. */
 function startMatch(
   nextInput: (match: Match, id: string) => PlayerInput,
-  { mostZombies = 60, hasNests = false, secondsLong = 600 } = {},
+  { mostZombies = 60, hasNests = false, hasWaves = false, secondsLong = 600 } = {},
 ): Match {
   const answered = new Set<string>();
   const match: Match = new Match(
-    { mapCode: "map-3", secretSeed: 1, mostZombies, hasNests, secondsLong },
+    { mapCode: "map-3", secretSeed: 1, mostZombies, hasNests, hasWaves, secondsLong },
     {
       // One input each tick.
       nextInput: (id) => {
@@ -363,4 +363,23 @@ test("your score is what your squad has earned since you came", () => {
   expect(match.scoreOf("ann")).toBe(60);
   expect(match.scoreOf("bob")).toBe(10);
   expect(match.scoreOf("cat")).toBeUndefined();
+});
+
+test("a base that nobody defends is lost to a wave, and becomes a nest", () => {
+  const match = startMatch(() => still, { mostZombies: 0, hasNests: true, hasWaves: true });
+  const player = play(match, "ann");
+  const home = match.state.bases.find(({ holder }) => holder === 0);
+  if (!home) throw new Error("They have no base");
+  // Far from everything, and never hurt.
+  player.assign({ x: 20, y: 20 });
+  let seconds = 0;
+  while (home.holder === 0 && seconds < 400) {
+    for (let tick = 0; tick < 30; tick++) match.step();
+    seconds++;
+  }
+  expect(home.holder).toBe(NOBODY);
+  expect(seconds).toBeGreaterThan(110);
+  match.step();
+  expect(home.zombies).toBeGreaterThan(0);
+  expect(match.state.wave.building).toBe(NOBODY);
 });

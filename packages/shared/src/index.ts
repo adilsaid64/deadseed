@@ -21,7 +21,7 @@ export {
 } from "./kinds.ts";
 export { createRandom, hashText, pickFrom, type Random } from "./random.ts";
 export { type AmmoFired, ammoLeft, countGained } from "./rules/ammo.ts";
-export { buildingsOf, buildingsOpenTo, doorwaysOf, NOBODY } from "./rules/bases.ts";
+export { buildingsOf, buildingsOpenTo, doorwaysOf, HORDE, NOBODY } from "./rules/bases.ts";
 export { distanceToArea, doorId, nextRepair, setDoor } from "./rules/doors.ts";
 export { ammoFor, type Gun, type Healer, isGun, isHealer } from "./rules/items.ts";
 export {

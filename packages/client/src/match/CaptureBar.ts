@@ -3,7 +3,7 @@ import type { BaseState, MatchState } from "@deadseed/shared/messages";
 import { css } from "../art/colour.ts";
 import { squadColour } from "../art/squads.ts";
 import { find, write } from "../page.ts";
-import { baseName, counted, squadName } from "./names.ts";
+import { baseName, counted, sideName } from "./names.ts";
 
 /** What stands between you and the base that you are in, or how far someone has got with it. */
 export class CaptureBar {
@@ -40,7 +40,7 @@ export class CaptureBar {
     if (zombies > 0 && holder !== this.#squad)
       return `${counted(zombies, "zombie")} left in the ${name}`;
     if (taker === NOBODY) return undefined;
-    const who = taker === this.#squad ? "You are" : `${squadName(taker)} is`;
+    const who = taker === this.#squad ? "You are" : `${sideName(taker)} is`;
     return `${who} taking the ${name}`;
   }
 }

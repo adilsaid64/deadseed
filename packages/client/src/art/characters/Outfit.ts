@@ -6,6 +6,8 @@ export interface Outfit {
   readonly key: string;
   /** Whether others wear it too, so its pictures must be kept when one of them goes. */
   readonly isShared: boolean;
+  /** How much bigger to show it than it is drawn. */
+  readonly size: number;
   /** The whole upper body, as it looks on foot. */
   readonly drawBody: Draw;
   /** The pieces of the same body, for when they move separately. The arm starts at the shoulder. */

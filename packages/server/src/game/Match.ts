@@ -36,6 +36,7 @@ import { generateMap } from "./world/generateMap.ts";
 import { findOutskirts } from "./world/outskirts.ts";
 import { furthestFrom, townSquare } from "./world/places.ts";
 import { Horde } from "./zombies/Horde.ts";
+import { Waves } from "./zombies/Waves.ts";
 import { Zombie } from "./zombies/Zombie.ts";
 
 export interface MatchSettings {
@@ -47,6 +48,8 @@ export interface MatchSettings {
   readonly mostZombies: number;
   /** Whether zombies sleep in the bases that nobody holds. */
   readonly hasNests: boolean;
+  /** Whether zombies attack the bases that squads hold. */
+  readonly hasWaves: boolean;
   /** It can end sooner. */
   readonly secondsLong: number;
 }
@@ -73,13 +76,13 @@ export class Match {
   readonly #doors: Doors;
   readonly #contest: Contest;
   readonly #outskirts: readonly Point[];
-  readonly #hasNests: boolean;
+  readonly #waves: Waves;
+  readonly #hasWaves: boolean;
   #hasHadPlayers = false;
 
   constructor(settings: MatchSettings, players: Players) {
-    const { mapCode, secretSeed, mostZombies, hasNests, secondsLong } = settings;
+    const { mapCode, secretSeed, mostZombies, hasNests, hasWaves, secondsLong } = settings;
     this.#players = players;
-    this.#hasNests = hasNests;
     this.map = generateMap(mapCode);
     this.state.phase = Phase.Waiting;
     this.#roster = new Roster(this.state);
@@ -108,6 +111,15 @@ export class Match {
       states: this.state.zombies,
       random: createRandom(secretSeed),
       mostAlive: mostZombies,
+      hasNests,
+    });
+    this.#hasWaves = hasWaves;
+    this.#waves = new Waves({
+      state: this.state.wave,
+      bases: this.#bases,
+      horde: this.#horde,
+      random: createRandom(hashText(`waves/${secretSeed}`)),
+      onBeaten: (squad) => this.#contest.countWave(squad),
     });
     this.#loot = new Loot({
       map: this.map,
@@ -153,7 +165,7 @@ export class Match {
     if (!this.#isWaiting || id !== this.state.host) return;
     this.state.phase = Phase.Playing;
     for (const each of this.#roster.ids) this.#enter(each);
-    for (const building of this.#bases.spare) this.#infest(building);
+    for (const building of this.#bases.spare) this.#horde.infest(building, this.#living);
   }
 
   /** What someone has done since this was last asked for. Nothing if they haven't played. */
@@ -194,6 +206,7 @@ export class Match {
       this.#living,
       this.#horde.living.map(({ state }) => state),
     );
+    if (this.#hasWaves) this.#waves.step(this.#contest.leadersWithBases, survivors);
     this.#horde.step(survivors);
     this.#loot.step(survivors.map(({ state }) => state));
     this.#bringBackTheDead();
@@ -273,12 +286,8 @@ export class Match {
   /** For whenever a base has a new holder, or none. */
   #changeHands(building: number, holder: number): void {
     this.#doors.replace(building);
-    if (holder === NOBODY) this.#infest(building);
+    if (holder === NOBODY) this.#horde.infest(building, this.#living);
     else this.#horde.leaveNest(building, this.#living);
-  }
-
-  #infest(building: number): void {
-    if (this.#hasNests) this.#horde.infest(building, this.#living);
   }
 
   #pointsOf(squad: number): number {

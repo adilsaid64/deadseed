@@ -46,6 +46,27 @@ test("with nobody to beat, holding every base isn't the end, unless there was so
   expect(quit.contest.step(1)).toBe(true);
 });
 
+test("those in front are the ones with the most points, out of those with a base", () => {
+  const { contest, held, state } = startContest(600, 1, 1, 0, 1);
+  expect(contest.leadersWithBases).toEqual([0, 1, 3]);
+  held[3] = 2;
+  expect(contest.leadersWithBases).toEqual([3]);
+  for (const [squad, points] of [5, 9, 20, 9].entries()) {
+    state.squads[squad]?.assign({ points });
+  }
+  held[3] = 1;
+  expect(contest.leadersWithBases).toEqual([1, 3]);
+  held.fill(0);
+  expect(contest.leadersWithBases).toEqual([]);
+});
+
+test("a squad that beats a wave gets points, and is told", () => {
+  const { contest, state } = startContest(600, 1, 1);
+  contest.countWave(1);
+  expect(state.squads[1]).toMatchObject({ points: conquest.pointsPerWave, wavesBeaten: 1 });
+  expect(state.squads[0]).toMatchObject({ points: 0, wavesBeaten: 0 });
+});
+
 test("when time runs out the most points wins, then the most bases, or else nobody", () => {
   const winnerOf = (held: number[], killsBy: number[] = []): number => {
     const { contest, run, state } = startContest(10, ...held);

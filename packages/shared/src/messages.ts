@@ -158,18 +158,37 @@ export const BaseState = schema(
     building: t.uint8(),
     /** A squad, or `NOBODY`. */
     holder: t.int8(),
-    /** The squad that is taking it, or `NOBODY`. */
+    /** The squad that is taking it, `HORDE` or `NOBODY`. */
     taker: t.int8(),
     /** How far they have got, as a percentage. */
     taken: t.uint8(),
-    /** How many are in there. Nobody can take it until they are dead. */
+    /** How many are in there. No squad can take it until they are dead. */
     zombies: t.uint8(),
   },
   "BaseState",
 );
 export type BaseState = SchemaType<typeof BaseState>;
 
-export const SquadState = schema({ points: t.uint16() }, "SquadState");
+/** The zombies that are about to attack a base, or are at it now. */
+export const WaveState = schema(
+  {
+    /** Which of the map's buildings they are after, or `NOBODY` when there is no wave. */
+    building: t.int16(),
+    /** Until more of them set out. 0 once they have. */
+    secondsLeft: t.uint8(),
+  },
+  "WaveState",
+);
+export type WaveState = SchemaType<typeof WaveState>;
+
+export const SquadState = schema(
+  {
+    points: t.uint16(),
+    /** A count, so browsers know when to say so. */
+    wavesBeaten: t.uint8(),
+  },
+  "SquadState",
+);
 export type SquadState = SchemaType<typeof SquadState>;
 
 /** The finished map. Sent once, when someone joins. */
@@ -204,6 +223,7 @@ export const MatchState = schema(
     /** By their numbers. */
     squads: t.array(SquadState),
     bases: t.array(BaseState),
+    wave: t.ref(WaveState),
     players: t.map(PlayerState).view(),
     zombies: t.map(ZombieState).view(),
     groundItems: t.map(GroundItemState).view(),

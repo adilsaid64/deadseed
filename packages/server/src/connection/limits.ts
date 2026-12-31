@@ -1,7 +1,20 @@
+import { TICKS_PER_SECOND } from "@deadseed/shared";
+
+const PING_EVERY_SECONDS = 3;
+const MOST_PINGS_MISSED = 2;
+/** After this, a connection has dropped. */
+const LONGEST_SILENCE_SECONDS = PING_EVERY_SECONDS * (MOST_PINGS_MISSED + 1);
+
 /** What each connection is allowed. The game's own limits are in its tuning. */
 export const limits = {
-  /** A player sends 30 inputs a second. The rest is room for a burst after a slow connection. */
-  messagesPerSecond: 150,
+  pingEverySeconds: PING_EVERY_SECONDS,
+  mostPingsMissed: MOST_PINGS_MISSED,
+  longestSilenceSeconds: LONGEST_SILENCE_SECONDS,
+  /**
+   * A player sends an input each tick. When a connection has been stuck, everything since then
+   * arrives at once, and they mustn't be cut off for it. The last few seconds are for anything else.
+   */
+  messagesPerSecond: (LONGEST_SILENCE_SECONDS + 3) * TICKS_PER_SECOND,
   /** Inputs held for one player. Any more are dropped. */
   inputsHeld: 16,
   /**

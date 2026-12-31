@@ -5,7 +5,6 @@ import "./recordFrames.ts";
 
 import { matchMaker, Server } from "@colyseus/core";
 import { Client, type Room as ClientRoom } from "@colyseus/sdk";
-import { WebSocketTransport } from "@colyseus/ws-transport";
 import { doorId, type GameMap, Phase, setDoor, TICKS_PER_SECOND } from "@deadseed/shared";
 import type { StatsGained } from "@deadseed/shared/lobby";
 import {
@@ -20,11 +19,12 @@ import { type MatchOptions, MatchRoom } from "./MatchRoom.ts";
 import { frames } from "./recordFrames.ts";
 import type { StatsSaver } from "./Scorekeeper.ts";
 import { signTicket, TicketCheck } from "./ticket.ts";
+import { newTransport } from "./transport.ts";
 
 export const SECRET = "a secret only the lobby and the match know";
 export const TICK_MS = 1000 / TICKS_PER_SECOND;
 
-const transport = new WebSocketTransport();
+const transport = newTransport();
 
 /** Runs a real match server for the tests in a file. Call it once, at the top. */
 export function hostMatches(): void {
@@ -75,13 +75,20 @@ interface Match {
 
 export async function startMatch(
   mapCode: string,
-  { mostZombies = 0, hasNests = false, secondsLong = 600, onOver = () => {} } = {},
+  {
+    mostZombies = 0,
+    hasNests = false,
+    hasWaves = false,
+    secondsLong = 600,
+    onOver = () => {},
+  } = {},
 ): Promise<Match> {
   const options: MatchOptions = {
     mapCode,
     secretSeed: 1,
     mostZombies,
     hasNests,
+    hasWaves,
     secondsLong,
     players,
     onOver,

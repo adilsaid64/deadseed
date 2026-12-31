@@ -11,6 +11,12 @@ interface Holdings {
   of(squad: number): ReadonlySet<number>;
 }
 
+interface Standing {
+  readonly squad: number;
+  readonly points: number;
+  readonly bases: number;
+}
+
 /** The clock and the points, and so who wins. */
 export class Contest {
   readonly #state: Scoreboard;
@@ -24,7 +30,7 @@ export class Contest {
     state.secondsLeft = secondsLong;
     state.winner = NOBODY;
     for (let squad = 0; squad < tuning.match.squads; squad++) {
-      state.squads.push(new SquadState().assign({ points: 0 }));
+      state.squads.push(new SquadState().assign({ points: 0, wavesBeaten: 0 }));
     }
   }
 
@@ -46,13 +52,20 @@ export class Contest {
     }
     this.#state.secondsLeft--;
     if (this.#state.secondsLeft > 0) return false;
-    this.#state.winner = this.#leader();
+    this.#state.winner = this.#winner();
     return true;
   }
 
   /** For a squad that has killed one of another squad. */
   countKill(squad: number): void {
     this.#give(squad, conquest.pointsPerKill);
+  }
+
+  /** For a squad that has kept its base through a wave. */
+  countWave(squad: number): void {
+    this.#give(squad, conquest.pointsPerWave);
+    const state = this.#state.squads[squad];
+    if (state) state.wavesBeaten++;
   }
 
   /** How many bases each squad has. */
@@ -65,13 +78,30 @@ export class Contest {
     if (state) state.points += points;
   }
 
-  /** Nobody, if it is a draw. */
-  #leader(): number {
-    const held = this.#held;
-    const [first, second] = this.#state.squads
-      .map(({ points }, squad) => ({ squad, points, bases: held[squad] ?? 0 }))
-      .sort(byRank);
-    if (!first) return NOBODY;
-    return second && byRank(first, second) === 0 ? NOBODY : first.squad;
+  /** The squads in front, out of those with a base. More than one if they are level. */
+  get leadersWithBases(): number[] {
+    return leadersOf(this.#standings.filter(({ bases }) => bases > 0));
   }
+
+  get #standings(): Standing[] {
+    const held = this.#held;
+    return this.#state.squads.map(({ points }, squad) => ({
+      squad,
+      points,
+      bases: held[squad] ?? 0,
+    }));
+  }
+
+  /** Nobody, if it is a draw. */
+  #winner(): number {
+    const [leader = NOBODY, another] = leadersOf(this.#standings);
+    return another === undefined ? leader : NOBODY;
+  }
+}
+
+function leadersOf(standings: readonly Standing[]): number[] {
+  const [first] = [...standings].sort(byRank);
+  return standings
+    .filter((standing) => first && byRank(first, standing) === 0)
+    .map(({ squad }) => squad);
 }

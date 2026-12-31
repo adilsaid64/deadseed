@@ -4,6 +4,7 @@ import { InputState } from "@deadseed/shared/messages";
 import { expect, test } from "vitest";
 import { fairness, survival } from "../game/tuning.ts";
 import { townSquare } from "../game/world/places.ts";
+import { limits } from "./limits.ts";
 import { hostMatches, startMatch, TICK_MS, wait } from "./testing.ts";
 
 hostMatches();
@@ -52,9 +53,20 @@ test("sending far too many messages gets a player cut off", async () => {
   const client = await match.join();
   client.reconnection.enabled = false;
   const sender = client.input({ type: InputState });
-  for (let count = 0; count < 400; count++) sender.send();
+  for (let count = 0; count < 2 * limits.messagesPerSecond; count++) sender.send();
   await wait(300);
   expect(match.room.clients.length).toBe(0);
+});
+
+test("someone whose connection was stuck isn't cut off when everything arrives at once", async () => {
+  const match = await startMatch("map-3");
+  const client = await match.join();
+  client.reconnection.enabled = false;
+  const sender = client.input({ type: InputState });
+  const inputs = limits.longestSilenceSeconds * TICKS_PER_SECOND;
+  for (let count = 0; count < inputs; count++) sender.send();
+  await wait(300);
+  expect(match.room.clients.length).toBe(1);
 });
 
 test("a shot hits a zombie where the shooter saw it, not where it has got to since", async () => {
