@@ -60,3 +60,7 @@ It prints the game's address when it's done. To delete everything:
 ```sh
 pnpm sst remove --stage dev
 ```
+
+## For developers
+
+Architecture notes live in [docs/architecture.md](docs/architecture.md).
